@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 183 242" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-miterlimit:10;">
+    <g transform="matrix(1,0,0,1,-454.7,-37)">
+        <g id="Layer_6">
+            <g>
+                <rect x="454.7" y="37" width="182.4" height="241.1" style="fill:rgb(35,31,32);"/>
+                <g transform="matrix(1,0,0,1,468.201,53.0817)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">P<tspan style="letter-spacing:-0.08px">l</tspan><tspan style="letter-spacing:-0.1px">a</tspan>y</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.201,68.6172)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Continue p<tspan style="letter-spacing:-0.08px">l</tspan><tspan style="letter-spacing:-0.1px">a</tspan>y</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2011,83.3411)">
+                    <g transform="matrix(8.2564,0,0,8.2564,76.701956,0)">
+                    </g>
+                    <g transform="matrix(8.2564,0,0,8.2564,79.822875,0)">
+                    </g>
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.17px">R</tspan>eturn p<tspan style="letter-spacing:-0.08px">l</tspan><tspan style="letter-spacing:-0.1px">a</tspan>yhead to <tspan style="letter-spacing:-5.26px">ﬁ</tspan><tspan x="81.961px " y="0px ">r</tspan>st bar</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.201,116.1524)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">P<tspan style="letter-spacing:-0.08px">l</tspan><tspan style="letter-spacing:-0.1px">a</tspan>yhead beh<tspan style="letter-spacing:-0.1px">a</tspan>viour</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2011,206.3481)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Enab<tspan style="letter-spacing:-0.08px">l</tspan>e met<tspan style="letter-spacing:-0.18px">r</tspan>onome</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2011,224.4142)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Change met<tspan style="letter-spacing:-0.18px">r</tspan>onome sound</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2012,242.4156)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">On<tspan style="letter-spacing:-0.12px">l</tspan>y p<tspan style="letter-spacing:-0.08px">l</tspan><tspan style="letter-spacing:-0.1px">a</tspan>y met<tspan style="letter-spacing:-0.18px">r</tspan>onome when <tspan style="letter-spacing:-0.18px">r</tspan>eco<tspan style="letter-spacing:-0.18px">r</tspan>ding</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2012,260.8298)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Count in</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2012,99.6539)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Enab<tspan style="letter-spacing:-0.08px">l</tspan>e <tspan style="letter-spacing:-0.08px">l</tspan>oop</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2011,141.4954)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.17px">R</tspan>eco<tspan style="letter-spacing:-0.18px">r</tspan>d to this midi t<tspan style="letter-spacing:-0.18px">r</tspan>ack</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2013,159.8373)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.17px">R</tspan>eco<tspan style="letter-spacing:-0.18px">r</tspan>d to samp<tspan style="letter-spacing:-0.08px">l</tspan>e t<tspan style="letter-spacing:-0.18px">r</tspan>ack</text>
+                </g>
+                <g transform="matrix(1,0,0,1,468.2013,176.466)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.17px">R</tspan>eco<tspan style="letter-spacing:-0.18px">r</tspan>d options</text>
+                </g>
+                <path d="M468.2,126.2L544.3,126.2" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:0.25px;"/>
+                <path d="M468.2,187.7L545.2,187.7" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:0.25px;"/>
+            </g>
+        </g>
+    </g>
+</svg>

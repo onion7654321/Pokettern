@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 156 146" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-miterlimit:10;">
+    <g transform="matrix(1,0,0,1,-1211,-44.1)">
+        <g id="Layer_8">
+            <g>
+                <rect x="1211" y="44.1" width="156" height="145.4" style="fill:rgb(35,31,32);"/>
+                <g id="XMLID_00000016054701496783297700000001655856776974976679_">
+                    <g>
+                        <path d="M1333.5,174.1L1333.5,174.5C1333.4,175.6 1332.6,177.1 1330.1,178.8C1327.6,177 1326.8,175.6 1326.7,174.5L1326.7,174.1C1326.8,172.9 1327.6,172.3 1328.2,172.2L1328.5,172.2C1329.3,172.2 1329.6,172.5 1330.1,173.1C1330.5,172.6 1330.9,172.2 1331.7,172.2L1332,172.2C1332.6,172.3 1333.4,172.9 1333.5,174.1ZM1332.8,174.5L1332.8,174.2C1332.7,173.4 1332.2,173.1 1331.9,173L1331.7,173C1331.3,173 1331.1,173.1 1330.7,173.6L1330.1,174.3L1329.5,173.6C1329.1,173.2 1328.9,173 1328.5,173L1328.3,173C1328,173 1327.5,173.4 1327.4,174.2L1327.4,174.5C1327.5,175.5 1328.4,176.6 1330.1,177.9C1331.8,176.6 1332.7,175.5 1332.8,174.5Z" style="fill:white;fill-rule:nonzero;"/>
+                        <path d="M1332.8,174.2L1332.8,174.5C1332.7,175.5 1331.8,176.6 1330.1,177.9C1328.4,176.6 1327.5,175.5 1327.4,174.5L1327.4,174.2C1327.5,173.4 1328,173.1 1328.3,173L1328.5,173C1328.9,173 1329.1,173.1 1329.5,173.6L1330.1,174.3L1330.7,173.6C1331.1,173.2 1331.3,173 1331.7,173L1331.9,173C1332.2,173 1332.7,173.4 1332.8,174.2Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4425,57.2205)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.17px">L</tspan>earn document</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4424,72.5917)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Enab<tspan style="letter-spacing:-0.08px">l</tspan>e tooltips</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4423,87.9626)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.17px">L</tspan>oad demo</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4424,155.843)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Check update</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4425,140.4724)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">B<tspan style="letter-spacing:-0.08px">u</tspan>g <tspan style="letter-spacing:-0.18px">r</tspan>epo<tspan style="letter-spacing:0.17px">r</tspan>t</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4424,109.7306)">
+                    <g transform="matrix(8.2564,0,0,8.2564,6.481274,0)">
+                        <path d="M0.133,-0L0.133,-0.603C0.133,-0.629 0.139,-0.652 0.15,-0.672C0.161,-0.692 0.177,-0.708 0.199,-0.72C0.22,-0.731 0.244,-0.737 0.272,-0.737C0.293,-0.737 0.312,-0.733 0.33,-0.726C0.346,-0.718 0.361,-0.707 0.372,-0.694L0.346,-0.635C0.335,-0.646 0.324,-0.654 0.311,-0.659C0.299,-0.664 0.287,-0.667 0.276,-0.667C0.261,-0.667 0.249,-0.664 0.239,-0.659C0.229,-0.654 0.222,-0.647 0.216,-0.638C0.211,-0.628 0.209,-0.616 0.209,-0.603L0.209,-0L0.133,-0ZM0.04,-0.448L0.04,-0.518L0.342,-0.518L0.342,-0.448L0.04,-0.448ZM0.511,-0L0.511,-0.603C0.511,-0.629 0.517,-0.652 0.528,-0.672C0.539,-0.692 0.555,-0.708 0.577,-0.72C0.598,-0.731 0.622,-0.737 0.65,-0.737C0.671,-0.737 0.691,-0.733 0.708,-0.726C0.724,-0.718 0.739,-0.707 0.75,-0.694L0.724,-0.635C0.713,-0.646 0.702,-0.654 0.69,-0.659C0.677,-0.664 0.665,-0.667 0.654,-0.667C0.639,-0.667 0.627,-0.664 0.617,-0.659C0.607,-0.654 0.6,-0.647 0.595,-0.638C0.59,-0.628 0.587,-0.616 0.587,-0.603L0.587,-0L0.511,-0ZM0.418,-0.448L0.418,-0.518L0.72,-0.518L0.72,-0.448L0.418,-0.448ZM0.849,-0L0.849,-0.522L0.924,-0.522L0.924,-0L0.849,-0ZM0.886,-0.635C0.867,-0.635 0.853,-0.64 0.844,-0.649C0.834,-0.659 0.829,-0.672 0.829,-0.689C0.829,-0.706 0.834,-0.719 0.844,-0.729C0.854,-0.739 0.868,-0.744 0.886,-0.744C0.904,-0.744 0.918,-0.739 0.928,-0.73C0.938,-0.72 0.943,-0.706 0.943,-0.689C0.943,-0.673 0.938,-0.66 0.928,-0.65C0.918,-0.64 0.904,-0.635 0.886,-0.635Z" style="fill:rgb(239,240,242);fill-rule:nonzero;"/>
+                    </g>
+                    <g transform="matrix(8.2564,0,0,8.2564,6.481274,0)">
+                    </g>
+                    <g transform="matrix(8.2564,0,0,8.2564,9.602193,0)">
+                    </g>
+                    <g transform="matrix(8.2564,0,0,8.2564,12.723112,0)">
+                    </g>
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">O<tspan x="14.862px " y="0px ">c</tspan>al <tspan style="letter-spacing:-0.12px">w</tspan>ebsite</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4426,125.1011)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Github pages</text>
+                </g>
+                <g transform="matrix(1,0,0,1,1222.4424,177.7435)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:8.256px;fill:rgb(239,240,242);">Donate to funding p<tspan style="letter-spacing:-0.18px">r</tspan>oject</text>
+                </g>
+                <path d="M1222.4,96.3L1322,96.3" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:0.25px;"/>
+                <path d="M1222.4,164.2L1322,164.2" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:0.25px;"/>
+            </g>
+        </g>
+    </g>
+</svg>

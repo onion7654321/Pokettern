@@ -1,0 +1,235 @@
+#pragma once
+#include "NoteEditing.h"
+#include "RulerMarkers.h"
+#include <set>
+#include "Typography.h"
+
+namespace pp {
+namespace ui {
+inline const Colour bg(0xff191a1c), panel(0xff222326), raised(0xff2d2e31), line(0xff3c3e42);
+inline const Colour text(0xffeff0f2), subtle(0xffabafb7), dim(0xff858991), accent(0xff75d998), mint(0xff92d4a4);
+inline const Colour orange(0xfff0b18c);
+inline Colour lane(int i) {
+    static const std::array<Colour,8> colours {accent,mint,orange,Colour(0xff8eb9ff),Colour(0xfff395c5),
+        Colour(0xffd4dd94),Colour(0xffaab8f8),Colour(0xff6dcad7)};
+    return colours[size_t(i)%colours.size()];
+}
+}
+class Roll final : public Component, private ScrollBar::Listener {
+public:
+    Roll();
+    static constexpr int keys=76,ruler=59,footer=14,sideGutter=26,parameterHeader=31;
+    static constexpr int defaultParameterHeight=142;
+    int preferredParameterHeight=defaultParameterHeight;
+    int parameterHeight() const;
+    Rectangle<int> parameterBounds() const {
+        return {0,grid().getBottom(),getWidth(),getHeight()-grid().getBottom()};
+    }
+    void view(Pattern*, int lane, int root, int scale, bool keepSelection = false);
+    void playhead(int tick,bool follow=false);
+    void setGrid(Grid choice,bool enabled) { gridMode=choice;snapEnabled=enabled;repaint(); }
+    void setGhost(bool b) { ghost = b; repaint(); }
+    void setFolded(bool enabled);
+    void fit();
+    void zoom(float ratio);
+    void zoomHeight(float ratio);
+    void fitHeight();
+    bool hasOutOfScaleNotes() const;
+    void stopAudition();
+    int snappedMarker(int tick) const;
+    int editCursor() const { return cursor; }
+    bool showGrid=true,showNames=false,showMarkers=true,readOnly=false,paintNotes=false;
+    Colour noteTint{0xffbbef76};
+    const std::set<size_t>& selectedNotes() const { return selection; }
+    std::function<void(int,std::optional<TimeMark>,Point<int>)> timelineMenu;
+    std::function<void(const TimeMark&,int)> markerMoved;
+    std::function<void()> editStarted;
+    std::function<void(LoopRegion)> loopEdited;
+    static constexpr int notePitchTool=6;
+    bool notePreviewEnabled=true,lockScale=false,frozen=false;
+    bool zoomOutTool=false;
+    void conformScale();
+    enum class ParameterTool { select, pencil, erase };
+    enum class EnvelopeCommand { erase, flip, clone, invert, simplify, smooth };
+    bool ghostParameter=false,highContrast=false,snapParameterTime=true;
+    void showEnvelope(EnvelopeTarget next,int fallback=8192,int valueSteps=0,StringArray labels={});
+    void updateEnvelopeBaseline(int value);
+    void setParameterTool(ParameterTool tool);
+    void showGeneratorPreview(const Notes*);
+    Notes recordingPreview;
+    std::function<bool(const KeyPress&)> regionShortcut;
+    std::function<void()> rulerFocused;
+    void clearEnvelopeSelection();
+    void editEnvelope(EnvelopeCommand,bool onlySelected=true);
+    const EnvelopeTarget& envelopeTarget() const { return target; }
+    bool hasEnvelope() const { return target.builtin>0 && target.builtin<5; }
+    Notes ghostTake;
+    AutomationCurve ghostEnvelope;
+    int tool=0;
+    bool folded=false, highlight=false;
+    std::array<TrackMask,tracks> ghostMask{};
+    std::function<void(const EnvelopeTarget&,AutomationCurve)> automationChanged;
+    std::function<String(const EnvelopeTarget&,int)> formatEnvelopePoint;
+    std::function<void(const EnvelopeTarget&,int,std::function<void(int)>)> inputEnvelopePoint;
+    std::function<void(Take,const Take&,int,int)> pasteNoteParameters;
+    std::function<void(int)> seek;
+    void editNotes(NoteCommand command,NoteEditOptions options={});
+
+    int dropTick(Point<int> pos) const { return grid().contains(pos) ? tickAt(pos.x) : -1; }
+    void selectAll();
+    void deselect();
+    void copy(bool withParameters=false);
+    void paste();
+    void erase();
+    void duplicate();
+    void quantize();
+    void transpose(int);
+    void nudge(int direction,bool resize);
+    void toggleNotes();
+    std::function<void(Notes)> onCommit;
+    std::function<void(int,int,bool)> audition;
+    std::function<bool(const KeyPress&)> shortcut,toolShortcut;
+    std::function<void(const String&)> onHint;
+    void paint(Graphics&) override;
+    void resized() override;
+    void mouseMove(const MouseEvent&) override;
+    void mouseExit(const MouseEvent&) override;
+    void modifierKeysChanged(const ModifierKeys&) override;
+    void mouseDown(const MouseEvent&) override;
+    void mouseDrag(const MouseEvent&) override;
+    void mouseUp(const MouseEvent&) override;
+    void mouseWheelMove(const MouseEvent&, const MouseWheelDetails&) override;
+    bool keyPressed(const KeyPress&) override;
+private:
+    enum class Mode { slice, scrub, duplicateDrag, hand, idle, paint, add, drawLength, move, length, lengthLeft, select, velocity, point, segment, bend, stroke, pointErase, marquee, area, notePitch, loop, marker, erase, key, audition, zoomBox, zoomWidth, zoomHeight };
+    Pattern* pattern = nullptr;
+    const Notes* generatorPreview=nullptr;
+    struct PreviewView {int top,height,foldOffset;};
+    std::optional<PreviewView> previewView;
+    int lane = 0, root = 0, scale = 0;
+    Grid gridMode=Grid::sixteenth;
+    bool snapEnabled=true;
+    int noteHeight = 20, topKey = 76, head = -1, anchor = 0, previewed = -1;
+    int guide = -1, lastLength = 48, cursor=0;
+    int hoverNote=-1;
+    String hoverHint;
+    std::vector<int> foldedPitches;
+    std::array<int,128> foldedRows{};
+    std::vector<int> previewKeys;
+    float leftTick = 0, pixelsPerTick = .9f;
+    bool ghost = true, autoFit = true, justAdded = false;
+    Notes before, pressedNotes, clipboard;
+    std::optional<Take> noteParameterClipboard;
+    int noteClipboardDuration=0;
+    std::set<size_t> selection, initialSelection;
+    bool centrePitch = false;
+    void centreOnNotes();
+    Mode mode = Mode::idle;
+    Point<int> start, endDrag;
+    EnvelopeTarget target;
+    ParameterTool parameterTool=ParameterTool::pencil;
+    int envelopeBaseline=8192,parameterValueSteps=0;
+    StringArray parameterLabels;
+    int grabbedPoint=-1,segmentFirst=-1,segmentLast=-1;
+    int grabbedVelocity=-1;
+    int strokeTick=-1,strokeValue=0,strokeFirst=0,strokeLast=0;
+    bool drewEnvelopeStroke=false;
+    Point<int> lastEnvelopePointer;
+    bool envelopeFocused=false;
+    LoopRegion envelopeArea;
+    AutomationCurve envelopeClipboard;
+    struct CopiedVelocity { int tick,key,value; };
+    std::vector<CopiedVelocity> velocityClipboard;
+    int clipboardKind=-1;
+    int envelopeClipboardLength=0,areaAnchor=0;
+    bool armEnvelopeArea=false;
+    String dragParameterText;
+    Point<int> dragParameterAt;
+    std::set<int> envelopeSelection,envelopeSelectionAtDown;
+    AutomationCurve envelopeBefore;
+    std::optional<AutomationCurve> envelopeDraft;
+    int previousPaintTick=-1,previousPaintKey=-1;
+    std::optional<TimeMark> dragMarker;
+    int markerDraftTick=-1;
+    std::optional<TimeMark> markerAt(Point<int>) const;
+    float dragPixels=1.f,dragLeft=0.f;
+    int dragHeight=20,dragTop=76,foldOffset=0,dragFold=0;
+    std::optional<std::pair<int,int>> lastNoteDrag;
+    bool zoomOut=false;
+    unsigned editGesture=0;
+    ScrollBar horizontal{false}, vertical{true};
+    bool releaseVelocity() const {return target.builtin==5;}
+    bool hasVelocityLane() const {return target.builtin==0 || releaseVelocity();}
+    int pitchPoint=-1,pitchNote=-1,pitchStartCents=0;
+    float pitchStartX=0.f;
+    std::vector<PitchPoint> originalPitch;
+    void drawNotePitch(Graphics&,Rectangle<int>) const;
+    void startNotePitch(const MouseEvent&);
+    void dragNotePitch(const MouseEvent&);
+    int pitchNoteAt(Point<int>) const;
+    int pitchPointAt(const Note&,Point<int>) const;
+    float notePitchY(const Note&,int cents) const;
+    int loopAnchor=0;
+    LoopRegion loopBeforeDrag;
+    LoopHandle loopHandle=LoopHandle::none;
+    LoopHandle loopHandleFor(Point<int>) const;
+    int noteParameterTick(const Note& note) const {return note.tick+(releaseVelocity()?note.length:0);}
+    int noteVelocity(const Note& note) const {return releaseVelocity()?note.releaseVelocity:note.velocity;}
+    AutomationCurve currentEnvelope() const;
+    float envelopeY(double value) const;
+    int valueAtY(int y) const;
+    int legalEnvelopeValue(int value) const;
+    String envelopePointText(int value) const;
+    void copyEnvelope();
+    void pasteEnvelope(int tick);
+    void selectParameterRange(int tick);
+    void velocityMenu(const MouseEvent&);
+    void showParameterDrag(Point<int>,String);
+    int pointAt(Point<int>,EnvelopeView,float radius=8.f) const;
+    int velocityPointAt(Point<int>) const;
+    int envelopeTick(float x,const ModifierKeys&) const;
+    void drawEnvelope(Graphics&,EnvelopeView,Colour,bool ghost) const;
+    void startEnvelopeEdit(const MouseEvent&);
+    void dragEnvelope(const MouseEvent&);
+    void envelopeMenu(const MouseEvent&);
+    void setPoint(AutomationCurve&,int tick,int value,EnvelopeShape);
+    void commitEnvelope(AutomationCurve);
+    void eraseEnvelopeSweep(Point<int> from,Point<int> to);
+    bool onEnvelopeLine(Point<int>,EnvelopeView) const;
+    void paintEnvelopeStroke(int tick,int value);
+    void simplifySmoothStroke(AutomationCurve&) const;
+    void moveEnvelopePoints(int tickDelta,int valueDelta);
+    std::pair<int,int> envelopeSegmentAt(int x,EnvelopeView) const;
+    Notes& notes() { return pattern->lanes[size_t(lane)]; }
+    const Notes& notes() const { return pattern->lanes[size_t(lane)]; }
+    int length() const { return pattern ? pattern->length() : 4*barTicks; }
+    std::pair<int,int> gridAt(int tick) const;
+    MusicalScale scaleFor(int tick,bool display) const;
+    int scaleKey(int key,int at) const;
+    Rectangle<int> zoomGrip(bool vertical) const;
+    void zoomAt(float ratio,int x);
+    void zoomHeightAt(float ratio,int y);
+    void finishZoom();
+    void updateCursor(Point<int>,const ModifierKeys&,int activeNote=-2);
+    void auditionAt(int index,int tick);
+    Rectangle<int> grid() const;
+    Rectangle<int> velocityArea() const;
+    Rectangle<float> block(const Note&) const;
+    int rowForPitch(int key) const;
+    void rebuildFold();
+    void setGuide(int key);
+    float xAt(int tick) const { return keys + (tick - leftTick) * pixelsPerTick; }
+    int tickAt(int x, bool unsnapped = false) const;
+    int loopTickAt(float x,bool onGrid) const;
+    int keyAt(int y) const;
+    int find(Point<int>) const;
+    Mode noteEdge(const Note&,int x) const;
+    int findVelocity(Point<int>) const;
+    void applyVelocity(Point<int> from,Point<int> to,const ModifierKeys&,bool reset=false);
+    void listen(int key);
+    void adjustScroll();
+    void scrollBarMoved(ScrollBar*, double start) override;
+    void edited(Notes old);
+    void compactNotes();
+};
+}

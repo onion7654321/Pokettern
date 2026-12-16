@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 879 523.8">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+        font-family: Inter28pt-Medium, 'Inter 28pt';
+        font-size: 22.82px;
+        font-weight: 500;
+      }
+
+      .cls-2 {
+        fill: #4c4c4c;
+      }
+
+      .cls-3 {
+        letter-spacing: -.01em;
+      }
+
+      .cls-4 {
+        fill: #3a3a3a;
+      }
+
+      .cls-5 {
+        letter-spacing: -.01em;
+      }
+
+      .cls-6 {
+        letter-spacing: -.02em;
+      }
+
+      .cls-7 {
+        fill: #222323;
+        stroke: #3c3e42;
+      }
+
+      .cls-8 {
+        letter-spacing: -.01em;
+      }
+
+      .cls-9 {
+        letter-spacing: -.02em;
+      }
+    </style>
+  </defs>
+  <g id="Layer_2-2" data-name="Layer 2">
+    <rect class="cls-7" x=".5" y=".5" width="878" height="522.8" rx="16.6" ry="16.6"/>
+    <path class="cls-4" d="M16.09.5h846.83c8.6,0,15.59,6.98,15.59,15.59v54.12H.5V16.09C.5,7.48,7.48.5,16.09.5Z"/>
+    <text class="cls-1" transform="translate(174.1 44.46)"><tspan x="0" y="0">Audio</tspan></text>
+    <path class="cls-2" d="M12.9.5h114.3c6.2,0,11.23,5.03,11.23,11.23v57.72H.5V12.9C.5,6.06,6.06.5,12.9.5Z"/>
+    <text class="cls-1" transform="translate(26.89 44.46)"><tspan x="0" y="0">Gene</tspan><tspan class="cls-3" x="55.07" y="0">r</tspan><tspan x="62.8" y="0">al</tspan></text>
+    <text class="cls-1" transform="translate(537.63 43.93)"><tspan x="0" y="0">V</tspan><tspan class="cls-5" x="15.5" y="0">S</tspan><tspan x="29.61" y="0">T </tspan></text>
+    <text class="cls-1" transform="translate(298.47 44.46)"><tspan x="0" y="0">MIDI</tspan></text>
+    <text class="cls-1" transform="translate(652.73 43.93)"><tspan x="0" y="0">File</tspan></text>
+    <text class="cls-1" transform="translate(755.77 43.93)"><tspan x="0" y="0">Displ</tspan><tspan class="cls-6" x="51.09" y="0">a</tspan><tspan x="62.87" y="0">y</tspan></text>
+    <text class="cls-1" transform="translate(409.83 44.73)"><tspan class="cls-9" x="0" y="0">R</tspan><tspan x="14.17" y="0">eco</tspan><tspan class="cls-8" x="52.22" y="0">r</tspan><tspan x="59.95" y="0">d</tspan></text>
+  </g>
+</svg>

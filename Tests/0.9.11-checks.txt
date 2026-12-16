@@ -1,0 +1,234 @@
+PASS  Embedded Regular font loads as Lexend Regular
+PASS  Embedded Medium font loads as Lexend Medium
+PASS  Embedded SemiBold font loads as Lexend SemiBold
+PASS  Embedded Bold font loads as Lexend Bold
+PASS  Generator Major / Pop / melody
+PASS  Generator Major / Pop / chords
+PASS  Generator Major / EDM / melody
+PASS  Generator Major / EDM / chords
+PASS  Generator Major / Hip-hop / melody
+PASS  Generator Major / Hip-hop / chords
+PASS  Generator Major / R&B / Neo-soul / melody
+PASS  Generator Major / R&B / Neo-soul / chords
+PASS  Generator Major / Rock / melody
+PASS  Generator Major / Rock / chords
+PASS  Generator Major / J-pop / melody
+PASS  Generator Major / J-pop / chords
+PASS  Generator Natural minor / Pop / melody
+PASS  Generator Natural minor / Pop / chords
+PASS  Generator Natural minor / EDM / melody
+PASS  Generator Natural minor / EDM / chords
+PASS  Generator Natural minor / Hip-hop / melody
+PASS  Generator Natural minor / Hip-hop / chords
+PASS  Generator Natural minor / R&B / Neo-soul / melody
+PASS  Generator Natural minor / R&B / Neo-soul / chords
+PASS  Generator Natural minor / Rock / melody
+PASS  Generator Natural minor / Rock / chords
+PASS  Generator Natural minor / J-pop / melody
+PASS  Generator Natural minor / J-pop / chords
+PASS  Generator Dorian / Pop / melody
+PASS  Generator Dorian / Pop / chords
+PASS  Generator Dorian / EDM / melody
+PASS  Generator Dorian / EDM / chords
+PASS  Generator Dorian / Hip-hop / melody
+PASS  Generator Dorian / Hip-hop / chords
+PASS  Generator Dorian / R&B / Neo-soul / melody
+PASS  Generator Dorian / R&B / Neo-soul / chords
+PASS  Generator Dorian / Rock / melody
+PASS  Generator Dorian / Rock / chords
+PASS  Generator Dorian / J-pop / melody
+PASS  Generator Dorian / J-pop / chords
+PASS  Generator Harmonic minor / Pop / melody
+PASS  Generator Harmonic minor / Pop / chords
+PASS  Generator Harmonic minor / EDM / melody
+PASS  Generator Harmonic minor / EDM / chords
+PASS  Generator Harmonic minor / Hip-hop / melody
+PASS  Generator Harmonic minor / Hip-hop / chords
+PASS  Generator Harmonic minor / R&B / Neo-soul / melody
+PASS  Generator Harmonic minor / R&B / Neo-soul / chords
+PASS  Generator Harmonic minor / Rock / melody
+PASS  Generator Harmonic minor / Rock / chords
+PASS  Generator Harmonic minor / J-pop / melody
+PASS  Generator Harmonic minor / J-pop / chords
+PASS  Generator Major pentatonic / Pop / melody
+PASS  Generator Major pentatonic / Pop / chords
+PASS  Generator Major pentatonic / EDM / melody
+PASS  Generator Major pentatonic / EDM / chords
+PASS  Generator Major pentatonic / Hip-hop / melody
+PASS  Generator Major pentatonic / Hip-hop / chords
+PASS  Generator Major pentatonic / R&B / Neo-soul / melody
+PASS  Generator Major pentatonic / R&B / Neo-soul / chords
+PASS  Generator Major pentatonic / Rock / melody
+PASS  Generator Major pentatonic / Rock / chords
+PASS  Generator Major pentatonic / J-pop / melody
+PASS  Generator Major pentatonic / J-pop / chords
+PASS  Generator Minor pentatonic / Pop / melody
+PASS  Generator Minor pentatonic / Pop / chords
+PASS  Generator Minor pentatonic / EDM / melody
+PASS  Generator Minor pentatonic / EDM / chords
+PASS  Generator Minor pentatonic / Hip-hop / melody
+PASS  Generator Minor pentatonic / Hip-hop / chords
+PASS  Generator Minor pentatonic / R&B / Neo-soul / melody
+PASS  Generator Minor pentatonic / R&B / Neo-soul / chords
+PASS  Generator Minor pentatonic / Rock / melody
+PASS  Generator Minor pentatonic / Rock / chords
+PASS  Generator Minor pentatonic / J-pop / melody
+PASS  Generator Minor pentatonic / J-pop / chords
+PASS  Blank MIDI and sample lanes
+PASS  60 channel capacity
+PASS  Chord preview respects the playhead, mixed meters and the notes outside its range
+PASS  Extended high chords retain valid MIDI pitches through voice leading
+PASS  Arpeggiator previews the selected chord with its rate and gate
+PASS  Chop cuts selected notes and leaves the notes outside the selection alone
+PASS  Span folds out-of-range pitches by octave and keeps unselected notes
+PASS  Strum converts milliseconds at pattern tempo and preserves original ends
+PASS  Swing shifts an offbeat and keeps freely timed notes when grid-only is on
+PASS  Inactive envelopes are skipped while the note-off velocity is scheduled
+PASS  Release velocity survives MIDI file export and import
+PASS  Project stores instrument power, release velocity and inactive envelopes
+PASS  Track and group rows share hit testing at expanded and compact heights
+PASS  Collapsing a group hides its member rows
+PASS  Group and track height state survive reopening a project
+PASS  Pitch interpolation shape belongs to the active idea
+PASS  Curved pitch envelope adds interpolated bends to MIDI playback/export
+PASS  Two simultaneous notes receive separate MPE voices and only the edited voice bends
+PASS  Pattern and track scale markers apply in chronological order
+PASS  Nested group retains the sixtieth track in its selection
+PASS  Project round trip preserves all 60 track slots, expression, routing, return levels and insert aliases
+PASS  MPE bend range and independent notes round-trip through MIDI import
+PASS  Copying a range slices notes while retaining the expression and interpolated boundary values
+PASS  Bend changes the curve without moving the endpoints, and the spline stays within range
+PASS  V5 stores per-track routing, bypassed inserts and continuous envelope curves
+PASS  Dragging directly on a note edits its MPE pitch without changing the Parameter lane
+PASS  Drawing a Piano Roll loop leaves the Pattern loop enabled and at its original bounds
+PASS  Parameter pencil adds one linear point on click
+PASS  Holding the pencil without Alt places only its first point
+PASS  Alt-pencil creates a spline and removes redundant points
+PASS  Pencil shows a hand over an existing point
+PASS  Pencil still drags one existing point without drawing new points
+PASS  A new pencil point takes the value on the line and starts a linear segment
+PASS  Parameter eraser catches a nearby point immediately
+PASS  Add Value Point preserves the value and the slope of a linear ramp
+PASS  Select Alt-drag bends the line between stationary endpoints
+PASS  One fast erase stroke removes every crossed point
+PASS  Three-four pattern length
+PASS  Mute and pitch bend in playback
+PASS  Export pitch bend
+PASS  Pitch wheel in reopened MIDI
+PASS  MIDI import preserves beat-based note position and duration
+PASS  MIDI conforms to selected scale
+PASS  Read source key and BPM from sample name
+PASS  Sample match sets duration independently of pitch
+PASS  Pitch-shifted sample is near C5 after stretching
+PASS  Roll trims same-pitch overlap and preserves chord
+PASS  Split each selected note
+PASS  Join same-pitch fragments
+PASS  New notes trim both overlapping neighbours and keep the remainder
+PASS  A clipped note keeps its velocity
+PASS  Dragging a note shortens the note it covers
+PASS  Partial-strength quantization preserves note duration and leaves other notes alone
+PASS  Descending strum obeys spacing and preserves note endpoints
+PASS  Legato gate moves the selected phrases towards the next onset
+PASS  Swing moves alternate grid steps by the configured amount
+PASS  Metronome Auto follows denominator and unsuitable fixed divisions fall back to Auto
+PASS  Loop handles keep valid start and end at the pattern boundary
+PASS  Save pitch expression
+PASS  Restore meter, pitch bend and note mute
+PASS  Track-local markers, meter, scale and independent pattern loop survive project reopen
+PASS  Project preserves both loop ranges and each view's enabled state
+PASS  An independently selected pattern plays only its own notes
+PASS  A new MIDI take is local to its lane and pattern
+PASS  Switch takes preserves notes, pitch, and pan envelopes
+PASS  Switching back restores the alternate note
+PASS  Write alternate takes and embedded recordings
+PASS  Reload take data, independent loops, record type, freeze and inline audio
+PASS  Frozen audio replaces playback while MIDI export still reads the source notes
+PASS  Pattern chain order and timestamps
+PASS  Export MIDI
+PASS  Read MIDI conductor and four musical tracks
+PASS  MIDI tempo matches project
+PASS  MIDI note count round trip
+PASS  Mixed-tempo chain, meter markers and deactivated patterns
+PASS  Per-pattern tempo and marker state survive a project round trip
+PASS  MIDI export writes the tempo change at the second pattern
+PASS  Render master plus stems 
+PASS  Audio from a nested track passes through both group faders
+PASS  The Delay send adds a delayed signal and muting it retains the dry path
+PASS  WAV header 04 Drums.wav
+PASS  Aligned export length 04 Drums.wav
+PASS  Audible 04 Drums.wav
+PASS  WAV header 02 Synth.wav
+PASS  Aligned export length 02 Synth.wav
+PASS  Audible 02 Synth.wav
+PASS  WAV header 00 Master.wav
+PASS  Aligned export length 00 Master.wav
+PASS  Audible 00 Master.wav
+PASS  WAV header 01 Keys.wav
+PASS  Aligned export length 01 Keys.wav
+PASS  Audible 01 Keys.wav
+PASS  WAV header 03 Bass.wav
+PASS  Aligned export length 03 Bass.wav
+PASS  Audible 03 Bass.wav
+PASS  Rendered master and all four stems
+PASS  Decode a stereo WAV into the sampler
+PASS  Nested sample index includes duplicate basenames and more than 500 files
+PASS  Sample index respects recursive toggle and relative paths
+PASS  Superseded scan cancels cleanly
+PASS  Count-in can end mid-block and recording stops at the exact pattern boundary
+PASS  Meter and waveform update from live input
+PASS  A disconnected input cannot overwrite a previous take
+PASS  Non-destructive selection and octave transposition share the original PCM
+PASS  Reversed selection interpolates inside trim boundaries only
+PASS  Loop copy and paste renders the audible trim, transpose, reverse and repeat edits
+PASS  Gain and two-sided fade respect trimmed audio
+PASS  Project round-trip keeps sampler edits separate from recording edits
+PASS  Prepare callback injection with audio input at beat two 
+PASS  Real-time input advances from playhead by exactly the injected block count
+PASS  Input monitoring reaches the selected output
+PASS  Recorded WAV preserves leading silence and the first sample of a mid-pattern take
+PASS  Right-click preview seeks within the current loop and preserves its original start
+PASS  Impulse advances by input latency + output latency + manual recording offset
+PASS  Late microphone input is captured through the final beat without extending the pattern
+PASS  An oversized callback can skip output rendering without dropping or shifting the recorded input
+PASS  Pattern playback reads the reversed trim at its edited position
+PASS  Read a 0.9.10 project with unedited embedded audio
+PASS  Upgrade legacy project without changing audio bytes or MIDI notes
+PASS  Write project with embedded audio
+PASS  Read embedded sample, notes, settings and chain
+PASS  Render imported sample through enabled effects
+PASS  Sampler and mix render audible
+PASS  Discover installed VST3 instrument
+PASS  Instantiate and prepare VST3: 
+PASS  Render MIDI through VST3 instrument
+PASS  VST3 instrument render audible
+PASS  Capture VST3 state
+PASS  Discover a VST3 audio effect
+PASS  Reject an audio effect in the VSTi slot
+PASS  Load a VST3 effect on a Sample track 
+PASS  Find the reference effect gain parameter
+PASS  VST3 gesture resolves to the correct track, insert instance and hosted parameter ID
+PASS  Effect changes the WAV signal and bypass preserves it
+PASS  Read a hosted parameter's native labels and current value
+PASS  The embedded editor's host follows both growth and shrink
+PASS  Dragging the editor translates its host without resizing its contents
+PASS  Rendered audio follows the VST3 curve including its interpolation
+PASS  VST3 parameter returns to its manual setting after export
+PASS  Save VST3 effects and colour metadata
+PASS  Restore effect classification, bypass and state
+PASS  Restore colours and named Idea Pool
+PASS  Project reload retains VST3 parameter identity, points and shapes
+PASS  Open virtual audio output
+PASS  Open virtual microphone 
+PASS  Microphone creates a pattern-length mono clip without MIDI notes
+PASS  Open virtual device for the stopped metronome
+PASS  Silent stopped transport with click disabled
+PASS  Audible metronome with playback stopped
+PASS  Stopping the idle metronome clears the audio output
+PASS  Live instrument audition remains audible over a frozen lane
+PASS  Deactivated track stays silent during audition
+PASS  Starting from an edited playhead resumes sustained MIDI notes
+PASS  Computer MIDI can arm recording without external hardware
+PASS  Count-in clicks before timeline advances
+PASS  Keyboard input records MIDI after the count-in only
+PASS  Open output for loop range verification
+PASS  Engine repeatedly wraps inside the selected loop region

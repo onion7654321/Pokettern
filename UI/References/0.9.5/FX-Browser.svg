@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 274 716" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;">
+    <g id="Panel">
+        <rect x="0" y="0" width="274" height="716" style="fill:rgb(34,35,38);"/>
+    </g>
+    <g id="Track-effects" affinity:id="Track effects">
+    </g>
+    <g id="Browser-filters" affinity:id="Browser filters">
+        <g transform="matrix(1,0,0,1,7.76,20.741981)">
+            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(171,175,183);"><tspan style="letter-spacing:-0.1px">V</tspan>ST B<tspan style="letter-spacing:-0.1px">R</tspan><tspan style="letter-spacing:-0.05px">O</tspan><tspan style="letter-spacing:-0.1px">W</tspan>SER</text>
+        </g>
+        <g transform="matrix(1,0,0,1,0,-233.411167)">
+            <path d="M161,272C162.104,272 163,272.896 163,274L163,298C163,299.104 162.104,300 161,300L10,300C8.896,300 8,299.104 8,298L8,274C8,272.896 8.896,272 10,272L161,272Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,12.658,56.588833)">
+            <g transform="matrix(11,0,0,11,45.683,0)">
+            </g>
+            <g transform="matrix(11,0,0,11,50.006,0)">
+            </g>
+            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(133,137,145);">Ctrl F <tspan style="letter-spacing:-0.05px">t</tspan>o <tspan style="letter-spacing:-7.38px">ﬁ</tspan><tspan x="53.064px " y="0px ">n</tspan>d</text>
+        </g>
+        <g transform="matrix(1,0,0,1,0,-233.411167)">
+            <path d="M264,272C265.104,272 266,272.896 266,274L266,298C266,299.104 265.104,300 264,300L169,300C167.896,300 167,299.104 167,298L167,274C167,272.896 167.896,272 169,272L264,272Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,174,56.588833)">
+            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(239,240,242);">All</text>
+        </g>
+        <g transform="matrix(1,0,0,1,0,-233.411167)">
+            <path d="M240,284L246,288L252,284" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.4px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+    </g>
+    <g id="Scan-and-load" affinity:id="Scan and load">
+        <g transform="matrix(0.844335,0,0,0.844335,211.118204,-548.462689)">
+            <path d="M61.447,657C63.408,657 65,658.592 65,660.553L65,679.447C65,681.408 63.408,683 61.447,683L12.553,683C10.592,683 9,681.408 9,679.447L9,660.553C9,658.592 10.592,657 12.553,657L61.447,657Z" style="fill:rgb(45,46,49);"/>
+        </g>
+        <g transform="matrix(0.844335,0,0,0.844335,242.358611,20.619322)">
+            <text x="-11.935px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(239,240,242);">Scan</text>
+        </g>
+    </g>
+    <g id="Panel-tabs" affinity:id="Panel tabs">
+        <path d="M97,692C98.656,692 100,693.344 100,695L100,711C100,712.656 98.656,714 97,714L9,714C7.344,714 6,712.656 6,711L6,695C6,693.344 7.344,692 9,692L97,692Z" style="fill:rgb(45,46,49);"/>
+        <g transform="matrix(1,0,0,1,53,707)">
+            <text x="-38.07px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.6px">T</tspan><tspan style="letter-spacing:-0.22px">r</tspan>ack Inspec<tspan style="letter-spacing:-0.05px">t</tspan>or</text>
+        </g>
+        <path d="M174,692C175.656,692 177,693.344 177,695L177,711C177,712.656 175.656,714 174,714L104,714C102.344,714 101,712.656 101,711L101,695C101,693.344 102.344,692 104,692L174,692Z" style="fill:rgb(45,46,49);"/>
+        <g transform="matrix(1,0,0,1,139,707)">
+            <text x="-30.105px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(239,240,242);">Samp<tspan style="letter-spacing:-0.1px">l</tspan>e <tspan style="letter-spacing:-0.1px">P</tspan>ool</text>
+        </g>
+        <path d="M258,692C259.656,692 261,693.344 261,695L261,711C261,712.656 259.656,714 258,714L181,714C179.344,714 178,712.656 178,711L178,695C178,693.344 179.344,692 181,692L258,692Z" style="fill:rgb(49,70,58);"/>
+        <g transform="matrix(1,0,0,1,219.5,707)">
+            <text x="-27.41px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(117,217,152);"><tspan style="letter-spacing:-0.05px">F</tspan>X B<tspan style="letter-spacing:-0.22px">r</tspan><tspan style="letter-spacing:-0.2px">o</tspan><tspan style="letter-spacing:-0.05px">w</tspan>ser</text>
+        </g>
+    </g>
+</svg>

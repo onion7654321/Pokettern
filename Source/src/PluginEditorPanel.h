@@ -1,0 +1,145 @@
+#pragma once
+#include "Roll.h"
+
+namespace pp {
+class PluginEditorPanel final : public Component, private ComponentListener {
+public:
+    PluginEditorPanel(String name,std::unique_ptr<AudioProcessorEditor> plugin,bool pinned)
+        : editor(std::move(plugin)), title(std::move(name)) {
+        setOpaque(true);
+        for(auto* control:{&pin,&power,&settings,&close}) {
+            control->getProperties().set("smallIcon",true);
+            addAndMakeVisible(*control);
+        }
+        pin.setTooltip("Keep this editor open when selecting another track");
+        pin.setClickingTogglesState(true);
+        pin.setToggleState(pinned,dontSendNotification);
+        power.onClick=[this]{if(togglePower)togglePower();};
+        settings.setTooltip("Plug-in settings");
+        settings.onClick=[this]{if(openSettings)openSettings(settings);};
+        close.setTooltip("Close plug-in editor");
+        close.onClick=[this]{setVisible(false);};
+        addAndMakeVisible(view);
+        view.setScrollBarThickness(9);
+        view.setViewedComponent(editor.get(),false);
+        editor->addComponentListener(this);
+    }
+    ~PluginEditorPanel() override {
+        editor->removeComponentListener(this);
+        view.setViewedComponent(nullptr,false);
+    }
+    std::function<void()> togglePower;
+    std::function<void(Component&)> openSettings;
+    bool pinned() const {return pin.getToggleState();}
+    void setPowered(bool on) {
+        power.setToggleState(on,dontSendNotification);
+        power.setTooltip(on?"Turn plug-in off":"Turn plug-in on");
+    }
+    void resetPosition(){fitToEditor(true);}
+    void parentSizeChanged() override {fitToEditor(false);}
+    void visibilityChanged() override {
+        if(!isVisible())finishDrag();
+       #if JUCE_LINUX || JUCE_BSD
+        if(!isVisible() && view.getViewedComponent()){
+            hiddenScrollPosition=view.getViewPosition();
+            view.setViewedComponent(nullptr,false);
+        }else if(isVisible() && !view.getViewedComponent()){
+            view.setViewedComponent(editor.get(),false);
+            view.setViewPosition(hiddenScrollPosition);
+            updateScrollBars();
+        }
+       #endif
+    }
+    void moved() override {
+        if(view.getViewedComponent())syncEmbeddedBounds(*editor);
+    }
+    void paint(Graphics& g) override {
+        g.fillAll(ui::panel);
+        g.setColour(ui::text);g.setFont(ui::font(12,true));
+        g.drawText(title,9,0,jmax(0,getWidth()-129),header,Justification::centredLeft,true);
+        g.setColour(ui::line);g.drawRect(getLocalBounds());
+    }
+    void resized() override {
+        auto bounds=getLocalBounds().reduced(1);
+        auto tools=bounds.removeFromTop(header);
+        for(auto* control:{&close,&settings,&power,&pin})control->setBounds(tools.removeFromRight(29).reduced(1));
+        view.setBounds(bounds);
+        updateScrollBars();
+    }
+    void mouseDown(const MouseEvent& e) override {
+        if(e.y<=header && e.mods.isLeftButtonDown())
+            if(auto* parent=getParentComponent())dragOffset=parent->getLocalPoint(nullptr,e.getScreenPosition())-getPosition();
+    }
+    void mouseDrag(const MouseEvent& e) override {
+        if(!dragOffset || !e.mouseWasDraggedSinceMouseDown())return;
+        auto* parent=getParentComponent();
+        if(!parent)return;
+        dragging=true;
+        const auto destination=parent->getLocalPoint(nullptr,e.getScreenPosition())-*dragOffset;
+        setTopLeftPosition(keepHeaderVisible(destination,workspaceBounds()));
+    }
+    void mouseUp(const MouseEvent&) override {finishDrag();}
+private:
+    static constexpr int header=29;
+    std::unique_ptr<AudioProcessorEditor> editor;
+    String title;
+    Viewport view;
+    std::optional<Point<int>> dragOffset;
+    bool dragging=false;
+   #if JUCE_LINUX || JUCE_BSD
+    Point<int> hiddenScrollPosition;
+   #endif
+    TextButton pin{"Pin"},power{"Power"},settings{"Plug-in settings"},close{"Close"};
+
+    void componentMovedOrResized(Component&,bool positionChanged,bool sizeChanged) override {
+        if(sizeChanged){fitToEditor(false);updateScrollBars();}
+        if(positionChanged && view.getViewedComponent())syncEmbeddedBounds(*editor);
+    }
+    void updateScrollBars() {
+        view.setScrollBarsShown(view.getHeight()<editor->getHeight(),view.getWidth()<editor->getWidth());
+    }
+    static void syncEmbeddedBounds(Component& item) {
+       #if JUCE_WINDOWS
+        if(auto* native=dynamic_cast<HWNDComponent*>(&item))native->updateHWNDBounds();
+       #elif JUCE_MAC
+        if(auto* native=dynamic_cast<NSViewComponent*>(&item))native->resizeViewToFit();
+       #elif JUCE_LINUX || JUCE_BSD
+        if(auto* native=dynamic_cast<XEmbedComponent*>(&item))native->updateEmbeddedBounds();
+       #endif
+        for(auto* child:item.getChildren())syncEmbeddedBounds(*child);
+    }
+    void finishDrag() {
+        dragOffset.reset();dragging=false;
+        editor->repaint();
+    }
+    Rectangle<int> workspaceBounds() const {
+        if(!getParentComponent())return {};
+        auto space=getParentComponent()->getLocalBounds().reduced(7);
+        space.removeFromTop(72);
+        space.removeFromBottom(27);
+        return space;
+    }
+    Point<int> keepHeaderVisible(Point<int> at,Rectangle<int> space) const {
+        if(space.isEmpty())return at;
+        const int visible=jmin(145,jmin(getWidth(),space.getWidth()));
+        return {jlimit(space.getX()-getWidth()+visible,space.getRight()-visible,at.x),
+                jlimit(space.getY(),jmax(space.getY(),space.getBottom()-header),at.y)};
+    }
+    void fitToEditor(bool centre) {
+        const auto space=workspaceBounds();
+        if(space.isEmpty())return;
+        int width=jmax(180,editor->getWidth()+2);
+        int height=jmax(1,editor->getHeight())+header+2;
+        // A large native editor can be scrolled without changing its size or aspect ratio.
+        if(height>space.getHeight())width+=view.getScrollBarThickness();
+        if(width>space.getWidth())height+=view.getScrollBarThickness();
+        width=jmin(width,space.getWidth());
+        height=jmin(height,space.getHeight());
+        const auto at=centre?space.getCentre()-Point<int>(width/2,height/2):getPosition();
+        if(dragging){setSize(width,height);return;}
+        const int x=centre?at.x:jlimit(space.getX()-width+jmin(width,145),space.getRight()-jmin(width,145),at.x);
+        const int y=jlimit(space.getY(),jmax(space.getY(),space.getBottom()-header),at.y);
+        setBounds(x,y,width,height);
+    }
+};
+}

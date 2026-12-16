@@ -1,0 +1,8 @@
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR x86_64)
+if(NOT DEFINED ENV{POCKET_LLVM_MINGW})
+    message(FATAL_ERROR "Set POCKET_LLVM_MINGW to the absolute LLVM-MinGW installation directory")
+endif()
+set(CMAKE_C_COMPILER "$ENV{POCKET_LLVM_MINGW}/bin/x86_64-w64-mingw32-clang")
+set(CMAKE_CXX_COMPILER "$ENV{POCKET_LLVM_MINGW}/bin/x86_64-w64-mingw32-clang++")
+set(CMAKE_RC_COMPILER "$ENV{POCKET_LLVM_MINGW}/bin/x86_64-w64-mingw32-windres")

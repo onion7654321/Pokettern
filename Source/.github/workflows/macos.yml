@@ -1,0 +1,21 @@
+name: Pocket Pattern macOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal application and disk image
+        run: bash tools/build-macos.sh "$RUNNER_TEMP/pocket-pattern"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketPattern-macOS-Universal
+          path: ${{ runner.temp }}/pocket-pattern/PocketPattern-*-macOS-Universal.dmg
+          if-no-files-found: error

@@ -1,0 +1,951 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 1420 815" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;">
+    <g id="Window-and-panels" affinity:id="Window and panels" transform="matrix(1,0,0,1,15,0)">
+        <g transform="matrix(1.027141,0,0,1,-15,0)">
+            <rect x="0" y="0" width="1390" height="815" style="fill:rgb(25,26,28);"/>
+        </g>
+        <g transform="matrix(1,0,0,1,-15,0)">
+            <rect x="0" y="0" width="1390" height="28" style="fill:rgb(34,35,38);"/>
+        </g>
+        <g transform="matrix(1,0,0,1,-15,0)">
+            <rect x="0" y="28" width="1390" height="46" style="fill:rgb(42,43,46);"/>
+        </g>
+        <g transform="matrix(1,0,0,1,165,51)">
+            <g transform="matrix(1,0,0,1,-180,-23)">
+                <g transform="matrix(1,0,0,1,14,26)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10.5px;fill:rgb(171,175,183);">BPM</text>
+                </g>
+                <path d="M50,5L100,5C101.1,5 102,5.9 102,7L102,37C102,38.1 101.1,39 100,39L50,39C48.9,39 48,38.1 48,37L48,7C48,5.9 48.9,5 50,5Z" style="fill:rgb(45,46,49);fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:1px;"/>
+                <g transform="matrix(1,0,0,1,62.51,27)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:14px;fill:rgb(239,240,242);">120</text>
+                </g>
+                <g id="C">
+                    <path d="M127.6,5.5L169.8,5.5C171.6,5.5 173.1,6.8 173.1,8.5L173.1,35.5C173.1,37.2 171.6,38.5 169.8,38.5L127.6,38.5C125.8,38.5 124.3,37.2 124.3,35.5L124.3,8.5C124.3,6.8 125.8,5.5 127.6,5.5Z" style="fill:rgb(45,46,49);fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:1px;"/>
+                    <g transform="matrix(1,0,0,1,127.98,26.82)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:15px;fill:rgb(239,240,242);">C</text>
+                    </g>
+                    <path d="M159.4,19.6L164.2,24L168.9,19.6" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;"/>
+                </g>
+                <g id="Major">
+                    <path d="M184,5.5L272,5.5C273.7,5.5 275,6.8 275,8.5L275,35.5C275,37.2 273.7,38.5 272,38.5L184,38.5C182.3,38.5 181,37.2 181,35.5L181,8.5C181,6.8 182.3,5.5 184,5.5Z" style="fill:rgb(45,46,49);fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:1px;"/>
+                    <g transform="matrix(1,0,0,1,187.47,26.1)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12.2px;fill:rgb(239,240,242);">Major</text>
+                    </g>
+                    <path d="M255.5,20L261.5,24L267.5,20" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;"/>
+                </g>
+                <g id="_4-4" affinity:id="4/4">
+                    <path d="M287.8,5.5L343.4,5.5C345.2,5.5 346.7,6.8 346.7,8.5L346.7,35.5C346.7,37.2 345.2,38.5 343.4,38.5L287.8,38.5C286,38.5 284.5,37.2 284.5,35.5L284.5,8.5C284.5,6.8 286,5.5 287.8,5.5Z" style="fill:rgb(45,46,49);fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:1px;"/>
+                    <g transform="matrix(1,0,0,1,289.7,26)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12.2px;fill:rgb(239,240,242);">4<tspan style="letter-spacing:-0.73px">/</tspan>4</text>
+                    </g>
+                    <path d="M328.5,20.2L334.5,24.2L340.5,20.2" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;"/>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,-15,0)">
+            <path d="M0,74L1390,74" style="fill:none;fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:1px;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,-15,0)">
+            <path d="M201.5,82.5C204.811,82.5 207.5,85.189 207.5,88.5L207.5,764.5C207.5,767.811 204.811,770.5 201.5,770.5L16.5,770.5C13.189,770.5 10.5,767.811 10.5,764.5L10.5,88.5C10.5,85.189 13.189,82.5 16.5,82.5L201.5,82.5Z" style="fill:rgb(34,35,38);stroke:rgb(60,62,66);stroke-width:1px;"/>
+        </g>
+        <g transform="matrix(1.038321,0,0,1,-57.364051,0)">
+            <path d="M1373.721,82.5C1376.911,82.5 1379.5,85.189 1379.5,88.5L1379.5,764.5C1379.5,767.811 1376.911,770.5 1373.721,770.5L1111.279,770.5C1108.089,770.5 1105.5,767.811 1105.5,764.5L1105.5,88.5C1105.5,85.189 1108.089,82.5 1111.279,82.5L1373.721,82.5Z" style="fill:rgb(34,35,38);"/>
+        </g>
+        <g transform="matrix(1,0,0,1,680,14)">
+            <g transform="matrix(1,0,0,1,-695,-14)">
+                <g id="Layer_1">
+                    <rect x="0" y="0" width="1390" height="28" style="fill:rgb(56,56,56);"/>
+                    <g id="Brand" transform="matrix(0.07985,0,0,0.07985,13,3)">
+                        <rect x="0" y="6" width="257" height="257" style="fill:rgb(0,168,65);"/>
+                        <g id="Logo-bar-1" affinity:id="Logo bar 1">
+                            <path d="M46.5,63L209.5,63C213.4,63 216.5,66.1 216.5,70L216.5,86.5C216.5,90.4 213.4,93.5 209.5,93.5L46.5,93.5C42.6,93.5 39.5,90.4 39.5,86.5L39.5,70C39.5,66.1 42.6,63 46.5,63Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M124.3,63L209.5,63C214.2,63 216.5,65.3 216.5,70L216.5,86.5C216.5,91.2 214.2,93.5 209.5,93.5L124.3,93.5L124.3,63Z" style="fill:rgb(24,44,32);fill-rule:nonzero;"/>
+                        </g>
+                        <g id="Logo-bar-2" affinity:id="Logo bar 2">
+                            <path d="M46.5,119.3L209.5,119.3C213.4,119.3 216.5,122.4 216.5,126.3L216.5,142.8C216.5,146.7 213.4,149.8 209.5,149.8L46.5,149.8C42.6,149.8 39.5,146.7 39.5,142.8L39.5,126.3C39.5,122.4 42.6,119.3 46.5,119.3Z" style="fill:rgb(24,44,32);fill-rule:nonzero;"/>
+                            <path d="M132.5,119.3L209.5,119.3C214.2,119.3 216.5,121.6 216.5,126.3L216.5,142.8C216.5,147.5 214.2,149.8 209.5,149.8L132.5,149.8L132.5,119.3Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                        <g id="Logo-bar-3" affinity:id="Logo bar 3">
+                            <path d="M46.5,175.5L209.5,175.5C213.4,175.5 216.5,178.6 216.5,182.5L216.5,199C216.5,202.9 213.4,206 209.5,206L46.5,206C42.6,206 39.5,202.9 39.5,199L39.5,182.5C39.5,178.6 42.6,175.5 46.5,175.5Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M124.3,175.5L209.5,175.5C214.2,175.5 216.5,177.8 216.5,182.5L216.5,199C216.5,203.7 214.2,206 209.5,206L124.3,206L124.3,175.5Z" style="fill:rgb(24,44,32);fill-rule:nonzero;"/>
+                        </g>
+                    </g>
+                    <g id="File">
+                        <g transform="matrix(1,0,0,1,55.4165,17.5)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);">Fi<tspan style="letter-spacing:-0.12px">l</tspan>e</text>
+                        </g>
+                    </g>
+                    <g id="Edit">
+                        <g transform="matrix(1,0,0,1,95.876,18.2314)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.06px">E</tspan>dit</text>
+                        </g>
+                    </g>
+                    <g id="Pattern">
+                        <g transform="matrix(1,0,0,1,269.8315,18.2316)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.73px">T</tspan><tspan style="letter-spacing:-0.27px">r</tspan>ack</text>
+                        </g>
+                    </g>
+                    <g id="Pattern1" affinity:id="Pattern">
+                        <g transform="matrix(1,0,0,1,138.2763,18.1152)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);">C<tspan style="letter-spacing:-0.27px">r</tspan>ea<tspan style="letter-spacing:-0.06px">t</tspan>e</text>
+                        </g>
+                    </g>
+                    <g id="Pattern2" affinity:id="Pattern">
+                        <g transform="matrix(1,0,0,1,195.6052,18.1151)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);">P<tspan style="letter-spacing:-0.12px">l</tspan><tspan style="letter-spacing:-0.15px">a</tspan>yback</text>
+                        </g>
+                    </g>
+                    <g id="View">
+                        <g transform="matrix(1,0,0,1,328.3044,18.3535)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);">Vi<tspan style="letter-spacing:-0.12px">e</tspan>w</text>
+                        </g>
+                    </g>
+                    <g id="Options">
+                        <g transform="matrix(1,0,0,1,376.4423,18.3535)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);">Options</text>
+                        </g>
+                    </g>
+                    <g id="Help">
+                        <g transform="matrix(1,0,0,1,440.8303,18.3535)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Light', 'Lexend';font-weight:300;font-size:12.2px;fill:rgb(239,240,242);">Help</text>
+                        </g>
+                    </g>
+                    <g id="Minimise">
+                        <g id="Minimise1" affinity:id="Minimise" transform="matrix(0.79167,0,0,0.79167,1285.5,4)">
+                            <path d="M6,13L18,13" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:2.507;"/>
+                        </g>
+                    </g>
+                    <g id="Maximise">
+                        <g id="Maximise1" affinity:id="Maximise" transform="matrix(0.79167,0,0,0.79167,1323.5,4)">
+                            <rect x="7" y="7" width="10" height="10" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:2.507;"/>
+                        </g>
+                    </g>
+                    <g id="Close">
+                        <g id="Close1" affinity:id="Close" transform="matrix(0.79167,0,0,0.79167,1361.5,4)">
+                            <path d="M7,7L17,17M17,7L7,17" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:2.507;"/>
+                        </g>
+                    </g>
+                </g>
+                <g id="File_dropdown">
+                </g>
+                <g id="Layer_3">
+                </g>
+                <g id="Layer_4">
+                </g>
+                <g id="Layer_6">
+                </g>
+                <g id="Layer_5">
+                </g>
+                <g id="Layer_7">
+                </g>
+                <g id="Layer_8">
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,634.073659,51)">
+            <g transform="matrix(1,0,0,1,-139.75,-23)">
+                <g id="Play">
+                    <g id="Play1" affinity:id="Play">
+                        <path d="M47.31,17.46L56.02,23L47.31,28.54L47.31,17.46Z" style="fill:rgb(239,240,242);fill-rule:nonzero;"/>
+                    </g>
+                </g>
+                <g id="Stop">
+                    <g id="Stop1" affinity:id="Stop">
+                        <rect x="79.96" y="18.25" width="9.5" height="9.5" style="fill:rgb(239,240,242);fill-rule:nonzero;"/>
+                    </g>
+                </g>
+                <g>
+                    <g>
+                        <rect x="12" y="17.9" width="0.1" height="6.4" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        <rect x="12.03" y="17.91" width="10.3" height="0.1" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        <path d="M25.8,17.7L22.7,15.9C22.6,15.8 22.4,15.9 22.4,16L22.4,19.6C22.4,19.7 22.5,19.8 22.7,19.7L25.8,17.9C25.9,18 25.9,17.8 25.8,17.7Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                    <g>
+                        <rect x="24.51" y="21.71" width="0.1" height="6.4" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        <rect x="14.28" y="28.04" width="10.3" height="0.1" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        <path d="M10.9,28.3L14,30.1C14.1,30.2 14.3,30.1 14.3,30L14.3,26.4C14.3,26.3 14.2,26.2 14,26.3L10.9,28C10.8,28 10.8,28.2 10.9,28.3Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                </g>
+                <circle cx="118.1" cy="22.4" r="6.7" style="fill:white;"/>
+                <path d="M232.7,33.4L145.2,33.4C143.5,33.4 142.1,32 142.1,30.3L142.1,15.7C142.1,14 143.5,12.6 145.2,12.6L232.7,12.6C234.4,12.6 235.8,14 235.8,15.7L235.8,30.3C235.8,32 234.5,33.4 232.7,33.4Z" style="fill:rgb(72,73,73);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,150.81,27.46)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:13.12px;fill:white;">0   .   0   .   0</text>
+                </g>
+                <path d="M273.1,32.2L246.8,32.2C245,32.2 243.5,30.7 243.5,28.9L243.5,16.7C243.5,14.9 245,13.4 246.8,13.4L273.1,13.4C274.9,13.4 276.4,14.9 276.4,16.7L276.4,28.9C276.4,30.7 274.9,32.2 273.1,32.2Z" style="fill:rgb(72,73,73);fill-rule:nonzero;"/>
+                <g id="Arrow_25">
+                    <path d="M268.7,23.1L260.6,27.3L260.6,24.1L252.4,24.1L252.4,22.1L260.6,22.1L260.6,19L268.7,23.1Z" style="fill:white;fill-rule:nonzero;"/>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,-15,0)">
+            <path d="M1089.5,82.5C1092.811,82.5 1095.5,85.189 1095.5,88.5L1095.5,118.5C1095.5,121.811 1092.811,124.5 1089.5,124.5L223.5,124.5C220.189,124.5 217.5,121.811 217.5,118.5L217.5,88.5C217.5,85.189 220.189,82.5 223.5,82.5L1089.5,82.5Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,-15,0)">
+            <path d="M1089.5,727.5C1092.811,727.5 1095.5,730.189 1095.5,733.5L1095.5,764.5C1095.5,767.811 1092.811,770.5 1089.5,770.5L223.5,770.5C220.189,770.5 217.5,767.811 217.5,764.5L217.5,733.5C217.5,730.189 220.189,727.5 223.5,727.5L1089.5,727.5Z" style="fill:rgb(34,35,38);stroke:rgb(60,62,66);stroke-width:1px;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,1138.7,51)">
+            <g transform="matrix(1,0,0,1,-236.3,-23)">
+                <g id="Undo1" affinity:id="Undo" opacity="0.36">
+                    <g id="Undo">
+                        <path d="M13.67,17.86L9.71,21.82L13.67,25.78M9.71,21.81L18.42,21.81C21.03,21.81 22.38,23.16 22.38,25.77L22.38,28.94" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:0.79px;stroke-linecap:round;stroke-linejoin:round;"/>
+                    </g>
+                </g>
+                <g id="Redo1" affinity:id="Redo" opacity="0.36">
+                    <g id="Redo">
+                        <path d="M58.42,17.86L62.38,21.82L58.42,25.78M62.38,21.81L53.67,21.81C51.06,21.81 49.71,23.16 49.71,25.77L49.71,28.94" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:0.79px;stroke-linecap:round;stroke-linejoin:round;"/>
+                    </g>
+                </g>
+                <g id="Click">
+                    <g id="Click1" affinity:id="Click">
+                        <path d="M349.64,28.31L352.02,15.64L355.19,15.64L357.57,28.31L349.64,28.31ZM353.6,25.14L359.93,16.43M357.56,16.43L359.94,18.01" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:0.79px;stroke-linecap:round;stroke-linejoin:round;"/>
+                    </g>
+                </g>
+                <path d="M390.7,3.8L453.3,3.8C456.2,3.8 458.5,5.1 458.5,6.8L458.5,34.8C458.5,36.5 456.2,37.8 453.3,37.8L390.7,37.8C387.8,37.8 385.5,36.5 385.5,34.8L385.5,6.8C385.5,5.2 387.8,3.8 390.7,3.8Z" style="fill:rgb(45,96,66);fill-rule:nonzero;"/>
+                <g>
+                    <g transform="matrix(1,0,0,1,399.26,25.17)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:14px;fill:white;">Expo<tspan style="letter-spacing:0.28px">r</tspan>t</text>
+                    </g>
+                </g>
+                <g>
+                    <path d="M204.99,36.6L90.69,36.6C84.09,36.6 78.69,31.2 78.69,24.6L78.69,19.7C78.69,13.1 84.09,7.7 90.69,7.7L204.99,7.7C211.59,7.7 216.99,13.1 216.99,19.7L216.99,24.6C216.99,31.2 211.59,36.6 204.99,36.6Z" style="fill:rgb(76,76,76);fill-rule:nonzero;"/>
+                    <path d="M129.99,36.6L91.09,36.6C84.49,36.6 79.09,31.2 79.09,24.6L79.09,19.7C79.09,13.1 84.49,7.7 91.09,7.7L129.99,7.7C136.59,7.7 141.99,13.1 141.99,19.7L141.99,24.6C141.99,31.2 136.59,36.6 129.99,36.6Z" style="fill:rgb(27,175,69);fill-rule:nonzero;"/>
+                    <g id="Pattern3" affinity:id="Pattern">
+                        <g>
+                            <g transform="matrix(1,0,0,1,87.33,26.4)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:12.2px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.12px">P</tspan>at<tspan style="letter-spacing:-0.06px">t</tspan>ern</text>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="Pattern4" affinity:id="Pattern">
+                        <g>
+                            <g transform="matrix(1,0,0,1,149.79,26.4)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:12.2px;fill:rgb(239,240,242);">Piano <tspan style="letter-spacing:-0.27px">r</tspan>oll</text>
+                            </g>
+                        </g>
+                    </g>
+                </g>
+                <g>
+                    <path d="M321.01,16.6L321.01,31.8C321.01,32.4 320.51,32.9 319.91,32.9L298.21,32.9C297.61,32.9 297.11,32.4 297.11,31.8L297.11,16.6C297.11,16 297.61,15.5 298.21,15.5L301.51,15.5L301.51,12.3C301.51,11.7 302.01,11.2 302.61,11.2L306.91,11.2C307.51,11.2 308.01,11.7 308.01,12.3L308.01,15.5L310.21,15.5L310.21,12.3C310.21,11.7 310.71,11.2 311.31,11.2L315.61,11.2C316.21,11.2 316.71,11.7 316.71,12.3L316.71,15.5L319.91,15.5C320.51,15.5 321.01,16 321.01,16.6ZM318.81,30.7L318.81,17.7L316.61,17.7L316.61,22C316.61,22.6 316.11,23.1 315.51,23.1L311.21,23.1C310.61,23.1 310.11,22.6 310.11,22L310.11,17.7L307.91,17.7L307.91,22C307.91,22.6 307.41,23.1 306.81,23.1L302.51,23.1C301.91,23.1 301.41,22.6 301.41,22L301.41,17.7L299.21,17.7L299.21,30.7L303.51,30.7L303.51,25.3C303.51,24.7 304.01,24.2 304.61,24.2C305.21,24.2 305.71,24.7 305.71,25.3L305.71,30.7L312.21,30.7L312.21,25.3C312.21,24.7 312.71,24.2 313.31,24.2C313.91,24.2 314.41,24.7 314.41,25.3L314.41,30.7L318.81,30.7ZM314.51,20.9L314.51,13.3L312.31,13.3L312.31,20.9L314.51,20.9ZM305.81,20.9L305.81,13.3L303.61,13.3L303.61,20.9L305.81,20.9Z" style="fill:white;fill-rule:nonzero;"/>
+                    <path d="M318.81,17.6L318.81,30.6L314.51,30.6L314.51,25.2C314.51,24.6 314.01,24.1 313.41,24.1C312.81,24.1 312.31,24.6 312.31,25.2L312.31,30.6L305.81,30.6L305.81,25.2C305.81,24.6 305.31,24.1 304.71,24.1C304.11,24.1 303.61,24.6 303.61,25.2L303.61,30.6L299.31,30.6L299.31,17.6L301.51,17.6L301.51,22C301.51,22.6 302.01,23.1 302.61,23.1L306.91,23.1C307.51,23.1 308.01,22.6 308.01,22L308.01,17.7L310.21,17.7L310.21,22C310.21,22.6 310.71,23.1 311.31,23.1L315.61,23.1C316.21,23.1 316.71,22.6 316.71,22L316.71,17.7L318.81,17.7L318.81,17.6Z" style="fill:rgb(56,56,56);fill-rule:nonzero;"/>
+                    <rect x="312.31" y="13.3" width="2.2" height="7.6" style="fill:rgb(56,56,56);"/>
+                    <rect x="303.61" y="13.3" width="2.2" height="7.6" style="fill:rgb(56,56,56);"/>
+                </g>
+                <path d="M252.34,10.74C250.9,10.74 249.75,12.92 249.5,15.29L246.33,15.29L246.33,16.31L249.46,16.31C249.46,16.66 249.49,17 249.54,17.33L250.52,16.31L251.96,16.31C251.74,16.53 251.51,16.75 251.27,16.98L249.5,18.82C249.5,18.82 249.44,18.88 249.41,18.92L246.33,18.92L246.33,19.94L248.49,19.94C247.76,20.77 247.02,21.65 246.47,22.54L246.44,22.54L246.44,22.59C245.98,23.34 245.65,24.11 245.57,24.85C245.37,26.75 246.11,28.66 247.46,29.79L246.33,29.79L246.33,30.81L251.63,30.81C251.84,31.98 252.03,33.14 252.13,34.21C252.15,34.41 251.76,34.81 251.56,34.86C251.56,33.61 250.55,32.6 249.3,32.6C248.05,32.6 247.05,33.61 247.05,34.86C247.05,36 247.91,36.89 249.03,37.1C251.4,37.54 253.47,36.09 253.13,34.1C252.97,33.02 252.78,31.92 252.58,30.82L271.69,30.82L271.69,29.8L252.4,29.8C252.24,28.92 252.07,28.05 251.92,27.2L254.03,27.2C253.88,27.64 253.57,28.1 253.16,28.5L253.37,29.68C254.25,29.04 255.14,28.17 255.39,27.2L271.69,27.2L271.69,26.18L255.43,26.18C255.34,25.36 254.99,24.44 254.42,23.92C254.28,23.79 254.13,23.68 253.98,23.57L271.69,23.57L271.69,22.55L251.12,22.55C251.05,22.11 251.01,21.88 250.97,21.62L250.09,22.48L250.09,22.55L248.61,22.55C249.31,21.63 250.11,20.8 250.94,19.95L271.68,19.95L271.68,18.93L251.91,18.93C252.5,18.29 253.09,17.62 253.65,16.87C253.76,16.71 253.87,16.53 253.95,16.33L271.68,16.33L271.68,15.31L254.24,15.31C254.38,14.58 254.39,13.82 254.31,13.31C254.16,12.4 253.51,10.88 252.5,10.77C252.44,10.77 252.38,10.76 252.32,10.76L252.32,10.74L252.34,10.74ZM252.03,12.84C252.42,12.84 252.85,13.17 252.91,13.74C252.98,14.37 252.89,14.87 252.69,15.29L250.65,15.29C250.84,14.16 251.28,12.9 252.02,12.84L252.03,12.84ZM247.93,23.56L249.7,23.56C248.94,24.27 248.59,25.24 248.63,26.16L246.95,26.16C246.95,25.84 247.01,25.52 247.12,25.2C247.35,24.61 247.63,24.07 247.94,23.56L247.93,23.56ZM251.53,24.2C252.2,24.18 253.05,24.53 253.46,24.93C253.78,25.28 254,25.73 254.09,26.16L251.74,26.16C251.62,25.49 251.5,24.83 251.4,24.2L251.53,24.2ZM250.43,24.57C250.51,25.07 250.62,25.61 250.72,26.17L249.65,26.17C249.65,25.55 249.89,24.97 250.43,24.57ZM247.11,27.18L248.83,27.18C248.98,27.59 249.22,27.97 249.53,28.28C249.82,28.57 250.39,28.13 250.1,27.79C249.99,27.59 249.9,27.39 249.83,27.18L250.93,27.18C251.1,28.03 251.28,28.91 251.45,29.78L250.32,29.78C248.88,29.59 247.57,28.51 247.12,27.18L247.11,27.18Z" style="fill:white;fill-rule:nonzero;"/>
+            </g>
+        </g>
+        <g transform="matrix(0.864794,0,0,0.864794,94,380.421422)">
+            <g transform="matrix(1,0,0,1,-113.9,-344.5)">
+                <path d="M214.2,29.9L169.9,29.9C167.5,29.9 165.5,27.9 165.5,25.5L165.5,17.7C165.5,15.3 167.5,13.3 169.9,13.3L214.2,13.3C216.6,13.3 218.6,15.3 218.6,17.7L218.6,25.5C218.6,27.9 216.6,29.9 214.2,29.9Z" style="fill:rgb(58,58,58);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,7.9805,26)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:11px;fill:rgb(171,175,183);">TR<tspan style="letter-spacing:-0.22px">A</tspan>C<tspan style="letter-spacing:-0.11px">K</tspan>S 2 / 30</text>
+                </g>
+                <g id="Master">
+                    <g transform="matrix(1,0,0,1,176.6888,24.2006)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:9px;fill:rgb(171,175,183);">Master</text>
+                    </g>
+                </g>
+                <path d="M44.2,42L213.2,42C216.2,42 218.6,44.7 218.6,48L218.6,85.3C218.6,88.6 216.2,91.3 213.2,91.3L44.2,91.3C41.2,91.3 38.8,88.6 38.8,85.3L38.8,48C38.8,44.7 41.2,42 44.2,42Z" style="fill:rgb(0,44,153);fill-rule:nonzero;"/>
+                <path d="M44.2,98.5L213.2,98.5C216.2,98.5 218.6,101.2 218.6,104.5L218.6,141.8C218.6,145.1 216.2,147.8 213.2,147.8L44.2,147.8C41.2,147.8 38.8,145.1 38.8,141.8L38.8,104.5C38.8,101.2 41.2,98.5 44.2,98.5Z" style="fill:rgb(0,44,153);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,44.8437,62.5004)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:13px;fill:rgb(171,175,183);">MI<tspan style="letter-spacing:-0.2px">D</tspan>I 1</text>
+                </g>
+                <path d="M148.8,55.6L163.8,55.6C165.5,55.6 166.8,56.9 166.8,58.6L166.8,73.6C166.8,75.3 165.5,76.6 163.8,76.6L148.8,76.6C147.1,76.6 145.8,75.3 145.8,73.6L145.8,58.6C145.8,56.9 147.2,55.6 148.8,55.6Z" style="fill:rgb(17,17,17);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,152.8338,69.5996)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">R</text>
+                </g>
+                <path d="M173.3,55.6L188.3,55.6C190,55.6 191.3,56.9 191.3,58.6L191.3,73.6C191.3,75.3 190,76.6 188.3,76.6L173.3,76.6C171.6,76.6 170.3,75.3 170.3,73.6L170.3,58.6C170.3,56.9 171.7,55.6 173.3,55.6Z" style="fill:rgb(17,17,17);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,176.4539,69.5996)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">M</text>
+                </g>
+                <path d="M197.8,55.6L212.8,55.6C214.5,55.6 215.8,56.9 215.8,58.6L215.8,73.6C215.8,75.3 214.5,76.6 212.8,76.6L197.8,76.6C196.1,76.6 194.8,75.3 194.8,73.6L194.8,58.6C194.8,56.9 196.2,55.6 197.8,55.6Z" style="fill:rgb(17,17,17);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,202.174,69.5996)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">S</text>
+                </g>
+                <path d="M148.8,112.7L163.8,112.7C165.5,112.7 166.8,114 166.8,115.7L166.8,130.7C166.8,132.4 165.5,133.7 163.8,133.7L148.8,133.7C147.1,133.7 145.8,132.4 145.8,130.7L145.8,115.7C145.8,114 147.2,112.7 148.8,112.7Z" style="fill:rgb(17,17,17);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,152.8338,126.7002)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">R</text>
+                </g>
+                <path d="M172.8,112.7L187.8,112.7C189.5,112.7 190.8,114 190.8,115.7L190.8,130.7C190.8,132.4 189.5,133.7 187.8,133.7L172.8,133.7C171.1,133.7 169.8,132.4 169.8,130.7L169.8,115.7C169.8,114 171.2,112.7 172.8,112.7Z" style="fill:rgb(17,17,17);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,175.9539,126.7002)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">M</text>
+                </g>
+                <path d="M197.8,112.7L212.8,112.7C214.5,112.7 215.8,114 215.8,115.7L215.8,130.7C215.8,132.4 214.5,133.7 212.8,133.7L197.8,133.7C196.1,133.7 194.8,132.4 194.8,130.7L194.8,115.7C194.8,114 196.2,112.7 197.8,112.7Z" style="fill:rgb(17,17,17);fill-rule:nonzero;"/>
+                <g transform="matrix(1,0,0,1,202.174,126.7002)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">S</text>
+                </g>
+                <g transform="matrix(1,0,0,1,45.9147,118.6227)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:13px;fill:rgb(171,175,183);">Samp<tspan style="letter-spacing:-0.13px">l</tspan>e 1</text>
+                </g>
+                <g transform="matrix(1,0,0,1,45.9147,140.3722)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">Samp<tspan style="letter-spacing:-0.1px">l</tspan>e</text>
+                </g>
+                <g transform="matrix(1,0,0,1,45.4147,82.8881)">
+                    <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">Samp<tspan style="letter-spacing:-0.1px">l</tspan>e</text>
+                </g>
+                <g>
+                    <circle cx="106" cy="187.5" r="17.7" style="fill:rgb(28,28,28);"/>
+                    <path d="M106.2,196.3L105.8,196.3C105,196.3 104.4,195.7 104.4,194.9L104.4,180.8C104.4,180 105,179.4 105.8,179.4L106.2,179.4C107,179.4 107.6,180 107.6,180.8L107.6,194.9C107.6,195.7 107,196.3 106.2,196.3Z" style="fill:rgb(77,184,93);fill-rule:nonzero;"/>
+                    <path d="M97.6,187.3C97.6,186.4 98.3,185.7 99.2,185.7L112.9,185.7C113.8,185.7 114.5,186.4 114.5,187.3C114.5,188.2 113.8,188.9 112.9,188.9L99.2,188.9C98.3,188.9 97.6,188.2 97.6,187.3Z" style="fill:rgb(77,184,93);fill-rule:nonzero;"/>
+                </g>
+                <g>
+                    <rect x="8.8" y="58.1" width="21.8" height="15.8" style="fill:rgb(136,255,11);"/>
+                    <g transform="matrix(1,0,0,1,16.0703,70.1439)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Medium', 'Lexend';font-weight:500;font-size:12.478px;">1</text>
+                    </g>
+                </g>
+                <g>
+                    <rect x="8.8" y="117.1" width="21.8" height="15.8" style="fill:rgb(136,255,11);"/>
+                    <g transform="matrix(1,0,0,1,16.0703,129.1985)">
+                        <text x="0px" y="0px" style="font-family:'Lexend-Medium', 'Lexend';font-weight:500;font-size:12.478px;">2</text>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,641,104)">
+            <g transform="matrix(1,0,0,1,-439.5,-21.5)">
+                <clipPath id="_clip1">
+                    <rect x="0" y="0" width="879" height="43"/>
+                </clipPath>
+                <g clip-path="url(#_clip1)">
+                    <g id="Edit...">
+                        <g id="Edit...1" affinity:id="Edit...">
+                            <path d="M152.05,-59.82L164.72,-59.82M152.05,-55.07L164.72,-55.07M152.05,-50.32L164.72,-50.32M155.22,-61.4L155.22,-58.23M161.55,-56.65L161.55,-53.48M156.8,-51.9L156.8,-48.73" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g id="Select">
+                        <g id="Select1" affinity:id="Select">
+                            <path d="M81.37,15.55L90.87,22.68L86.12,23.47L84.54,28.22L81.37,15.55Z" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g id="Draw">
+                        <path d="M110.5,6.4L134.5,6.4C136.2,6.4 137.5,7.7 137.5,9.4L137.5,34.4C137.5,36.1 136.2,37.4 134.5,37.4L110.5,37.4C108.8,37.4 107.5,36.1 107.5,34.4L107.5,9.4C107.5,7.7 108.8,6.4 110.5,6.4Z" style="fill:rgb(49,70,58);fill-rule:nonzero;"/>
+                        <g id="Draw1" affinity:id="Draw">
+                            <path d="M116.14,28.21L116.93,25.04L125.64,16.33L128.81,19.5L120.1,28.21L116.14,28.21ZM124.06,17.92L126.44,20.3" style="fill:none;fill-rule:nonzero;stroke:rgb(117,217,152);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g id="Chord">
+                        <g id="Chord1" affinity:id="Chord">
+                            <path d="M220.58,27.74L220.58,18.24L229.29,15.86L229.29,24.57M220.58,20.61L229.29,18.23M220.58,27.74C217.97,28.29 217.18,27.5 218.2,25.36C218.75,24.81 219.55,24.81 220.58,25.36M229.29,24.57C226.68,25.12 225.89,24.33 226.91,22.19C227.46,21.64 228.26,21.64 229.29,22.19" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g id="Scale-highlight" affinity:id="Scale highlight">
+                        <g id="Scale-highlight1" affinity:id="Scale highlight">
+                            <path d="M13.55,15.23L28.75,15.23M13.55,21.88L28.75,21.88M13.55,28.53L28.75,28.53M17.35,15.23L22.1,15.23M21.15,21.88L26.85,21.88M15.45,28.53L19.25,28.53" style="fill:none;fill-rule:nonzero;stroke:rgb(35,196,85);stroke-width:1.58px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g id="Pitch-bend" affinity:id="Pitch bend">
+                        <g id="Pitch-bend1" affinity:id="Pitch bend">
+                            <path d="M689.35,24.54L692.52,24.54C694.66,24.54 696.24,22.96 697.27,19.79C698.85,16.62 700.99,15.59 703.6,16.62M689.35,27.71L703.6,27.71" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <path d="M721.86,5.95L745.86,5.95C747.56,5.95 748.86,7.25 748.86,8.95L748.86,33.95C748.86,35.65 747.56,36.95 745.86,36.95L721.86,36.95C720.16,36.95 718.86,35.65 718.86,33.95L718.86,8.95C718.86,7.35 720.26,5.95 721.86,5.95Z" style="fill:rgb(49,70,58);fill-rule:nonzero;"/>
+                    <path d="M761.36,6.05L785.36,6.05C787.06,6.05 788.36,7.35 788.36,9.05L788.36,34.05C788.36,35.75 787.06,37.05 785.36,37.05L761.36,37.05C759.66,37.05 758.36,35.75 758.36,34.05L758.36,9.05C758.36,7.35 759.76,6.05 761.36,6.05Z" style="fill:rgb(49,70,58);fill-rule:nonzero;"/>
+                    <g id="Ghost">
+                        <path d="M728.32,27L728.32,19.87C728.32,16.7 730.14,15.12 733.86,15.12C737.58,15.12 739.4,16.7 739.4,19.87L739.4,27L736.23,24.62L733.85,27L731.47,24.62L728.3,27L728.32,27ZM731.49,19.87L731.49,20.66M736.24,19.87L736.24,20.66" style="fill:none;fill-rule:nonzero;stroke:rgb(117,217,152);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                    </g>
+                    <g id="Fit">
+                        <g id="Fit1" affinity:id="Fit">
+                            <path d="M191.03,16.73L187.07,16.73L187.07,20.69M194.2,16.73L198.16,16.73L198.16,20.69M187.07,23.86L187.07,27.82L191.03,27.82M198.16,23.86L198.16,27.82L194.2,27.82" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g>
+                        <path d="M47,19.6L47,22.8C47,26.9 50.3,30.2 54.4,30.2C58.5,30.2 61.8,26.9 61.8,22.8L61.8,19.6L56.5,19.6L56.5,22.8C56.5,24 55.5,24.9 54.4,24.9C53.2,24.9 52.3,23.9 52.3,22.8L52.3,19.6L47,19.6Z" style="fill:white;fill-rule:nonzero;"/>
+                        <rect x="47" y="14.3" width="5.3" height="3.2" style="fill:white;fill-rule:nonzero;"/>
+                        <rect x="56.6" y="14.3" width="5.3" height="3.2" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                    <g>
+                        <rect x="772.66" y="24.45" width="1.5" height="5.9" style="fill:white;"/>
+                        <rect x="772.66" y="12.55" width="1.5" height="5.9" style="fill:white;"/>
+                        <path d="M773.36,17.35L769.86,13.85L770.96,12.75L773.36,15.25L775.86,12.75L776.86,13.85L773.36,17.35Z" style="fill:white;fill-rule:nonzero;"/>
+                        <path d="M775.86,30.15L773.36,27.75L770.96,30.15L769.86,29.05L773.36,25.65L776.86,29.05L775.86,30.15Z" style="fill:white;fill-rule:nonzero;"/>
+                        <rect x="764.46" y="20.75" width="5.9" height="1.5" style="fill:white;"/>
+                        <rect x="776.36" y="20.75" width="5.9" height="1.5" style="fill:white;"/>
+                        <path d="M781.06,24.95L777.56,21.45L781.06,17.95L782.06,19.05L779.66,21.45L782.06,23.95L781.06,24.95Z" style="fill:white;fill-rule:nonzero;"/>
+                        <path d="M765.76,24.95L764.76,23.95L767.16,21.45L764.76,19.05L765.76,17.95L769.26,21.45L765.76,24.95Z" style="fill:white;fill-rule:nonzero;"/>
+                        <g transform="matrix(0.707107,-0.707107,0.707107,0.707107,207.7,551.64)">
+                            <rect x="767.54" y="24.35" width="4.4" height="1.5" style="fill:white;"/>
+                        </g>
+                        <g transform="matrix(0.707107,-0.707107,0.707107,0.707107,215,554.66)">
+                            <rect x="774.83" y="17.05" width="4.4" height="1.5" style="fill:white;"/>
+                        </g>
+                        <rect x="779.36" y="14.05" width="1.5" height="1.5" style="fill:white;"/>
+                        <rect x="765.96" y="27.45" width="1.5" height="1.5" style="fill:white;"/>
+                        <g transform="matrix(0.707107,-0.707107,0.707107,0.707107,212.81,549.52)">
+                            <rect x="768.98" y="15.68" width="1.5" height="4.4" style="fill:white;"/>
+                        </g>
+                        <g transform="matrix(0.707107,-0.707107,0.707107,0.707107,209.8,556.82)">
+                            <rect x="776.29" y="22.96" width="1.5" height="4.4" style="fill:white;"/>
+                        </g>
+                        <rect x="779.36" y="27.45" width="1.5" height="1.5" style="fill:white;"/>
+                        <rect x="765.96" y="14.05" width="1.5" height="1.5" style="fill:white;"/>
+                        <path d="M773.36,25.15C771.36,25.15 769.66,23.45 769.66,21.45C769.66,19.45 771.36,17.75 773.36,17.75C774.36,17.75 775.26,18.15 775.96,18.85C776.66,19.55 777.06,20.45 777.06,21.45C777.06,22.45 776.66,23.35 775.96,24.05C775.36,24.75 774.36,25.15 773.36,25.15ZM773.36,19.25C772.16,19.25 771.16,20.25 771.16,21.45C771.16,22.65 772.16,23.65 773.36,23.65C773.96,23.65 774.46,23.45 774.96,23.05C775.36,22.65 775.56,22.05 775.66,21.45C775.66,20.85 775.46,20.25 774.96,19.85C774.56,19.45 773.96,19.25 773.36,19.25Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                    <g id="Arrow_251" affinity:id="Arrow_25">
+                        <path d="M668.96,21.95L660.86,26.15L660.86,22.95L652.66,22.95L652.66,20.95L660.86,20.95L660.86,17.85L668.96,21.95Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                    <g>
+                        <g>
+                            <rect x="615.16" y="15.85" width="0.1" height="7.7" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <rect x="615.16" y="15.85" width="12.7" height="0.1" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <path d="M632.26,15.55L628.46,13.35C628.36,13.25 628.06,13.35 628.06,13.45L628.06,17.75C628.06,17.85 628.16,17.95 628.46,17.85L632.26,15.65C632.36,15.95 632.36,15.65 632.26,15.55Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                        <g>
+                            <rect x="630.66" y="20.45" width="0.1" height="7.7" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <rect x="617.96" y="28.05" width="12.7" height="0.1" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <path d="M613.76,28.35L617.56,30.55C617.66,30.65 617.96,30.55 617.96,30.45L617.96,26.05C617.96,25.95 617.86,25.85 617.56,25.95L613.76,27.95C613.66,27.95 613.66,28.25 613.76,28.35Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                    </g>
+                    <g>
+                        <path d="M581.76,30.25L581.36,30.25C580.56,30.25 579.96,29.65 579.96,28.85L579.96,14.75C579.96,13.95 580.56,13.35 581.36,13.35L581.76,13.35C582.56,13.35 583.16,13.95 583.16,14.75L583.16,28.85C583.06,29.65 582.46,30.25 581.76,30.25Z" style="fill:white;fill-rule:nonzero;"/>
+                        <path d="M573.06,21.25C573.06,20.35 573.76,19.65 574.66,19.65L588.36,19.65C589.26,19.65 589.96,20.35 589.96,21.25C589.96,22.15 589.26,22.85 588.36,22.85L574.66,22.85C573.76,22.75 573.06,22.05 573.06,21.25Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                    <g>
+                        <g id="Mute">
+                            <g id="Mute1" affinity:id="Mute">
+                                <path d="M152.12,19.58L157.5,19.58L162.88,14.2L162.88,30.35L157.5,24.97L152.12,24.97L152.12,19.58Z" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            </g>
+                        </g>
+                        <path d="M165.4,18L165.4,27.1" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        <path d="M167.9,20L167.9,25.1" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                    </g>
+                    <rect x="820.22" y="8.45" width="55.03" height="27.29" style="fill:rgb(35,35,35);"/>
+                    <path d="M871.24,8.45C873.453,8.45 875.25,10.247 875.25,12.46L875.25,31.73C875.25,33.943 873.453,35.74 871.24,35.74L802.83,35.74C800.617,35.74 798.82,33.943 798.82,31.73L798.82,12.46C798.82,10.247 800.617,8.45 802.83,8.45L871.24,8.45Z" style="fill:rgb(50,68,53);"/>
+                    <g transform="matrix(1,0,0,1,806.61,26.95)">
+                        <g transform="matrix(0.905126,0,0,0.905126,-0.218998,-1.352162)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12.9px;fill:white;"><tspan style="letter-spacing:-0.26px">Q</tspan>. EXPO<tspan style="letter-spacing:-0.26px">R</tspan>T</text>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1.010239,0,0,1.010239,646.5,426.5)">
+            <g transform="matrix(1,0,0,1,-439.5,-296.5)">
+                <clipPath id="_clip2">
+                    <rect x="0" y="0" width="879" height="593"/>
+                </clipPath>
+                <g clip-path="url(#_clip2)">
+                    <g id="Layer_11" affinity:id="Layer_1">
+                        <rect x="0" y="0" width="879" height="593" style="fill:rgb(25,26,29);"/>
+                        <rect x="0" y="0" width="865.2" height="34" style="fill:rgb(34,35,38);"/>
+                        <g transform="matrix(1,0,0,1,15.7876,22)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(234,234,234);">SH<tspan style="letter-spacing:-0.05px">O</tspan>W</text>
+                        </g>
+                        <g id="MIDI-pitch-76" affinity:id="MIDI pitch 76">
+                            <rect x="75.1" y="34" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="34" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,34L865.2,34" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,35L69.1,35C70.2,35 71.1,35.9 71.1,37L71.1,52C71.1,53.1 70.2,54 69.1,54L5,54C3.9,54 3,53.1 3,52L3,37C3,35.9 3.9,35 5,35Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <g id="MIDI-pitch-75" affinity:id="MIDI pitch 75">
+                            <rect x="75" y="54" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                            <path d="M75,54L864,54" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5.7,55L68.3,55C69.8,55 71,55.9 71,57L71,72C71,73.1 69.8,74 68.3,74L5.7,74C4.2,74 3,73.1 3,72L3,57C3,55.9 4.2,55 5.7,55Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        </g>
+                        <g id="MIDI-pitch-74" affinity:id="MIDI pitch 74">
+                            <rect x="75" y="74" width="789" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="74" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75,74L864,74" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,75L69,75C70.1,75 71,75.9 71,77L71,92C71,93.1 70.1,94 69,94L5,94C3.9,94 3,93.1 3,92L3,77C3,75.9 3.9,75 5,75Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="94" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,94L864,94" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,95L68.3,95C69.8,95 71,95.9 71,97L71,112C71,113.1 69.8,114 68.3,114L5.7,114C4.2,114 3,113.1 3,112L3,97C3,95.9 4.2,95 5.7,95Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-72" affinity:id="MIDI pitch 72">
+                            <rect x="75.1" y="114" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="114" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,114L865.2,114" style="fill:none;fill-rule:nonzero;stroke:rgb(74,77,84);stroke-width:1px;"/>
+                            <path d="M5,115L69.1,115C70.2,115 71.1,115.9 71.1,117L71.1,132C71.1,133.1 70.2,134 69.1,134L5,134C3.9,134 3,133.1 3,132L3,117C3,115.9 3.9,115 5,115Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                            <g transform="matrix(1.0014,0,0,1,50.8745,128)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:11px;fill:rgb(234,234,234);">C5</text>
+                            </g>
+                        </g>
+                        <g id="MIDI-pitch-71" affinity:id="MIDI pitch 71">
+                            <rect x="75.1" y="134" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="134" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,134L865.2,134" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,135L69.1,135C70.2,135 71.1,135.9 71.1,137L71.1,152C71.1,153.1 70.2,154 69.1,154L5,154C3.9,154 3,153.1 3,152L3,137C3,135.9 3.9,135 5,135Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="154" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,154L864,154" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,155L68.3,155C69.8,155 71,155.9 71,157L71,172C71,173.1 69.8,174 68.3,174L5.7,174C4.2,174 3,173.1 3,172L3,157C3,155.9 4.2,155 5.7,155Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-69" affinity:id="MIDI pitch 69">
+                            <rect x="75.1" y="174" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="174" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,174L865.2,174" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,175L69.1,175C70.2,175 71.1,175.9 71.1,177L71.1,192C71.1,193.1 70.2,194 69.1,194L5,194C3.9,194 3,193.1 3,192L3,177C3,175.9 3.9,175 5,175Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="194" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,194L864,194" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,195L68.3,195C69.8,195 71,195.9 71,197L71,212C71,213.1 69.8,214 68.3,214L5.7,214C4.2,214 3,213.1 3,212L3,197C3,195.9 4.2,195 5.7,195Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-67" affinity:id="MIDI pitch 67">
+                            <rect x="75.1" y="214" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="214" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,214L865.2,214" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,215L69.1,215C70.2,215 71.1,215.9 71.1,217L71.1,232C71.1,233.1 70.2,234 69.1,234L5,234C3.9,234 3,233.1 3,232L3,217C3,215.9 3.9,215 5,215Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="234" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,234L864,234" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,235L68.3,235C69.8,235 71,235.9 71,237L71,252C71,253.1 69.8,254 68.3,254L5.7,254C4.2,254 3,253.1 3,252L3,237C3,235.9 4.2,235 5.7,235Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-65" affinity:id="MIDI pitch 65">
+                            <rect x="75.1" y="254" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="254" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,254L865.2,254" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,255L69.1,255C70.2,255 71.1,255.9 71.1,257L71.1,272C71.1,273.1 70.2,274 69.1,274L5,274C3.9,274 3,273.1 3,272L3,257C3,255.9 3.9,255 5,255Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <g id="MIDI-pitch-64" affinity:id="MIDI pitch 64">
+                            <rect x="75.1" y="274" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="274" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,274L865.2,274" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,275L69.1,275C70.2,275 71.1,275.9 71.1,277L71.1,292C71.1,293.1 70.2,294 69.1,294L5,294C3.9,294 3,293.1 3,292L3,277C3,275.9 3.9,275 5,275Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="294" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,294L864,294" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,295L68.3,295C69.8,295 71,295.9 71,297L71,312C71,313.1 69.8,314 68.3,314L5.7,314C4.2,314 3,313.1 3,312L3,297C3,295.9 4.2,295 5.7,295Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-62" affinity:id="MIDI pitch 62">
+                            <rect x="75.1" y="314" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="314" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,314L865.2,314" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,315L69.1,315C70.2,315 71.1,315.9 71.1,317L71.1,332C71.1,333.1 70.2,334 69.1,334L5,334C3.9,334 3,333.1 3,332L3,317C3,315.9 3.9,315 5,315Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="334" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,334L864,334" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,335L68.3,335C69.8,335 71,335.9 71,337L71,352C71,353.1 69.8,354 68.3,354L5.7,354C4.2,354 3,353.1 3,352L3,337C3,335.9 4.2,335 5.7,335Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-60" affinity:id="MIDI pitch 60">
+                            <rect x="75.1" y="354" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="354" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,354L865.2,354" style="fill:none;fill-rule:nonzero;stroke:rgb(74,77,84);stroke-width:1px;"/>
+                            <path d="M5,355L69.1,355C70.2,355 71.1,355.9 71.1,357L71.1,372C71.1,373.1 70.2,374 69.1,374L5,374C3.9,374 3,373.1 3,372L3,357C3,355.9 3.9,355 5,355Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                            <g transform="matrix(1.0014,0,0,1,50.1479,368)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:11px;fill:rgb(234,234,234);">C4</text>
+                            </g>
+                        </g>
+                        <g id="MIDI-pitch-59" affinity:id="MIDI pitch 59">
+                            <rect x="75.1" y="374" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="374" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,374L865.2,374" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,375L69.1,375C70.2,375 71.1,375.9 71.1,377L71.1,392C71.1,393.1 70.2,394 69.1,394L5,394C3.9,394 3,393.1 3,392L3,377C3,375.9 3.9,375 5,375Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="394" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,394L864,394" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,395L68.3,395C69.8,395 71,395.9 71,397L71,412C71,413.1 69.8,414 68.3,414L5.7,414C4.2,414 3,413.1 3,412L3,397C3,395.9 4.2,395 5.7,395Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-57" affinity:id="MIDI pitch 57">
+                            <rect x="75.1" y="414" width="790.1" height="20" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="414" width="790.1" height="20" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,414L865.2,414" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,415L69.1,415C70.2,415 71.1,415.9 71.1,417L71.1,432C71.1,433.1 70.2,434 69.1,434L5,434C3.9,434 3,433.1 3,432L3,417C3,415.9 3.9,415 5,415Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <rect x="75" y="434" width="789" height="20" style="fill:rgb(25,26,29);"/>
+                        <path d="M75,434L864,434" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                        <path d="M5.7,435L68.3,435C69.8,435 71,435.9 71,437L71,452C71,453.1 69.8,454 68.3,454L5.7,454C4.2,454 3,453.1 3,452L3,437C3,435.9 4.2,435 5.7,435Z" style="fill:rgb(52,54,60);fill-rule:nonzero;"/>
+                        <g id="MIDI-pitch-55" affinity:id="MIDI pitch 55">
+                            <rect x="75.1" y="454" width="790.1" height="8" style="fill:rgb(37,39,43);"/>
+                            <rect x="75.1" y="454" width="790.1" height="8" style="fill:white;fill-opacity:0.04;"/>
+                            <path d="M75.1,454L865.2,454" style="fill:none;fill-rule:nonzero;stroke:rgb(48,50,56);stroke-width:1px;"/>
+                            <path d="M5,455L69.1,455C70.2,455 71.1,455.9 71.1,457L71.1,460C71.1,461.1 70.2,462 69.1,462L5,462C3.9,462 3,461.1 3,460L3,457C3,455.9 3.9,455 5,455Z" style="fill:rgb(217,220,225);fill-rule:nonzero;"/>
+                        </g>
+                        <g id="Velocity-and-playhead" affinity:id="Velocity and playhead">
+                            <path d="M76.2,491.1L865.2,491.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,454.1L865.2,454.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,434.1L865.2,434.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,414.1L865.2,414.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,394.1L865.2,394.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,375.1L865.2,375.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,354.1L865.2,354.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,334.1L865.2,334.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,254.1L865.2,254.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,234.1L865.2,234.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,214.1L865.2,214.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,194.1L865.2,194.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,174.1L865.2,174.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,154.1L865.2,154.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,134.1L865.2,134.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,114.1L865.2,114.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,94.1L865.2,94.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.8,74.1L865.8,74.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,54.1L865.2,54.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,314.1L865.2,314.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,295.6L865.2,295.6" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,275.1L865.2,275.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,520.1L865.2,520.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,549.1L865.2,549.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-opacity:0.65;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,3.1L76.2,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <g transform="matrix(1,0,0,1,84.1624,22.0732)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:12px;fill:rgb(234,234,234);stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;">1</text>
+                            </g>
+                            <path d="M100.8,34.1L100.8,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M125.5,34.1L125.5,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M150.1,34.1L150.1,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M174.8,34.1L174.8,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M199.4,34.1L199.4,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M224.1,34.1L224.1,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M248.8,34.1L248.8,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M273.4,34.1L273.4,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M298.1,34.1L298.1,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M322.7,34.1L322.7,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M347.4,34.1L347.4,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M372,34.1L372,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M396.7,34.1L396.7,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M421.4,34.1L421.4,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M446,34.1L446,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M470.7,0.1L470.7,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.75px;stroke-miterlimit:10;"/>
+                            <g transform="matrix(1,0,0,1,478.6624,22.0732)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:12px;fill:rgb(234,234,234);stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;">2</text>
+                            </g>
+                            <path d="M495.3,34.1L495.3,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M520,34.1L520,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M544.6,34.1L544.6,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M569.3,34.1L569.3,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M593.9,34.1L593.9,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M618.6,34.1L618.6,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M643.3,34.1L643.3,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M667.9,34.1L667.9,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M692.6,34.1L692.6,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M717.2,34.1L717.2,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M741.9,34.1L741.9,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M766.5,34.1L766.5,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M791.2,34.1L791.2,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M815.9,34.1L815.9,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M840.5,34.1L840.5,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M865.2,0.1L865.2,578.1" style="fill:none;fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <path d="M76.2,5.1L76.2,578.1" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:0.5px;stroke-miterlimit:10;"/>
+                            <rect x="72.7" y="3.1" width="7" height="5" style="fill:rgb(0,188,0);"/>
+                            <path d="M79.2,579.1L862.2,579.1C863.9,579.1 865.2,580.4 865.2,582.1L865.2,588.1C865.2,589.8 863.9,591.1 862.2,591.1L79.2,591.1C77.5,591.1 76.2,589.8 76.2,588.1L76.2,582.1C76.2,580.4 77.5,579.1 79.2,579.1Z" style="fill:rgb(81,84,91);fill-rule:nonzero;stroke:rgb(91,91,91);stroke-width:0.5px;stroke-miterlimit:10;"/>
+                        </g>
+                        <g>
+                            <path d="M22.6,591.1L4.6,591.1C3.5,591.1 2.7,590.2 2.7,589.2L2.7,582.9C2.7,581.8 3.6,581 4.6,581L22.6,581C23.7,581 24.5,581.9 24.5,582.9L24.5,589.2C24.5,590.2 23.7,591.1 22.6,591.1Z" style="fill:rgb(51,51,51);fill-rule:nonzero;"/>
+                            <g transform="matrix(1,0,0,1,7.1949,588.5588)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:6.388px;fill:white;"><tspan style="letter-spacing:0.1px">F</tspan>TH</text>
+                            </g>
+                        </g>
+                        <g>
+                            <path d="M71.8,591.1L53.8,591.1C52.7,591.1 51.9,590.2 51.9,589.2L51.9,582.9C51.9,581.8 52.8,581 53.8,581L71.8,581C72.9,581 73.7,581.9 73.7,582.9L73.7,589.2C73.8,590.2 72.9,591.1 71.8,591.1Z" style="fill:rgb(51,51,51);fill-rule:nonzero;"/>
+                            <g transform="matrix(1,0,0,1,56.0787,588.5588)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:6.388px;fill:white;"><tspan style="letter-spacing:0.1px">F</tspan><tspan style="letter-spacing:0.06px">T</tspan>W</text>
+                            </g>
+                        </g>
+                        <g>
+                            <path d="M47.2,591.1L29.2,591.1C28.1,591.1 27.3,590.2 27.3,589.2L27.3,582.9C27.3,581.8 28.2,581 29.2,581L47.2,581C48.3,581 49.1,581.9 49.1,582.9L49.1,589.2C49.1,590.2 48.3,591.1 47.2,591.1Z" style="fill:rgb(51,51,51);fill-rule:nonzero;"/>
+                            <g transform="matrix(1,0,0,1,32.8022,588.5605)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:6.388px;fill:white;">FIT</text>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="Layer_2">
+                        <rect x="0" y="462" width="75" height="116" style="fill:rgb(34,35,38);"/>
+                        <g transform="matrix(1,0,0,1,6,482)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(234,234,234);">VEL</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,8,499)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(234,234,234);">127</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,8,567)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(234,234,234);">0</text>
+                        </g>
+                        <path d="M868.3,166L875.3,166C877,166 878.3,167.3 878.3,169L878.3,211C878.3,212.7 877,214 875.3,214L868.3,214C866.6,214 865.3,212.7 865.3,211L865.3,169C865.3,167.3 866.6,166 868.3,166Z" style="fill:rgb(81,84,91);fill-rule:nonzero;"/>
+                        <rect x="75" y="462" width="789" height="116" style="fill:rgb(36,38,42);"/>
+                        <path d="M28.6,476.8L31.5,480.5L34.4,476.8" style="fill:none;fill-rule:nonzero;stroke:rgb(237,237,237);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;"/>
+                        <path d="M51.3,16.3L54.8,20.7L58.2,16.3" style="fill:rgb(237,237,237);fill-rule:nonzero;"/>
+                        <path d="M853.7,468.8L856.6,472.5L859.5,468.8" style="fill:none;fill-rule:nonzero;stroke:rgb(237,237,237);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:10;"/>
+                        <g>
+                            <circle cx="63.8" cy="563.6" r="6.2" style="fill:white;"/>
+                            <g transform="matrix(1,0,0,1,60.9222,566.3352)">
+                                <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:8.315px;fill:white;">A</text>
+                            </g>
+                        </g>
+                        <g transform="matrix(0.846442,0,0,0.846442,9.355732,90.401812)">
+                            <text x="60.16px" y="563.037px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;">A</text>
+                        </g>
+                        <g id="Select2" affinity:id="Select">
+                            <g id="Select3" affinity:id="Select" transform="matrix(0.79167,0,0,0.79167,422.5,94)">
+                                <path d="M-360,482.5L-351.5,488.8L-355.7,489.5L-357.1,493.7L-360,482.5Z" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:3.167;"/>
+                            </g>
+                        </g>
+                        <g id="Draw2" affinity:id="Draw">
+                            <g id="Draw3" affinity:id="Draw" transform="matrix(0.79167,0,0,0.79167,454.5,94)">
+                                <path d="M-372.4,493.9L-371.7,491.1L-364,483.4L-361.2,486.2L-368.9,493.9L-372.4,493.9ZM-365.3,484.7L-363.2,486.8" style="fill:none;fill-rule:nonzero;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:3.167;"/>
+                            </g>
+                        </g>
+                        <g id="Scale-highlight2" affinity:id="Scale highlight">
+                            <g id="Scale-highlight3" affinity:id="Scale highlight" transform="matrix(0.79167,0,0,0.79167,706.5,94)">
+                                <path d="M-782,482.3L-768.5,482.3M-782,488.2L-768.5,488.2M-782,494.2L-768.5,494.2M-778.6,482.3L-774.4,482.3M-775.2,488.2L-770.1,488.2M-780.3,494.2L-776.9,494.2" style="fill:none;fill-rule:nonzero;stroke:rgb(35,196,85);stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:3.167;"/>
+                            </g>
+                        </g>
+                        <g>
+                            <path d="M111.5,478.9L111.5,481.1C111.5,484 113.8,486.3 116.7,486.3C119.6,486.3 121.9,484 121.9,481.1L121.9,478.9L118.2,478.9L118.2,481.1C118.2,481.9 117.5,482.6 116.7,482.6C115.9,482.6 115.2,481.9 115.2,481.1L115.2,478.9L111.5,478.9Z" style="fill:white;fill-rule:nonzero;"/>
+                            <rect x="111.5" y="475.2" width="3.7" height="2.2" style="fill:white;fill-rule:nonzero;"/>
+                            <rect x="118.2" y="475.2" width="3.7" height="2.2" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                        <g>
+                            <path d="M193.6,486.2L189.8,486.2C189.6,486.2 189.4,486 189.4,485.8C189.4,485.6 189.6,485.4 189.8,485.4L193.6,485.4C193.8,485.4 194,485.6 194,485.8C194,486 193.8,486.2 193.6,486.2Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M189.6,483.3C189.8,483.5 189.8,483.9 189.6,484.1L188,485.7C187.4,486.3 186.4,486.3 185.8,485.8L183.6,483.6C183.1,483 183.1,482 183.7,481.4L185.3,479.8C185.5,479.6 185.9,479.6 186.1,479.8L189.6,483.3Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M193.6,480.1L190.9,482.8C190.7,483 190.3,483 190.1,482.8L186.7,479.4C186.5,479.2 186.5,478.8 186.7,478.6L189.4,475.9C190,475.3 191.1,475.3 191.7,475.9L193.6,477.8C194.3,478.4 194.3,479.4 193.6,480.1Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                        <g transform="matrix(1,0,0,1,818.7692,474.0003)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(234,234,234);"><tspan style="letter-spacing:-1px">T</tspan>a<tspan style="letter-spacing:-0.22px">k</tspan>e 1</text>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1.038977,0,0,1.00008,1232.959708,426.022481)">
+            <g transform="matrix(1,0,0,1,-137.5,-344.45)">
+                <g id="Layer_2-2">
+                    <path d="M5.94,0L269.05,0C272.06,0 274.49,2.44 274.49,5.44L274.49,24.58L0.5,24.58L0.5,5.44C0.5,2.44 2.94,0 5.94,0Z" style="fill:rgb(53,53,53);fill-rule:nonzero;"/>
+                    <g transform="matrix(1,0,0,1,11.59,14.83)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:white;">Name</text>
+                    </g>
+                    <g transform="matrix(1,0,0,1,36.36,41.09)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">FRESH SAMPLE</text>
+                        <g transform="matrix(1,0,0,1,60.2,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">P</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,64.55,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">A</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,69.6,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">CK FREE FULL</text>
+                        </g>
+                    </g>
+                    <g transform="matrix(1,0,0,1,45.17,55.92)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">kick <tspan style="letter-spacing:-0.34px">1</tspan>.</text>
+                        <g transform="matrix(1,0,0,1,21.16,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">w</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,27.26,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">a</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,31.3,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">v</text>
+                        </g>
+                    </g>
+                    <g transform="matrix(1,0,0,1,240.77,55.04)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">2s</text>
+                    </g>
+                    <g transform="matrix(1,0,0,1,239.82,69.11)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">1m2s</text>
+                    </g>
+                    <g transform="matrix(1,0,0,1,44.98,71.14)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">kick 2.</text>
+                        <g transform="matrix(1,0,0,1,22.75,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">w</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,28.86,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">a</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,32.89,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;">v</text>
+                        </g>
+                    </g>
+                    <g transform="matrix(1,0,0,1,232.79,14.74)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:white;">Leng<tspan style="letter-spacing:0.09px">t</tspan>h</text>
+                    </g>
+                    <rect x="219.58" y="7.78" width="2.71" height="9.02" style="fill:rgb(81,81,81);"/>
+                    <path d="M37.46,14.63L39.7,10.93L35.23,10.93L37.46,14.63Z" style="fill:white;fill-rule:nonzero;"/>
+                    <path d="M263.28,14.4L265.52,10.7L261.05,10.7L263.28,14.4Z" style="fill:white;fill-rule:nonzero;"/>
+                    <path d="M14.39,40.19L17.19,35.56L11.59,35.56L14.39,40.19Z" style="fill:white;fill-rule:nonzero;"/>
+                    <path d="M47.79,612.39L37.01,605.87L37.01,618.9L47.79,612.39Z" style="fill:white;fill-rule:nonzero;"/>
+                    <g id="Folder" transform="matrix(0.17,0,0,0.17,21.78,32.29)">
+                        <path d="M57,16.69L57,5.17L34.33,5.17L25.96,0L0,0L0,57.99L57,57.99C64.65,57.99 65.01,46.9 65.01,43.69L65.01,16.68L57,16.68L57,16.69ZM7,7L23.97,7L32.33,12.17L49.99,12.17L49.99,16.68L11.52,16.68L11.52,42.09C11.52,44.71 9.96,47.84 7.4,50.99L7,50.99L7,7ZM61.01,43.69C61.01,45.41 60.82,53.99 57,53.99L10.11,53.99C13.59,49.85 15.52,45.7 15.52,42.09L15.52,20.68L61.01,20.68L61.01,43.69Z" style="fill:white;fill-rule:nonzero;"/>
+                    </g>
+                    <g id="Volume_High" transform="matrix(0.13,0,0,0.13,30.62,49.25)">
+                        <g>
+                            <path d="M0,21.46L0,40.95L13.39,40.95L30.1,54L30.1,8.41L13.4,21.46L0,21.46Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M50.27,0L46.34,6.18C53.49,9.26 58.91,19.47 58.91,31.2C58.91,42.93 53.58,52.97 46.52,56.14L50.36,62.35C59.59,57.64 66.17,45.47 66.17,31.2C66.17,16.93 59.55,4.67 50.27,0Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M42.63,12.02L38.79,18.07C41.96,20.9 44.1,25.77 44.1,31.2C44.1,36.63 42.08,41.22 39.06,44.08L42.85,50.21C47.97,46.16 51.36,39.16 51.36,31.2C51.36,23.24 47.87,16.04 42.62,12.02L42.63,12.02Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                    </g>
+                    <g id="Volume_High1" affinity:id="Volume_High" transform="matrix(0.13,0,0,0.13,30.62,63.97)">
+                        <g>
+                            <path d="M0,21.46L0,40.95L13.39,40.95L30.1,54L30.1,8.41L13.4,21.46L0,21.46Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M50.27,0L46.34,6.18C53.49,9.26 58.91,19.47 58.91,31.2C58.91,42.93 53.58,52.97 46.52,56.14L50.36,62.35C59.59,57.64 66.17,45.47 66.17,31.2C66.17,16.93 59.55,4.67 50.27,0Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M42.63,12.02L38.79,18.07C41.96,20.9 44.1,25.77 44.1,31.2C44.1,36.63 42.08,41.22 39.06,44.08L42.85,50.21C47.97,46.16 51.36,39.16 51.36,31.2C51.36,23.24 47.87,16.04 42.62,12.02L42.63,12.02Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                    </g>
+                    <rect x="0.5" y="625.11" width="274" height="63.29" style="fill:rgb(40,40,40);"/>
+                    <path d="M0.5,659.09L4.11,659.09L5.92,640.48L7.73,629.91L9.53,640.16L11.34,652.31L13.15,643.89L14.95,653.05L16.76,653.99L18.57,654.44L20.37,654.73L22.18,657.18L23.99,656.12L25.79,656.45L27.6,657.52L29.41,657.49L31.21,658L33.02,658.07L34.82,658.69L36.63,658.69L38.44,658.73L40.24,658.92L42.05,658.74L43.86,658.88L45.66,659L47.47,658.96L49.28,659L51.08,659.03L54.7,659.03L56.5,659.05L65.54,659.05L67.34,659.06L69.15,659.06L70.96,644.33L72.76,643.94L74.57,645.31L76.38,649.56L78.18,651.08L79.99,652.71L81.8,654.17L83.6,656.96L85.41,654.94L87.22,657.18L89.02,658.05L90.83,657.69L92.64,657.47L94.44,657.99L96.25,658.35L98.06,658.49L99.86,658.74L101.67,658.66L103.47,658.82L105.28,658.94L107.09,658.94L108.89,658.98L110.7,658.93L112.51,658.93L114.31,658.98L116.12,659.03L117.93,659.03L119.73,659.02L121.54,659.04L132.38,659.04L134.19,645.07L135.99,648.48L137.8,648.69L139.61,652.58L141.41,654.48L143.22,652.65L145.03,657.08L146.83,655.72L148.64,657.17L150.45,656.91L152.25,657.5L154.06,657.98L155.87,658.17L157.67,658.61L159.48,658.81L161.29,658.57L163.09,658.83L164.9,658.91L166.71,658.8L168.51,658.89L170.32,658.99L172.12,658.96L173.93,659L175.74,658.97L177.54,659.02L179.35,659L181.16,659.02L182.96,659.04L206.45,659.04L208.26,651.38L210.06,653.96L211.87,648.72L213.68,654.42L215.48,656.17L217.29,654.48L219.1,657L220.9,656.43L222.71,657.05L224.52,658.04L226.32,658.08L228.13,658.44L229.94,658.23L231.74,658.68L233.55,658.76L235.36,658.64L237.16,658.88L238.97,658.88L240.77,658.92L242.58,659.01L244.39,659.01L246.19,658.98L248,658.98L249.81,659.03L251.61,659.03L253.42,659.05L269.68,659.05L253.42,659.05L251.61,659.07L249.81,659.07L248,659.11L242.58,659.11L240.77,659.18L238.97,659.2L237.16,659.2L235.36,659.41L233.55,659.31L231.74,659.38L229.94,659.76L228.13,659.58L226.32,659.88L224.52,659.91L222.71,660.74L220.9,661.25L219.1,660.77L217.29,662.89L215.48,661.47L213.68,662.93L211.87,667.72L210.06,663.32L208.26,665.49L206.45,659.05L188.39,659.05L186.59,659.06L181.17,659.06L179.36,659.09L177.55,659.09L175.75,659.11L173.94,659.08L172.13,659.12L170.33,659.09L168.52,659.17L166.72,659.24L164.91,659.15L163.1,659.22L161.3,659.44L159.49,659.23L157.68,659.41L155.88,659.77L154.07,659.93L152.26,660.34L150.46,660.83L148.65,660.61L146.84,661.83L145.04,660.69L143.23,664.41L141.42,662.87L139.62,664.47L137.81,667.73L136,667.9L134.2,670.77L132.39,659.04L121.55,659.04L119.74,659.07L117.94,659.05L116.13,659.05L114.32,659.1L112.52,659.13L110.71,659.13L108.9,659.09L107.1,659.11L105.29,659.11L103.48,659.22L101.68,659.36L99.87,659.29L98.07,659.5L96.26,659.61L94.45,659.91L92.65,660.35L90.84,660.17L89.03,659.87L87.23,660.6L85.42,662.49L83.61,660.79L81.81,663.14L80,664.37L78.19,665.73L76.39,667.01L74.58,670.58L72.77,671.73L70.97,671.4L69.16,659.03L60.13,659.03L58.32,659.05L56.51,659.05L54.71,659.06L51.09,659.06L49.29,659.08L47.48,659.12L45.67,659.08L43.87,659.19L42.06,659.3L40.25,659.15L38.45,659.31L36.64,659.34L34.83,659.34L33.03,659.86L31.22,659.91L29.42,660.34L27.61,660.32L25.8,661.22L24,661.49L22.19,660.6L20.38,662.66L18.58,662.91L16.77,663.29L14.96,664.08L13.16,671.78L11.35,664.71L9.54,674.92L7.74,683.54L5.93,674.66L4.12,659.02L0.5,659.02L0.5,659.09Z" style="fill:rgb(70,127,91);fill-rule:nonzero;"/>
+                    <g transform="matrix(1,0,0,1,238.28,636.05)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:rgb(183,183,179);">134 BPM</text>
+                    </g>
+                    <g transform="matrix(1,0,0,1,235.84,683.6)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:rgb(183,183,179);">4</text>
+                        <g transform="matrix(1,0,0,1,5.09,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:rgb(183,183,179);">4</text>
+                        </g>
+                        <g transform="matrix(1,0,0,1,9.86,0)">
+                            <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:rgb(183,183,179);">100khz</text>
+                        </g>
+                    </g>
+                    <g transform="matrix(1,0,0,1,212.14,636.14)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:8px;fill:rgb(183,183,179);">C#m</text>
+                    </g>
+                    <rect x="8.62" y="606.58" width="11.62" height="11.62" style="fill:white;"/>
+                    <g>
+                        <g>
+                            <rect x="62.84" y="607.29" width="0.1" height="6.4" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <rect x="62.87" y="607.29" width="10.3" height="0.1" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <path d="M76.64,607.09L73.54,605.29C73.44,605.19 73.24,605.29 73.24,605.39L73.24,608.99C73.24,609.09 73.34,609.19 73.54,609.09L76.64,607.29C76.74,607.39 76.74,607.19 76.64,607.09Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                        <g>
+                            <rect x="75.35" y="611.1" width="0.1" height="6.4" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <rect x="65.13" y="617.43" width="10.3" height="0.1" style="fill:none;stroke:white;stroke-width:1.27px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            <path d="M61.74,617.69L64.84,619.49C64.94,619.59 65.14,619.49 65.14,619.39L65.14,615.79C65.14,615.69 65.04,615.59 64.84,615.69L61.74,617.39C61.64,617.39 61.64,617.59 61.74,617.69Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                    </g>
+                    <g transform="matrix(1,0,0,1,91.09,615.64)">
+                        <text x="0px" y="0px" style="font-family:'Inter-Medium', 'Inter';font-weight:500;font-size:12.15px;fill:white;">[   ]</text>
+                    </g>
+                    <g>
+                        <path d="M240.62,603.63C241.718,603.63 242.61,604.522 242.61,605.62L242.61,616.55C242.61,617.648 241.718,618.54 240.62,618.54L217.92,618.54C216.822,618.54 215.93,617.648 215.93,616.55L215.93,605.62C215.93,604.522 216.822,603.63 217.92,603.63L240.62,603.63Z" style="fill:rgb(70,73,70);"/>
+                        <g id="Arrow_252" affinity:id="Arrow_25" transform="matrix(-0.32,0,-0,-0.32,235.74,615.3)">
+                            <g>
+                                <rect x="0" y="0" width="45.72" height="26.28" style="fill:none;"/>
+                                <path d="M0,16.31L22.93,16.31L22.93,26.28L45.72,13.14L22.93,0L22.93,9.97L0,9.97L0,16.31Z" style="fill:white;fill-rule:nonzero;"/>
+                            </g>
+                        </g>
+                    </g>
+                    <g>
+                        <path d="M267.89,603.03C268.988,603.03 269.88,603.922 269.88,605.02L269.88,617.17C269.88,618.268 268.988,619.16 267.89,619.16L251.77,619.16C250.672,619.16 249.78,618.268 249.78,617.17L249.78,605.02C249.78,603.922 250.672,603.03 251.77,603.03L267.89,603.03Z" style="fill:rgb(68,68,68);"/>
+                        <g>
+                            <path d="M253.92,615.18C253.65,615.18 253.42,614.96 253.42,614.68L253.42,610.92C253.39,609.13 254.05,607.44 255.3,606.17C256.54,604.91 258.21,604.22 260,604.22C263.66,604.22 266.64,607.2 266.64,610.86L266.64,614.62C266.64,614.89 266.42,615.12 266.14,615.12C265.86,615.12 265.64,614.9 265.64,614.62L265.64,610.86C265.64,607.75 263.11,605.21 259.99,605.21C258.46,605.21 257.05,605.8 256,606.87C254.94,607.95 254.38,609.38 254.41,610.91L254.41,614.68C254.41,614.96 254.19,615.18 253.91,615.18L253.92,615.18Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M256.03,611.08L255.94,611.08C254.55,611.08 253.42,612.21 253.42,613.6L253.42,614.84C253.42,616.23 254.55,617.36 255.94,617.36L256.03,617.36C257.42,617.36 258.55,616.23 258.55,614.84L258.55,613.6C258.55,612.21 257.42,611.08 256.03,611.08Z" style="fill:white;fill-rule:nonzero;"/>
+                            <path d="M264.12,611.08L264.03,611.08C262.64,611.08 261.51,612.21 261.51,613.6L261.51,614.84C261.51,616.23 262.64,617.36 264.03,617.36L264.12,617.36C265.51,617.36 266.64,616.23 266.64,614.84L266.64,613.6C266.64,612.21 265.51,611.08 264.12,611.08Z" style="fill:white;fill-rule:nonzero;"/>
+                        </g>
+                    </g>
+                    <g>
+                        <rect x="122.87" y="610.44" width="78.42" height="4.09" style="fill:white;"/>
+                        <rect x="122.86" y="610.43" width="55.39" height="4.09" style="fill:rgb(21,170,0);"/>
+                        <circle cx="181.72" cy="612.48" r="5.12" style="fill:white;"/>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,641,749.5)">
+            <g transform="matrix(1,0,0,1,-439.5,-22)">
+                <g id="Idea-controls" affinity:id="Idea controls" transform="matrix(1,0,0,1,-217,-727)">
+                    <g transform="matrix(1,0,0,1,217,727)">
+                        <rect x="0" y="0" width="879" height="44" style="fill:rgb(32,32,32);"/>
+                    </g>
+                    <g transform="matrix(1.086099,0,0,1.086099,227.328963,754.396952)">
+                        <text x="0px" y="0px" style="font-family:'Arial-BoldMT', 'Arial', sans-serif;font-weight:700;font-size:10.5px;fill:rgb(171,175,183);"><tspan style="letter-spacing:-0.86px">T</tspan><tspan style="letter-spacing:0.86px">A</tspan>KES</text>
+                    </g>
+                    <g transform="matrix(0.830518,0,0,1,47.163486,0)">
+                        <g transform="matrix(0.700617,0,0,1,72.649898,-0.5)">
+                            <path d="M938.344,734.5C941.19,734.5 943.5,735.844 943.5,737.5L943.5,761.5C943.5,763.156 941.19,764.5 938.344,764.5L298.656,764.5C295.81,764.5 293.5,763.156 293.5,761.5L293.5,737.5C293.5,735.844 295.81,734.5 298.656,734.5L938.344,734.5Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+                        </g>
+                        <g transform="matrix(0.286402,0,0,1,979.696761,-0.06994)">
+                            <path d="M930.888,734.5C937.849,734.5 943.5,735.844 943.5,737.5L943.5,761.5C943.5,763.156 937.849,764.5 930.888,764.5L306.112,764.5C299.151,764.5 293.5,763.156 293.5,761.5L293.5,737.5C293.5,735.844 299.151,734.5 306.112,734.5L930.888,734.5Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+                        </g>
+                        <g transform="matrix(1,0,0,1,-223.805522,-0.5)">
+                            <path d="M924,747.5L930,751.5L936,747.5" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                        <g transform="matrix(1,0,0,1,298.313265,-0.5)">
+                            <path d="M924,747.5L930,751.5L936,747.5" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g transform="matrix(1,0,0,1,284.780996,753.1)">
+                        <text x="0px" y="0px" style="font-family:'ArialMT', 'Arial', sans-serif;font-size:12.2px;fill:rgb(239,240,242);">Pattern 1</text>
+                    </g>
+                    <g transform="matrix(1,0,0,1,944.664206,753.1)">
+                        <text x="0px" y="0px" style="font-family:'ArialMT', 'Arial', sans-serif;font-size:12.2px;fill:rgb(239,240,242);">Pattern 1</text>
+                    </g>
+                    <g id="Add" transform="matrix(1,0,0,1,-271.567749,0)">
+                        <g id="Add1" affinity:id="Add" transform="matrix(0.79167,0,0,0.79167,955.5,739.5)">
+                            <path d="M12,5L12,19M5,12L19,12" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.6px;stroke-linecap:round;stroke-linejoin:round;"/>
+                        </g>
+                    </g>
+                    <g id="Previous" transform="matrix(1,0,0,1,-267.337752,0)">
+                        <g opacity="0.36">
+                            <g id="Previous1" affinity:id="Previous" transform="matrix(0.79167,0,0,0.79167,991.5,739.5)">
+                                <path d="M15,6L9,12L15,18" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.6px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="Next" transform="matrix(1,0,0,1,-267.337752,0)">
+                        <g opacity="0.36">
+                            <g id="Next1" affinity:id="Next" transform="matrix(0.79167,0,0,0.79167,1027.5,739.5)">
+                                <path d="M9,6L15,12L9,18" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.6px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="Remove" transform="matrix(1,0,0,1,-267.337752,0)">
+                        <g opacity="0.36">
+                            <g id="Remove1" affinity:id="Remove" transform="matrix(0.79167,0,0,0.79167,1063.5,739.5)">
+                                <path d="M5,7L19,7M9,7L9,4L15,4L15,7M7,7L8,20L16,20L17,7M11,10L11,17M14,10L14,17" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.6px;stroke-linecap:round;stroke-linejoin:round;"/>
+                            </g>
+                        </g>
+                    </g>
+                    <g transform="matrix(0.771429,0,0,0.644828,318.149021,734.789319)">
+                        <rect x="671.501" y="9.642" width="4.987" height="24.792" style="fill:rgb(69,69,69);"/>
+                    </g>
+                    <g transform="matrix(1,0,0,1,190.574308,724.563761)">
+                        <g transform="matrix(1,0,0,1,667.605,29.066)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(159,159,159);">M<tspan style="letter-spacing:-0.4px">O</tspan>VE <tspan style="letter-spacing:-0.4px">T</tspan>O</text>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,687.756658,797)">
+            <g transform="matrix(1,0,0,1,-695,-18)">
+                <g id="Layer_111" affinity:id="Layer_11">
+                    <g>
+                        <g transform="matrix(1,0,0,1,7.06,23.09)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:10px;fill:rgb(171,175,183);">OUT</text>
+                        </g>
+                    </g>
+                    <path d="M171.21,10C172.866,10 174.21,11.344 174.21,13L174.21,14C174.21,15.656 172.866,17 171.21,17L42,17C40.344,17 39,15.656 39,14L39,13C39,11.344 40.344,10 42,10L171.21,10Z" style="fill:rgb(60,62,66);"/>
+                    <path d="M171.21,21.53C172.866,21.53 174.21,22.874 174.21,24.53L174.21,25.53C174.21,27.186 172.866,28.53 171.21,28.53L42,28.53C40.344,28.53 39,27.186 39,25.53L39,24.53C39,22.874 40.344,21.53 42,21.53L171.21,21.53Z" style="fill:rgb(60,62,66);"/>
+                    <g>
+                        <g transform="matrix(1,0,0,1,616.6,21.53)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11.5px;fill:rgb(171,175,183);">D<tspan style="letter-spacing:-0.25px">r</tspan><tspan style="letter-spacing:-0.07px">a</tspan>w no<tspan style="letter-spacing:-0.06px">t</tspan>es or d<tspan style="letter-spacing:-0.25px">r</tspan>op an <tspan style="letter-spacing:-0.12px">a</tspan>udio samp<tspan style="letter-spacing:-0.12px">l</tspan>e.</text>
+                        </g>
+                    </g>
+                    <g>
+                        <g transform="matrix(1,0,0,1,827.13,21.53)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11.5px;fill:rgb(171,175,183);"><tspan style="letter-spacing:-0.34px">(</tspan>Quick action he<tspan style="letter-spacing:-0.25px">r</tspan>e)</text>
+                        </g>
+                    </g>
+                    <g>
+                        <g transform="matrix(1,0,0,1,1312.15,19)">
+                            <text x="0px" y="0px" style="font-family:'Lexend-Bold', 'Lexend';font-weight:700;font-size:11px;fill:rgb(146,212,164);">AS<tspan style="letter-spacing:-0.17px">I</tspan>O / 128</text>
+                        </g>
+                    </g>
+                    <g>
+                        <g transform="matrix(1,0,0,1,178.5,16.19)">
+                            <g transform="matrix(8,0,0,8,0,0)">
+                                <rect x="0.071" y="-0.403" width="0.318" height="0.078" style="fill:white;fill-rule:nonzero;"/>
+                            </g>
+                            <g transform="matrix(8,0,0,8,-0.272727,0)">
+                            </g>
+                            <text x="3.409px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;"><tspan x="3.409px " y="0px ">2</tspan><tspan style="letter-spacing:-0.22px">.</tspan>3</text>
+                        </g>
+                    </g>
+                    <g>
+                        <g transform="matrix(1,0,0,1,179.05,27.89)">
+                            <g transform="matrix(8,0,0,8,0,0)">
+                                <rect x="0.071" y="-0.403" width="0.318" height="0.078" style="fill:white;fill-rule:nonzero;"/>
+                            </g>
+                            <g transform="matrix(8,0,0,8,-0.272727,0)">
+                            </g>
+                            <text x="3.409px" y="0px" style="font-family:'Inter-Regular', 'Inter';font-size:8px;fill:white;"><tspan x="3.409px " y="0px ">2</tspan><tspan style="letter-spacing:-0.22px">.</tspan>3</text>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+        <g transform="matrix(0.755774,0,0,0.743546,342.990749,197.597879)">
+            <g transform="matrix(1,0,0,2.334579,-15,-1028.292814)">
+                <rect x="1380.5" y="712.924" width="39.5" height="57.576" style="fill:rgb(37,37,37);"/>
+            </g>
+            <g transform="matrix(0,-1,1,0,639.454052,2156.808477)">
+                <text x="1397.089px" y="749.696px" style="font-family:'Lexend-Medium', 'Lexend';font-weight:500;font-size:14px;fill:white;"><tspan style="letter-spacing:-0.84px">T</tspan><tspan style="letter-spacing:-0.31px">r</tspan>ack Inspec<tspan style="letter-spacing:-0.07px">t</tspan>or</text>
+            </g>
+        </g>
+        <g transform="matrix(1,0,0,1,4.89954,-105.401329)">
+            <g transform="matrix(0,-1,1,0,638.414052,2162.463728)">
+                <text x="1397.089px" y="749.696px" style="font-family:'Lexend-Medium', 'Lexend';font-weight:500;font-size:10px;fill:white;">Samp<tspan style="letter-spacing:-0.1px">l</tspan>e pool</text>
+            </g>
+        </g>
+    </g>
+</svg>

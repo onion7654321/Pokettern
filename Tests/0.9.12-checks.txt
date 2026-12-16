@@ -1,0 +1,26 @@
+Linux C++20 syntax check
+PASS src/PianoTools.cpp
+PASS src/RollEnvelope.cpp
+PASS src/Project.cpp
+PASS src/RollPitch.cpp
+PASS src/Roll.cpp
+PASS src/Typography.cpp
+PASS src/Engine.cpp
+PASS src/Main.cpp
+PASS src/Diagnostics.cpp
+
+Final recheck of affected translation units
+PASS src/Engine.cpp
+PASS src/Diagnostics.cpp
+PASS src/Main.cpp
+
+Headless JUCE audio and project checks
+PASS Decode original recording sources
+PASS Comp a partial time interval without moving or overwriting the take
+PASS Write comp and two take lanes
+PASS Round-trip Comp and independent take sources
+PASS Write project when active Comp is an unedited take
+PASS Reuse a shared take asset without decoding it twice
+
+macOS
+Validated the plist template and shell script syntax. No Xcode or macOS runtime was available.

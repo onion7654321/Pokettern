@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 254 649" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;">
+    <use xlink:href="#_Image1" x="0" y="0" width="254px" height="649px"/>
+    <g transform="matrix(1,0,0,1,14,23)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;letter-spacing:0.1px;fill:rgb(171,175,183);">TR<tspan style="letter-spacing:-0.1px">A</tspan>CK 0<tspan style="letter-spacing:0px">1</tspan></text>
+    </g>
+    <g transform="matrix(1,0,0,1,14,50)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:16px;fill:rgb(239,240,242);"><tspan style="letter-spacing:-0.96px">T</tspan><tspan style="letter-spacing:-0.35px">r</tspan>ack 1</text>
+    </g>
+    <g transform="matrix(0.583,0,0,0.583,76,36)">
+        <path d="M12,20L21,20" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M16.5,3.5C16.898,3.102 17.438,2.879 18,2.879C19.164,2.879 20.121,3.836 20.121,5C20.121,5.562 19.898,6.102 19.5,6.5L7,19L3,20L4,16L16.5,3.5Z" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <g transform="matrix(0.667,0,0,0.667,190,18)">
+        <path d="M17.001,9C18.656,9 20,10.344 20,11.999L20,17.001C20,18.656 18.656,20 17.001,20L11.999,20C10.344,20 9,18.656 9,17.001L9,11.999C9,10.344 10.344,9 11.999,9L17.001,9Z" style="fill:none;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M5,15L5,5C5,3.903 5.903,3 7,3L17,3" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <g transform="matrix(0.667,0,0,0.667,216,18)">
+        <path d="M8.501,3C9.328,3 10,3.672 10,4.499L10,8.501C10,9.328 9.328,10 8.501,10L4.499,10C3.672,10 3,9.328 3,8.501L3,4.499C3,3.672 3.672,3 4.499,3L8.501,3Z" style="fill:none;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M19.501,14C20.328,14 21,14.672 21,15.499L21,19.501C21,20.328 20.328,21 19.501,21L15.499,21C14.672,21 14,20.328 14,19.501L14,15.499C14,14.672 14.672,14 15.499,14L19.501,14Z" style="fill:none;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M10,6.5L14,6.5C15.646,6.5 17,7.854 17,9.5L17,14" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <path d="M232,68C236.415,68 240,71.585 240,76L240,108C240,112.415 236.415,116 232,116L22,116C17.585,116 14,112.415 14,108L14,76C14,71.585 17.585,68 22,68L232,68Z" style="fill:rgb(42,43,46);"/>
+    <g transform="matrix(1,0,0,1,26,88)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:13px;fill:rgb(239,240,242);">Built-in Piano</text>
+    </g>
+    <g transform="matrix(1,0,0,1,26,104)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(171,175,183);">Instrument</text>
+    </g>
+    <path d="M192,77C195.311,77 198,79.689 198,83L198,101C198,104.311 195.311,107 192,107L174,107C170.689,107 168,104.311 168,101L168,83C168,79.689 170.689,77 174,77L192,77Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    <g transform="matrix(0.583,0,0,0.583,176,85)">
+        <path d="M14,4L20,4L20,10" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M20,4L11,13" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M18,14L18,19C18,19.549 17.549,20 17,20L5,20C4.451,20 4,19.549 4,19L4,7C4,6.451 4.451,6 5,6L10,6" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <path d="M226,77C229.311,77 232,79.689 232,83L232,101C232,104.311 229.311,107 226,107L208,107C204.689,107 202,104.311 202,101L202,83C202,79.689 204.689,77 208,77L226,77Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    <g transform="matrix(0.583,0,0,0.583,210,85)">
+        <path d="M9,3L9,8M15,3L15,8" style="fill:none;fill-rule:nonzero;stroke:rgb(159,224,106);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M6,8L18,8L18,11C18,14.292 15.292,17 12,17C8.708,17 6,14.292 6,11L6,8Z" style="fill:none;fill-rule:nonzero;stroke:rgb(159,224,106);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M12,17L12,21" style="fill:none;fill-rule:nonzero;stroke:rgb(159,224,106);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <g transform="matrix(1,0,0,1,78,137)">
+        <text x="-10.186px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(171,175,183);"><tspan style="letter-spacing:-0.11px">P</tspan>an</text>
+    </g>
+    <path d="M67.4,178.6C64.584,175.788 63,171.967 63,167.987C63,159.758 69.771,152.987 78,152.987C86.229,152.987 93,159.758 93,167.987C93,171.967 91.416,175.788 88.6,178.6" style="fill:none;fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:4px;stroke-linecap:round;"/>
+    <path d="M78,161L78,152" style="fill:none;fill-rule:nonzero;stroke:rgb(159,224,106);stroke-width:3px;stroke-linecap:round;"/>
+    <path d="M104,196C106.208,196 108,197.792 108,200L108,212C108,214.208 106.208,216 104,216L52,216C49.792,216 48,214.208 48,212L48,200C48,197.792 49.792,196 52,196L104,196Z" style="fill:rgb(25,26,28);"/>
+    <g transform="matrix(1,0,0,1,78,210)">
+        <text x="-3.338px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(239,240,242);">0</text>
+    </g>
+    <g transform="matrix(1,0,0,1,78,233)">
+        <text x="-17.441px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(171,175,183);">S<tspan style="letter-spacing:-0.05px">t</tspan>e<tspan style="letter-spacing:-0.24px">r</tspan>eo</text>
+    </g>
+    <path d="M67.4,274.6C64.584,271.788 63,267.967 63,263.987C63,255.758 69.771,248.987 78,248.987C86.229,248.987 93,255.758 93,263.987C93,267.967 91.416,271.788 88.6,274.6" style="fill:none;fill-rule:nonzero;stroke:rgb(60,62,66);stroke-width:4px;stroke-linecap:round;"/>
+    <path d="M78,257L78,248" style="fill:none;fill-rule:nonzero;stroke:rgb(159,224,106);stroke-width:3px;stroke-linecap:round;"/>
+    <path d="M104,292C106.208,292 108,293.792 108,296L108,308C108,310.208 106.208,312 104,312L52,312C49.792,312 48,310.208 48,308L48,296C48,293.792 49.792,292 52,292L104,292Z" style="fill:rgb(25,26,28);"/>
+    <g transform="matrix(1,0,0,1,78,306)">
+        <text x="-14.041px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(239,240,242);">100%</text>
+    </g>
+    <path d="M69,318C72.311,318 75,320.689 75,324L75,344C75,347.311 72.311,350 69,350L49,350C45.689,350 43,347.311 43,344L43,324C43,320.689 45.689,318 49,318L69,318Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    <g transform="matrix(1,0,0,1,59,338)">
+        <text x="-5.184px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(239,240,242);">M</text>
+    </g>
+    <path d="M107,318C110.311,318 113,320.689 113,324L113,344C113,347.311 110.311,350 107,350L87,350C83.689,350 81,347.311 81,344L81,324C81,320.689 83.689,318 87,318L107,318Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    <g transform="matrix(1,0,0,1,97,338)">
+        <text x="-3.744px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(239,240,242);">S</text>
+    </g>
+    <path d="M69,356C72.311,356 75,358.689 75,362L75,382C75,385.311 72.311,388 69,388L49,388C45.689,388 43,385.311 43,382L43,362C43,358.689 45.689,356 49,356L69,356Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    <g transform="matrix(0.667,0,0,0.667,51,364)">
+        <path d="M4,15L4,12C4,7.611 7.611,4 12,4C16.389,4 20,7.611 20,12L20,15" style="fill:none;fill-rule:nonzero;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M5,14C6.104,14 7,14.896 7,16L7,18C7,19.104 6.104,20 5,20C3.896,20 3,19.104 3,18L3,16C3,14.896 3.896,14 5,14Z" style="fill:none;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        <path d="M19,14C20.104,14 21,14.896 21,16L21,18C21,19.104 20.104,20 19,20C17.896,20 17,19.104 17,18L17,16C17,14.896 17.896,14 19,14Z" style="fill:none;stroke:rgb(239,240,242);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <path d="M107,356C110.311,356 113,358.689 113,362L113,382C113,385.311 110.311,388 107,388L87,388C83.689,388 81,385.311 81,382L81,362C81,358.689 83.689,356 87,356L107,356Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    <g transform="matrix(0.667,0,0,0.667,89,364)">
+        <circle cx="12" cy="12" r="6" style="fill:none;stroke:rgb(240,177,140);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <path d="M224,126C226.208,126 228,127.792 228,130L228,142C228,144.208 226.208,146 224,146L172,146C169.792,146 168,144.208 168,142L168,130C168,127.792 169.792,126 172,126L224,126Z" style="fill:rgb(25,26,28);"/>
+    <g transform="matrix(1,0,0,1,198,140)">
+        <text x="-19.619px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:11px;fill:rgb(239,240,242);">−6.0 dB</text>
+    </g>
+    <path d="M211,156C212.656,156 214,157.344 214,159L214,385C214,386.656 212.656,388 211,388C209.344,388 208,386.656 208,385L208,159C208,157.344 209.344,156 211,156Z" style="fill:rgb(25,26,28);"/>
+    <path d="M211,244.16C212.656,244.16 214,245.504 214,247.16L214,385C214,386.656 212.656,388 211,388C209.344,388 208,386.656 208,385L208,247.16C208,245.504 209.344,244.16 211,244.16Z" style="fill:rgb(159,224,106);"/>
+    <path d="M221,156C222.656,156 224,157.344 224,159L224,385C224,386.656 222.656,388 221,388C219.344,388 218,386.656 218,385L218,159C218,157.344 219.344,156 221,156Z" style="fill:rgb(25,26,28);"/>
+    <path d="M221,258.08C222.656,258.08 224,259.424 224,261.08L224,385C224,386.656 222.656,388 221,388C219.344,388 218,386.656 218,385L218,261.08C218,259.424 219.344,258.08 221,258.08Z" style="fill:rgb(159,224,106);"/>
+    <path d="M182,156C183.104,156 184,156.896 184,158L184,386C184,387.104 183.104,388 182,388C180.896,388 180,387.104 180,386L180,158C180,156.896 180.896,156 182,156Z" style="fill:rgb(60,62,66);"/>
+    <g transform="matrix(0.588095,0,0,1,74.966678,6.355823)">
+        <path d="M190.198,212.96C193.952,212.96 197,214.752 197,216.96L197,224.96C197,227.168 193.952,228.96 190.198,228.96L173.802,228.96C170.048,228.96 167,227.168 167,224.96L167,216.96C167,214.752 170.048,212.96 173.802,212.96L190.198,212.96Z" style="fill:rgb(117,217,152);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,156,166)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(171,175,183);">+6</text>
+    </g>
+    <g transform="matrix(1,0,0,1,156,230.96)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(171,175,183);">0</text>
+    </g>
+    <g transform="matrix(1,0,0,1,152.800003,295.92)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(171,175,183);">−<tspan style="letter-spacing:-0.2px">2</tspan>4</text>
+    </g>
+    <g transform="matrix(1,0,0,1,152.800003,385.68)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;fill:rgb(171,175,183);">−∞</text>
+    </g>
+    <g transform="matrix(1,0,0,1,13.28,427.889974)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;letter-spacing:0.1px;fill:rgb(171,175,183);">INSE<tspan style="letter-spacing:-0.1px">R</tspan>T<tspan style="letter-spacing:0px">S</tspan></text>
+    </g>
+    <g transform="matrix(0.583,0,0,0.583,223.004,413.793974)">
+        <path d="M12,5L12,19M5,12L19,12" style="fill:none;fill-rule:nonzero;stroke:rgb(159,224,106);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <g transform="matrix(1,0,0,1,0,21.874974)">
+        <path d="M232,416C236.415,416 240,419.585 240,424L240,438C240,442.415 236.415,446 232,446L22,446C17.585,446 14,442.415 14,438L14,424C14,419.585 17.585,416 22,416L232,416Z" style="fill:rgb(42,43,46);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,24,456.874974)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(171,175,183);">1</text>
+    </g>
+    <g transform="matrix(1,0,0,1,46,456.874974)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(239,240,242);">EQ</text>
+    </g>
+    <g transform="matrix(1,0,0,1,0,21.874974)">
+        <path d="M223,424C226.863,424 230,427.137 230,431C230,434.863 226.863,438 223,438L211,438C207.137,438 204,434.863 204,431C204,427.137 207.137,424 211,424L223,424Z" style="fill:rgb(159,224,106);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,0,21.874974)">
+        <circle cx="222" cy="431" r="5" style="fill:rgb(20,33,15);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,0,21.874974)">
+        <path d="M232,452C236.415,452 240,455.585 240,460L240,474C240,478.415 236.415,482 232,482L22,482C17.585,482 14,478.415 14,474L14,460C14,455.585 17.585,452 22,452L232,452Z" style="fill:rgb(42,43,46);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,24,492.874974)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(171,175,183);">2</text>
+    </g>
+    <g transform="matrix(1,0,0,1,46,492.874974)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(239,240,242);">Comp<tspan style="letter-spacing:-0.26px">r</tspan>essor</text>
+    </g>
+    <g transform="matrix(1,0,0,1,0,21.874974)">
+        <path d="M223,460C226.863,460 230,463.137 230,467C230,470.863 226.863,474 223,474L211,474C207.137,474 204,470.863 204,467C204,463.137 207.137,460 211,460L223,460Z" style="fill:rgb(159,224,106);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,0,21.874974)">
+        <circle cx="222" cy="467" r="5" style="fill:rgb(20,33,15);"/>
+    </g>
+    <g transform="matrix(1,0,0,1,14,597.249855)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:10px;letter-spacing:0.1px;fill:rgb(171,175,183);"><tspan style="letter-spacing:0px">R</tspan>OUTIN<tspan style="letter-spacing:0px">G</tspan></text>
+    </g>
+    <g transform="matrix(1,0,0,1,0,96.249855)">
+        <path d="M118,510C121.311,510 124,512.689 124,516L124,536C124,539.311 121.311,542 118,542L20,542C16.689,542 14,539.311 14,536L14,516C14,512.689 16.689,510 20,510L118,510Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    </g>
+    <g transform="matrix(0.583,0,0,0.583,22,519)">
+        <g transform="matrix(1,0,0,1,0,165.094091)">
+            <path d="M4,12L15,12" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,0,165.094091)">
+            <path d="M11,8L15,12L11,16" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,0,165.094091)">
+            <path d="M20,5L20,19" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+    </g>
+    <g transform="matrix(1,0,0,1,42,626.249855)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(239,240,242);">All MI<tspan style="letter-spacing:-0.18px">D</tspan>I</text>
+    </g>
+    <g transform="matrix(0.5,0,0,0.5,102,612.249855)">
+        <path d="M6,9L12,15L18,9" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <g transform="matrix(1,0,0,1,0,96.249855)">
+        <path d="M234,510C237.311,510 240,512.689 240,516L240,536C240,539.311 237.311,542 234,542L136,542C132.689,542 130,539.311 130,536L130,516C130,512.689 132.689,510 136,510L234,510Z" style="fill:rgb(45,46,49);stroke:rgb(60,62,66);stroke-width:1px;"/>
+    </g>
+    <g transform="matrix(0.583,0,0,0.583,138,519)">
+        <g transform="matrix(1,0,0,1,0,165.094091)">
+            <path d="M9,12L20,12" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,0,165.094091)">
+            <path d="M16,8L20,12L16,16" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+        <g transform="matrix(1,0,0,1,0,165.094091)">
+            <path d="M4,5L4,19" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+        </g>
+    </g>
+    <g transform="matrix(1,0,0,1,158,626.249855)">
+        <text x="0px" y="0px" style="font-family:'Lexend-Regular', 'Lexend';font-size:12px;fill:rgb(239,240,242);">Mas<tspan style="letter-spacing:-0.06px">t</tspan>er</text>
+    </g>
+    <g transform="matrix(0.5,0,0,0.5,218,612.249855)">
+        <path d="M6,9L12,15L18,9" style="fill:none;fill-rule:nonzero;stroke:rgb(171,175,183);stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;"/>
+    </g>
+    <defs>
+        <image id="_Image1" width="254px" height="649px" xlink:href="data:image/png;base64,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"/>
+    </defs>
+</svg>
