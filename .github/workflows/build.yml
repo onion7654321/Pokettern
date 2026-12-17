@@ -1,0 +1,40 @@
+name: Build Pocket Pattern
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and stage Windows app
+        shell: pwsh
+        run: |
+          ./Source/tools/build-windows.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'pocket-windows')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketPattern-Windows-x64
+          path: ${{ runner.temp }}/pocket-windows/dist/
+          if-no-files-found: error
+
+  macos:
+    name: macOS Universal
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify macOS disk image
+        run: bash Source/tools/build-macos.sh "$RUNNER_TEMP/pocket-macos"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketPattern-macOS-Universal
+          path: ${{ runner.temp }}/pocket-macos/PocketPattern-*-macOS-Universal.dmg
+          if-no-files-found: error
