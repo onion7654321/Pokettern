@@ -26,7 +26,7 @@ public:
         }
         return result;
     }
-    File root;
+    Array<File> roots;
     Sort sort=Sort::name;
     bool ascending=true,showExtension=true,showColumn=false;
     int durationRow=-1;
@@ -37,6 +37,7 @@ public:
     File sampleAt(int row) const {
         return valid(row) && !rows[size_t(row)].folder?rows[size_t(row)].path:File{};
     }
+    void openRoot(const File& root){opened.insert(root);}
     void use(const File& file) {lastUsed[file]=Time::currentTimeMillis();}
     String title() const {
         return StringArray{"Name","Date modified","Date last used","Size","Type","Rank","Place"}[int(sort)];
@@ -52,7 +53,10 @@ public:
         std::map<File,std::vector<Entry>> folders;
         std::set<File> added;
         for(const auto& file:files){
-            if(query.isNotEmpty() && !relativeAudioName(file,root).containsIgnoreCase(query))continue;
+            File root;
+            for(const auto& candidate:roots)
+                if(file.isAChildOf(candidate) && candidate.getFullPathName().length()>root.getFullPathName().length())root=candidate;
+            if(root==File() || (query.isNotEmpty() && !(root.getFileName()+"/"+relativeAudioName(file,root)).containsIgnoreCase(query)))continue;
             auto directory=file.getParentDirectory();
             folders[directory].push_back(entry(file,false));
             while(directory!=root && directory.isAChildOf(root) && added.insert(directory).second){
@@ -77,7 +81,12 @@ public:
                     self(self,row.path,depth+1);
             }
         };
-        append(append,root,0);
+        for(const auto& root:roots){
+            if(!folders.contains(root) && query.isNotEmpty())continue;
+            rows.push_back(entry(root,true));
+            if(query.isNotEmpty() || opened.contains(root))
+                append(append,root,1);
+        }
     }
     void paintListBoxItem(int row,Graphics& g,int width,int height,bool highlighted) override {
         if(!valid(row))return;
@@ -111,7 +120,7 @@ public:
     void returnKeyPressed(int row) override {if(valid(row))openRow(row);}
     var getDragSourceDescription(const SparseSet<int>& selectedRows) override {
         const auto file=selectedRows.size()?sampleAt(selectedRows[0]):File{};
-        return file!=File()?var("PocketSample:"+file.getFullPathName()):var{};
+        return file!=File()?var(String(isPluginPreset(file)?"PocketPreset:":"PocketSample:")+file.getFullPathName()):var{};
     }
 
 private:

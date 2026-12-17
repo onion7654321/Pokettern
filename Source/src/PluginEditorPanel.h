@@ -35,6 +35,19 @@ public:
         power.setToggleState(on,dontSendNotification);
         power.setTooltip(on?"Turn plug-in off":"Turn plug-in on");
     }
+    bool forwardPreset(const File& file,Point<int> point){
+        auto* node=getComponentAt(point);
+        StringArray paths{file.getFullPathName()};
+        while(node && node!=this){
+            if(auto* target=dynamic_cast<FileDragAndDropTarget*>(node);target && target->isInterestedInFileDrag(paths)){
+                const auto at=node->getLocalPoint(this,point);
+                target->filesDropped(paths,at.x,at.y);
+                return true;
+            }
+            node=node->getParentComponent();
+        }
+        return false;
+    }
     void resetPosition(){fitToEditor(true);}
     void parentSizeChanged() override {fitToEditor(false);}
     void visibilityChanged() override {
@@ -76,7 +89,16 @@ public:
         if(!parent)return;
         dragging=true;
         const auto destination=parent->getLocalPoint(nullptr,e.getScreenPosition())-*dragOffset;
-        setTopLeftPosition(keepHeaderVisible(destination,workspaceBounds()));
+        const auto at=keepHeaderVisible(destination,workspaceBounds());
+        pendingPosition=at;
+        if(auto* existing=getParentComponent()){
+            if(!dragOutline){
+                dragOutline=std::make_unique<DragOutline>();
+                existing->addAndMakeVisible(*dragOutline);
+            }
+            dragOutline->setBounds(getBounds().withPosition(at));
+            dragOutline->toFront(false);
+        }
     }
     void mouseUp(const MouseEvent&) override {finishDrag();}
 private:
@@ -84,7 +106,15 @@ private:
     std::unique_ptr<AudioProcessorEditor> editor;
     String title;
     Viewport view;
-    std::optional<Point<int>> dragOffset;
+    class DragOutline final : public Component {
+    public:
+        DragOutline(){setInterceptsMouseClicks(false,false);}
+        void paint(Graphics& g) override {
+            g.setColour(ui::accent.withAlpha(.8f));g.drawRect(getLocalBounds(),2);
+        }
+    };
+    std::unique_ptr<DragOutline> dragOutline;
+    std::optional<Point<int>> dragOffset,pendingPosition;
     bool dragging=false;
    #if JUCE_LINUX || JUCE_BSD
     Point<int> hiddenScrollPosition;
@@ -109,7 +139,9 @@ private:
         for(auto* child:item.getChildren())syncEmbeddedBounds(*child);
     }
     void finishDrag() {
-        dragOffset.reset();dragging=false;
+        dragOutline.reset();
+        if(isVisible() && pendingPosition)setTopLeftPosition(*pendingPosition);
+        pendingPosition.reset();dragOffset.reset();dragging=false;
         editor->repaint();
     }
     Rectangle<int> workspaceBounds() const {

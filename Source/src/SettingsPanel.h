@@ -14,7 +14,7 @@ class SettingsForm final : public Component, private Timer {
         void paintButton(Graphics& g,bool over,bool) override {
             const auto b=getLocalBounds().toFloat().withSizeKeepingCentre(36,20);
             const bool on=getToggleState();
-            g.setColour(on?Colour(0xffa7e466):Colour(0xff424548));
+            g.setColour(on?Colour(0xffa7e466):ui::surface(0xff424548));
             g.fillRoundedRectangle(b,10);
             const float x=on?b.getRight()-17:b.getX()+3;
             g.setColour(on?Colour(0xff25361c):Colour(0xffb5b8bd));g.fillEllipse(x,b.getY()+3,14,14);
@@ -107,15 +107,15 @@ public:
         add(std::move(label),row.withSizeKeepingCentre(row.getWidth(),29).removeFromRight(width));
     }
     void paint(Graphics& g) override {
-        g.fillAll(Colour(0xff222325));
+        g.fillAll(ui::surface(0xff222325));
         for(auto& heading:headings){
             g.setColour(Colour(0xffa7e466));g.setFont(ui::lexend(11,ui::Weight::bold).withExtraKerningFactor(.11f));
             g.drawText(heading.title,heading.at.x,heading.at.y,380,18,Justification::centredLeft);
         }
-        for(auto& fill:fills){g.setColour(Colour(0xff191a1b));g.fillRoundedRectangle(fill.toFloat(),6);}
+        for(auto& fill:fills){g.setColour(ui::surface(0xff191a1b));g.fillRoundedRectangle(fill.toFloat(),6);}
         for(auto& row:rows){
             const auto& b=row.area;
-            g.setColour(Colour(0xff2e3032));g.drawHorizontalLine(b.getBottom()-1,float(b.getX()),float(b.getRight()));
+            g.setColour(ui::surface(0xff2e3032));g.drawHorizontalLine(b.getBottom()-1,float(b.getX()),float(b.getRight()));
             g.setFont(ui::font(13));g.setColour(ui::text);
             const bool help=row.help.isNotEmpty();
             int labelWidth=b.getWidth()-24;
@@ -178,12 +178,12 @@ public:
         bottom.setBounds(0,getHeight()-51,getWidth(),51);
     }
     void paint(Graphics& g) override {
-        g.fillAll(Colour(0xff222325));g.setColour(Colour(0xff3b3d40));
+        g.fillAll(ui::surface(0xff222325));g.setColour(ui::surface(0xff3b3d40));
         g.drawHorizontalLine(51,0,float(getWidth()));
         if(pageIndex==0){
             g.drawHorizontalLine(getHeight()-52,0,float(getWidth()));
             g.setFont(ui::font(12));g.setColour(ui::subtle);
-            g.drawText("Pocket Pattern 0.9.12  /  AGPL v3",520,getHeight()-49,336,49,Justification::centredRight);
+            g.drawText("Pocket Pattern 0.9.13  /  AGPL v3",520,getHeight()-49,336,49,Justification::centredRight);
         }
     }
     Component bottom;

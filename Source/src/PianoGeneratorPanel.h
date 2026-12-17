@@ -13,9 +13,9 @@ class PianoGeneratorPanel final : public Component {
         void paintButton(Graphics& g,bool hot,bool) override {
             auto area=getLocalBounds().toFloat();
             const auto toggle=area.removeFromRight(34.f).withSizeKeepingCentre(31.f,17.f);
-            g.setColour(getToggleState()?Colour(0xffa5e271):Colour(0xff4d5056));
+            g.setColour(getToggleState()?Colour(0xffa5e271):ui::surface(0xff4d5056));
             g.fillRoundedRectangle(toggle,8.5f);
-            g.setColour(getToggleState()?Colour(0xff24321c):ui::subtle);
+            g.setColour(getToggleState()?ui::surface(0xff24321c):ui::subtle);
             g.fillEllipse(toggle.getX()+(getToggleState()?17.f:3.f),toggle.getY()+3.f,11.f,11.f);
             g.setFont(ui::font(11.8f));
             g.setColour(hot?ui::text:ui::subtle);
@@ -39,7 +39,7 @@ class PianoGeneratorPanel final : public Component {
             const auto width=getWidth()/8.f;
             for(size_t i=0;i<velocity.size();++i){
                 const Rectangle<float> cell{float(i)*width+2.f,2.f,width-4.f,float(getHeight()-4)};
-                g.setColour(Colour(0xff292b2e));g.fillRoundedRectangle(cell,3.f);
+                g.setColour(ui::surface(0xff292b2e));g.fillRoundedRectangle(cell,3.f);
                 const auto height=cell.getHeight()*velocity[i]/127.f;
                 if(height<1.f)continue;
                 g.setColour(Colour(0xffa5e271));
@@ -88,11 +88,17 @@ public:
         apply.onClick=[this]{if(draft.changed && onApply)onApply(draft.notes);};
         preview.setToggleState(true,dontSendNotification);
         preview.onClick=[this]{showDraft();};
+        listen.getProperties().set("smallIcon",true);
+        listen.onClick=[this]{
+            preview.setToggleState(true,dontSendNotification);
+            showDraft();
+            if(onListen)onListen();
+        };
         notice.setFont(ui::font(10.5f));
         notice.setColour(Label::textColourId,ui::subtle);
         notice.setJustificationType(Justification::centredLeft);
         notice.setBorderSize({});
-        for(auto* item:std::array<Component*,6>{&viewport,&preview,&reset,&apply,&close,&notice})addAndMakeVisible(*item);
+        for(auto* item:std::array<Component*,7>{&viewport,&preview,&listen,&reset,&apply,&close,&notice})addAndMakeVisible(*item);
         viewport.setScrollBarsShown(true,false);
         viewport.setScrollBarThickness(8);
         viewport.setViewedComponent(&body,false);
@@ -103,7 +109,7 @@ public:
         building=true;
         viewport.setViewedComponent(nullptr,false);
     }
-    std::function<void()> onClose;
+    std::function<void()> onClose,onListen;
     std::function<void(Notes)> onApply;
     std::function<void(const Notes*)> onPreview;
     PianoTool tool() const {return mode;}
@@ -152,6 +158,7 @@ public:
         close.setBounds(top.removeFromRight(24).withSizeKeepingCentre(23,25));
         top.removeFromRight(5);
         preview.setBounds(top.removeFromRight(86).withSizeKeepingCentre(86,25));
+        listen.setBounds(top.removeFromRight(28).withSizeKeepingCentre(25,25));
         auto bottom=area.removeFromBottom(footer).reduced(13,7);
         notice.setBounds(bottom.removeFromTop(15));
         reset.setBounds(bottom.removeFromLeft(64));
@@ -172,12 +179,12 @@ private:
                 const float cell=area.getWidth()/count;
                 for(int i=0;i<count;++i){
                     Rectangle<float> tile{area.getX()+cell*i+1.f,area.getY(),cell-3.f,area.getHeight()};
-                    g.setColour(Colour(0xff2b2d30));g.fillRoundedRectangle(tile,4.f);
+                    g.setColour(ui::surface(0xff2b2d30));g.fillRoundedRectangle(tile,4.f);
                     g.setFont(ui::font(12,true));g.setColour(ui::text);
                     g.drawText(panel.draft.chordNames[i],tile,Justification::centred,true);
                 }
             }else if(panel.mode==PianoTool::chop){
-                g.setColour(Colour(0xff45474c));g.fillRoundedRectangle(area.withHeight(8.f),2.f);
+                g.setColour(ui::surface(0xff45474c));g.fillRoundedRectangle(area.withHeight(8.f),2.f);
                 const int count=panel.options.chop.byLength?jlimit(2,8,ppq/panel.options.chop.length):panel.options.chop.parts;
                 const auto width=area.getWidth()/count;
                 for(int i=0;i<count;++i){
@@ -192,7 +199,7 @@ private:
                 for(int i=0;i<count;++i){
                     const float x=area.getX()+i*width;
                     const bool offBeat=i%2!=0;
-                    g.setColour(offBeat?Colour(0xff4d5056):ui::text);
+                    g.setColour(offBeat?ui::surface(0xff4d5056):ui::text);
                     g.drawVerticalLine(roundToInt(x),area.getY()+5.f,area.getBottom()-3.f);
                     if(offBeat){
                         g.setColour(Colour(0xffa5e271));
@@ -221,6 +228,7 @@ private:
     Diagram* diagram=nullptr;
     int y=10;
     Switch preview{"Preview"};
+    TextButton listen{"Play"};
     TextButton reset{"Reset"},apply{"Apply"},close{"Close"};
     Label notice;
 

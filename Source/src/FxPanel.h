@@ -16,7 +16,7 @@ public:
         addAndMakeVisible(list);
         list.setRowHeight(39);
         list.setColour(ListBox::backgroundColourId,ui::panel);
-        list.getVerticalScrollBar().setColour(ScrollBar::thumbColourId,Colour(0xff53565c));
+        list.getVerticalScrollBar().setColour(ScrollBar::thumbColourId,ui::surface(0xff53565c));
         list.setModel(this);
 
         search.setFont(ui::font(12));
@@ -171,7 +171,7 @@ private:
         if(!type){
             const auto* header=headingAt(row);
             if(!header)return;
-            g.setColour(selected?Colour(0xff364740):ui::raised);
+            g.setColour(selected?ui::surface(0xff364740):ui::raised);
             g.fillRect(0,7,w,h-7);
             const float x=13.f,y=(h+7.f)*.5f;
             Path arrow;
@@ -186,7 +186,7 @@ private:
             return;
         }
         if(selected){
-            g.setColour(Colour(0xff364740));
+            g.setColour(ui::surface(0xff364740));
             g.fillRoundedRectangle(1,0,float(w-2),float(h-1),3);
         }
         const bool favourite=starred.contains(keyFor(*type));

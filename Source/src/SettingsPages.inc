@@ -356,7 +356,9 @@ std::unique_ptr<SettingsForm> settingsPage(int pageIndex) {
         folder(1,"MP3 export (FFmpeg)",ffmpegTool,[this]{selectExecutable("Choose FFmpeg executable",ffmpegTool);});
     }else{
         page->section(0,"INTERFACE");
-        page->readout(0,"Theme",[]{return "Dark";});
+        page->select(0,"Theme",{"Dark","Light"},ui::lightTheme?1:0,[this](int choice){
+            setWorkspaceTheme(choice==1);restartSettingsPage();
+        });
         page->readout(0,"Font",[]{return "Lexend";});
         page->number(0,"Interface zoom (%)","80 to 150",displayZoom,80,150,[this](int i){displayZoom=i;
             MessageManager::callAsync([i]{Desktop::getInstance().setGlobalScaleFactor(i/100.f);});
@@ -439,7 +441,7 @@ void restorePreferences() {
     engine.clickRecordingOnly=false;engine.reduceLatency=false;engine.midiChannelFilter=0;engine.velocityCurve=1;
     engine.forwardPerformance=true;engine.playSelectedLive=true;engine.inputChannel=0;engine.audioOffsetMs=0;engine.inputMonitoring=false;
     if(computerKeys)keyboardBtn.onClick();
-    sampleEditor=File{};workspaceSamples=File{};ffmpegTool=File{};
+    sampleEditor=File{};workspaceSamples=File{};sampleRoots.clear();setWorkspaceTheme(false);ffmpegTool=File{};
     engine.enabledMidi.clear();engine.midiPort.clear();engine.micPort.clear();
     engine.explicitMidiDevices=false;engine.refreshMidiDevices();engine.allNotesOff();
     midiAssignments.clear();lastMappedValue.clear();acquiredKnobs.clear();shortcuts.clear();

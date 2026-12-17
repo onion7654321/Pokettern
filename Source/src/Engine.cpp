@@ -119,6 +119,7 @@ private:
 };
 
 struct Voice {
+    std::array<double,7> unison{.13,.49,.72,.0,.21,.86,.57};
     int pitch = -1;
     int channel=1;
     double age = 0, phase = 0, increment = 0, cursor = 0, step = 0;
@@ -466,6 +467,27 @@ struct Slot {
                         left = .31f * (s + tone*v.pluck*(.28f*(float)std::sin(p*2.) + .12f*(float)std::sin(p*3.)));
                         left *= .17f + .83f*v.pluck;
                         v.pluck *= decay; right = left;
+                    } else if(type==Sound::supersaw){
+                        constexpr std::array<double,7> spread{.981,.989,.995,1.,1.005,1.011,1.019};
+                        constexpr double cycle=MathConstants<double>::twoPi;
+                        for(size_t i=0;i<spread.size();++i){
+                            auto& phase=v.unison[i];
+                            const double step=v.increment*bend*spread[i]/cycle;
+                            phase+=step;
+                            phase-=std::floor(phase);
+                            float sample=float(phase+phase-1.);
+                            if(phase<step){
+                                const double t=phase/step;
+                                sample-=float(t+t-t*t-1.);
+                            }else if(phase>1.-step){
+                                const double t=(phase-1.)/step;
+                                sample-=float(t*t+t+t+1.);
+                            }
+                            const float pan=float(i)/float(spread.size()-1);
+                            const float width=jlimit(0.f,1.f,tone*.65f);
+                            left+=sample*.11f*(.5f+(.5f-pan)*width);
+                            right+=sample*.11f*(.5f+(pan-.5f)*width);
+                        }
                     } else if (type == Sound::bass) {
                         left = right = .44f*s + tone*.06f*(float)std::sin(p*2.);
                     } else {
@@ -1221,6 +1243,35 @@ bool Engine::pauseSamplePreview(bool pause){
     if(!browserPreview || previewCursor<0)return false;
     previewPaused=pause;
     return true;
+}
+bool Engine::toggleSamplePreview(bool resumeOnly){
+    const ScopedLock hold(lock);
+    if(!browserPreview)return false;
+    if(previewCursor<0){previewCursor=browserFirst;previewPaused=false;}
+    else previewPaused=resumeOnly?false:!previewPaused;
+    return true;
+}
+bool Engine::loadPreset(int lane,int insert,const String& extension,const MemoryBlock& bytes){
+    const ScopedLock hold(lock);
+    auto* plugin=insert<0?instance(lane):effectInstance(lane,insert);
+    if(!plugin)return false;
+   #if JUCE_PLUGINHOST_VST3
+    if(extension.equalsIgnoreCase(".vstpreset")){
+        struct PresetVisitor final : ExtensionsVisitor {
+            explicit PresetVisitor(const MemoryBlock& data):bytes(data){}
+            const MemoryBlock& bytes;
+            bool applied=false;
+            void visitVST3Client(const VST3Client& client) override {applied=client.setPreset(bytes);}
+        } visitor(bytes);
+        plugin->getExtensions(visitor);
+        return visitor.applied;
+    }
+   #endif
+   #if JUCE_PLUGINHOST_VST
+    if(extension.equalsIgnoreCase(".fxp") || extension.equalsIgnoreCase(".fxb"))
+        return VSTPluginFormat::loadFromFXBFile(plugin,bytes.getData(),bytes.getSize());
+   #endif
+    return false;
 }
 bool Engine::takeComplete(){return recordLane>=0 && !running.load();}
 void Engine::finishTake(Notes& notes,std::shared_ptr<Sample>& audio){

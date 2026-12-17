@@ -1,4 +1,5 @@
 File sampleEditor,workspaceSamples,ffmpegTool;
+Array<File> sampleRoots;
 int displayZoom=100,meterFloor=-60;
 bool highContrast=false;
 
@@ -56,8 +57,28 @@ void selectExecutable(const String& title,File& path) {
 }
 
 void selectSampleFolder() {
-    choose("Select sample folder",workspaceSamples,"*",FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,
-           [this](File path){workspaceSamples=path;savePreferences();refreshSamplePool();});
+    PopupMenu menu;
+    menu.addItem(1,"Add folder...");
+    if(!sampleRoots.isEmpty()){
+        PopupMenu remove;
+        for(int i=0;i<sampleRoots.size();++i)remove.addItem(10+i,sampleRoots[i].getFullPathName());
+        menu.addSubMenu("Remove folder",remove);
+    }
+    popup(menu,poolFolderName,[this](int choice){
+        if(choice==1){
+            choose("Add Sample Pool folder",workspaceSamples,"*",FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,
+                [this](File path){
+                    workspaceSamples=path;
+                    sampleRoots.addIfNotAlreadyThere(path);
+                    sampleFiles.openRoot(path);
+                    savePreferences();refreshSamplePool();
+                });
+        }else if(choice>=10 && isPositiveAndBelow(choice-10,sampleRoots.size())){
+            sampleRoots.remove(choice-10);
+            workspaceSamples=sampleRoots.isEmpty()?File{}:sampleRoots.getLast();
+            savePreferences();refreshSamplePool();
+        }
+    });
 }
 
 void normaliseSample(int t) {
@@ -127,6 +148,8 @@ void savePreferences() {
     xml.setAttribute("showQuickAction",showQuickAction);
     xml.setAttribute("peakLabels",peakLabels);xml.setAttribute("meterFloor",meterFloor);
     xml.setAttribute("editor",sampleEditor.getFullPathName());xml.setAttribute("sampleFolder",workspaceSamples.getFullPathName());
+    for(const auto& folder:sampleRoots)xml.createNewChildElement("sampleRoot")->setAttribute("path",folder.getFullPathName());
+    xml.setAttribute("lightTheme",ui::lightTheme);
     xml.setAttribute("ffmpeg",ffmpegTool.getFullPathName());
     xml.setAttribute("inspectorEffectsOpen",effectsOpen);
     xml.setAttribute("parameterSnapTime",roll.snapParameterTime);
@@ -189,6 +212,14 @@ void loadPreferences() {
     peakLabels=xml->getBoolAttribute("peakLabels",true);meterFloor=jlimit(-84,-12,xml->getIntAttribute("meterFloor",-60));
     const auto path=[&](const char* field){auto s=xml->getStringAttribute(field);return s.isNotEmpty()?File(s):File();};
     sampleEditor=path("editor");workspaceSamples=path("sampleFolder");ffmpegTool=path("ffmpeg");
+    sampleRoots.clear();
+    for(auto* item:xml->getChildWithTagNameIterator("sampleRoot")){
+        const auto folder=item->getStringAttribute("path");
+        if(File::isAbsolutePath(folder))sampleRoots.addIfNotAlreadyThere(File(folder));
+    }
+    if(sampleRoots.isEmpty() && workspaceSamples!=File())sampleRoots.add(workspaceSamples);
+    if(!sampleRoots.isEmpty())sampleFiles.openRoot(sampleRoots.getFirst());
+    setWorkspaceTheme(xml->getBoolAttribute("lightTheme"));
     effectsOpen=xml->getBoolAttribute("inspectorEffectsOpen",true);
     roll.snapParameterTime=xml->getBoolAttribute("parameterSnapTime",true);
     updateParameterSnap();

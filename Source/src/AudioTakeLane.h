@@ -30,7 +30,7 @@ public:
     }
     int preferredHeight() const {return rulerHeight+rowHeight*int(takes.size()+1);}
     void paint(Graphics& g) override {
-        g.fillAll(Colour(0xff202225));
+        g.fillAll(ui::surface(0xff202225));
         const auto dirty=g.getClipBounds();
         const int width=std::max(1,getWidth()-nameWidth);
         g.setFont(ui::font(11.f));
@@ -44,7 +44,7 @@ public:
             const auto box=Rectangle<int>(0,rulerHeight+row*rowHeight,getWidth(),rowHeight);
             if(!box.intersects(dirty))continue;
             const auto& sample=row==0?active:takes[size_t(row-1)];
-            g.setColour(row==0?Colour(0xff2d3734):Colour(0xff282b2f));
+            g.setColour(row==0?ui::surface(0xff2d3734):ui::surface(0xff282b2f));
             g.fillRect(box.withTrimmedBottom(2));
             g.setColour(row==0?ui::mint:ui::text);g.setFont(ui::font(12,true));
             g.drawText(row==0?"Comp":String("Take ")+String(row),4,box.getY(),nameWidth-8,

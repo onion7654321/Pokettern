@@ -96,7 +96,7 @@ public:
             value.setTextBoxStyle(Slider::TextBoxLeft,false,75,22);
             value.setDoubleClickReturnValue(true,0);
             value.setColour(Slider::trackColourId,Colour(0xff3e594d));
-            value.setColour(Slider::textBoxOutlineColourId,Colour(0xff424548));
+            value.setColour(Slider::textBoxOutlineColourId,ui::surface(0xff424548));
             value.setColour(Slider::textBoxTextColourId,ui::text);
             value.setChangeNotificationOnlyOnRelease(true);
             value.onValueChange=[this,&value,member]{edit.*member=float(value.getValue());commit();};
@@ -138,7 +138,7 @@ public:
     }
     void paint(Graphics& g) override {
         using namespace ui;
-        g.fillAll(Colour(0xff25272a));g.setColour(line);g.fillRect(0,0,getWidth(),1);
+        g.fillAll(ui::surface(0xff25272a));g.setColour(line);g.fillRect(0,0,getWidth(),1);
         g.setFont(font(13,true));g.setColour(busy?Colours::salmon:text);
         const String title=busy?(capture.lead>0?"Count-in":"Recording"):sample?sample->name:String{};
         g.drawText(title,caption,Justification::centredLeft,true);
@@ -151,7 +151,7 @@ public:
         }else if(sample){
             g.drawText(String(edit.start/sample->rate,3)+"  –  "+String(edit.end/sample->rate,3)+" s",rangeLabel,Justification::centredRight,true);
         }
-        g.setColour(Colour(0xff181a1d));g.fillRoundedRectangle(wave.toFloat(),3);
+        g.setColour(ui::surface(0xff181a1d));g.fillRoundedRectangle(wave.toFloat(),3);
         if(!busy && !sample){
             g.setColour(subtle);g.setFont(font(13));
             g.drawText("Drop audio here or press Record to capture an input",wave,Justification::centred);return;
@@ -159,9 +159,9 @@ public:
         const int w=wave.getWidth(),mid=wave.getCentreY();
         if(w<2)return;
         const int a=busy?0:xAt(edit.start)-wave.getX(),b=busy?w:xAt(edit.end)-wave.getX();
-        g.setColour(busy?Colour(0xff382527):Colour(0xff253a35));
+        g.setColour(busy?ui::surface(0xff382527):ui::surface(0xff253a35));
         g.fillRect(wave.getX()+a,wave.getY(),b-a,wave.getHeight());
-        g.setColour(Colour(0xff414649));g.drawHorizontalLine(mid,float(wave.getX()),float(wave.getRight()));
+        g.setColour(ui::surface(0xff414649));g.drawHorizontalLine(mid,float(wave.getX()),float(wave.getRight()));
         auto draw=[&](const auto& peaks){
             const int total=int(peaks.size());
             for(int x=0;x<w;++x){
@@ -170,7 +170,7 @@ public:
                 const bool active=x>=a && x<b;
                 if(!busy && active)peak*=Decibels::decibelsToGain(edit.gain);
                 const auto h=std::min(1.f,peak)*std::max(0,wave.getHeight()-6)*.5f;
-                g.setColour(busy?Colours::salmon:active?Colour(0xff96dec0):Colour(0xff586064));
+                g.setColour(busy?Colours::salmon:active?Colour(0xff96dec0):ui::surface(0xff586064));
                 g.drawVerticalLine(wave.getX()+x,mid-h,mid+h);
             }
         };

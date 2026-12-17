@@ -27,7 +27,7 @@ void Roll::updateEnvelopeBaseline(int value) {
 
 void Roll::setParameterTool(ParameterTool next) {
     parameterTool=next;
-    if(hasEnvelope())envelopeFocused=true;
+    if(hasEnvelope() || hasVelocityLane())envelopeFocused=true;
     updateCursor(getMouseXYRelative(),ModifierKeys::getCurrentModifiers());
 }
 
@@ -123,6 +123,27 @@ void Roll::pasteEnvelope(int tick) {
     for(auto it=curve.points.lower_bound(tick);it!=curve.points.end() && it->first<envelopeArea.end;++it)
         envelopeSelection.insert(it->first);
     commitEnvelope(std::move(curve));
+}
+void Roll::selectAllParameterPoints(){
+    if(!pattern)return;
+    envelopeSelection.clear();
+    int first=length(),last=-1;
+    if(hasEnvelope()){
+        for(const auto& [tick,value]:pattern->viewEnvelope(lane,target).points){
+            envelopeSelection.insert(tick);
+            first=std::min(first,tick);last=std::max(last,tick);
+        }
+    }else if(hasVelocityLane()){
+        for(const auto& note:notes()){
+            const int tick=noteParameterTick(note);
+            first=std::min(first,tick);last=std::max(last,tick);
+        }
+    }
+    envelopeArea=last>=first?LoopRegion{first,last+1}:LoopRegion{};
+    if(envelopeArea.valid())anchor=first;
+    envelopeFocused=true;
+    armEnvelopeArea=false;
+    repaint(velocityArea());
 }
 void Roll::selectParameterRange(int tick) {
     mode=Mode::area;armEnvelopeArea=false;areaAnchor=tick;anchor=tick;
@@ -424,9 +445,16 @@ void Roll::dragEnvelope(const MouseEvent& e) {
     }else if(mode==Mode::point){
         const int ticks=e.x==start.x?0:
             envelopeTick(xAt(grabbedPoint)+e.x-start.x,e.mods)-grabbedPoint;
-        const int offset=valueAtY(e.y)-valueAtY(start.y);
-        moveEnvelopePoints(ticks,offset);
+        int offset=valueAtY(e.y)-valueAtY(start.y);
         const auto old=envelopeBefore.points.find(grabbedPoint);
+        if(old!=envelopeBefore.points.end() && e.mods.isCommandDown() && parameterValueSteps<=1){
+            const auto roundValue=[&](double steps){
+                return roundToInt(std::round((old->second+offset)*steps/envelopeValueMax)*envelopeValueMax/steps);
+            };
+            const double steps=target.builtin==3?48.:target.builtin==2?200.:100.;
+            offset=roundValue(steps)-old->second;
+        }
+        moveEnvelopePoints(ticks,offset);
         if(old!=envelopeBefore.points.end())showParameterDrag(e.getPosition(),envelopePointText(legalEnvelopeValue(old->second+offset)));
     }else {
         auto& draft=*envelopeDraft;
@@ -492,8 +520,7 @@ void Roll::envelopeMenu(const MouseEvent& e){
             if(id==12){safe->copyEnvelope();return;}
             if(id==13){safe->pasteEnvelope(tick);return;}
             if(id==14){
-                safe->armEnvelopeArea=true;
-                if(safe->onHint)safe->onHint("Drag across the Parameter lane to select a time range.");
+                safe->selectAllParameterPoints();
                 return;
             }
             if(id==15){safe->envelopeArea={};safe->envelopeSelection.clear();safe->armEnvelopeArea=false;safe->repaint(safe->velocityArea());return;}
@@ -557,7 +584,7 @@ void Roll::velocityMenu(const MouseEvent& e) {
                 safe->copyEnvelope();
             }
             if(id==4)safe->pasteEnvelope(at);
-            if(id==5)safe->armEnvelopeArea=true;
+            if(id==5)safe->selectAllParameterPoints();
             if(id==6){safe->envelopeArea={};safe->armEnvelopeArea=false;safe->repaint(safe->velocityArea());}
         });
 }

@@ -37,12 +37,18 @@ void renameTrack(int index) {
     });
 }
 
-void removeTrack(int index) {
+void removeTrack(int index,bool removeSelection=true) {
     if (project.count<=1 || index<0 || index>=project.count) return;
     const auto revision=trackRevision;
-    confirmDelete("Delete track","Remove "+project.channels[index].name+" and its notes from all ideas?","Delete",
-        [this,index,revision]{
-            if (revision!=trackRevision || project.count<=1 || project.channels[index].locked) return;
+    auto batch=removeSelection?trackMask(index):(TrackMask{1}<<index);
+    for(int lane=0;lane<project.count;++lane)
+        if(project.channels[lane].locked)batch &= ~(TrackMask{1}<<lane);
+    if(!batch){setStatus("The selected tracks are locked.");return;}
+    const int count=std::min(project.count-1,std::popcount(batch));
+    confirmDelete("Delete tracks","Remove "+String(count)+" selected track(s) from all patterns?","Delete",
+        [this,index,revision,batch]{
+            if(revision!=trackRevision || project.count<=1)return;
+            closePianoGenerator();pocketSynth.reset();synthEditorLane=-1;
             if (recLane>=0) finishRecording();
             releaseTypingNotes();
             engine.stop();
@@ -51,7 +57,10 @@ void removeTrack(int index) {
             ++trackRevision;
             history.clear(); future.clear();
             roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
-            engine.removeTrack(index,project.count);
+            int removed=0;
+            for(int index=project.count-1;index>=0 && project.count>1;--index){
+                if(!(batch&(TrackMask{1}<<index)) || project.channels[index].locked)continue;
+                engine.removeTrack(index,project.count);
             const auto moveLane=[index,this](auto& values){
                 std::move(values.begin()+index+1,values.begin()+project.count,values.begin()+index);
                 values[project.count-1]={};
@@ -62,12 +71,15 @@ void removeTrack(int index) {
             const TrackMask lower=(TrackMask{1}<<index)-1u;
             for(auto& mask:roll.ghostMask) mask=(mask&lower)|((mask>>1)&~lower);
             roll.ghostMask[project.count-1]=~TrackMask{};
-            --project.count;dockLane=-1;
+                --project.count;
+                ++removed;
+            }
+            dockLane=-1;
             pruneGroups();trackList.resetSelection(std::min(index,project.count-1));
             selectTrack(std::min(index,project.count-1));
             changed(true);
             refresh();
-            setStatus("Track removed.");
+            setStatus(String(removed)+" track(s) removed.");
         });
 }
 
@@ -452,7 +464,7 @@ void initStudio(){
         m.addItem(3,"Open Demo");m.addItem(4,"About Pocket Pattern");
         popup(m,helpMenu,[this](int id){
             if(id==3)openSession(demoProject(),{},true);
-            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.12","OK",this);
+            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.13","OK",this);
         });
     });
     patternMenuButton.setButtonText("Pattern");fileButton.setButtonText("File");
@@ -556,14 +568,23 @@ void editActions(Component& anchor) {
     menu.addItem(1,"Quantize...",editable);
     menu.addItem(2,"Join by pitch",editable);
     menu.addItem(3,"Constrain note edits to scale",editable,roll.lockScale);
-    menu.addItem(4,"Conform notes to scale",editable && roll.hasOutOfScaleNotes());
+    menu.addItem(4,"Detect and highlight scale",!patternData().lanes[size_t(currentLane())].empty());
     menu.addSeparator();
     for(size_t i=0;i<size_t(pianoToolNames.size());++i)
         menu.addItem(10+int(i),pianoToolNames[int(i)]+"...",editable && generatorAvailable());
     popup(menu,anchor,[this](int id){
         if(id==2){roll.editNotes(NoteCommand::join);return;}
         if(id==3){roll.lockScale=!roll.lockScale;roll.repaint();return;}
-        if(id==4){roll.conformScale();return;}
+        if(id==4){
+            const auto detected=roll.detectScale();
+            if(!detected){setStatus("Add notes to detect a scale.");return;}
+            highlightRoot=detected->tonic;
+            highlightScale=detected->mode;
+            roll.highlight=true;
+            refreshRoll(true);
+            setStatus("Scale highlight: "+pitchNames()[detected->tonic]+" "+scaleNames()[detected->mode]);
+            return;
+        }
         if(id>=10){openPianoGenerator(PianoTool(id-10));return;}
         const int p=pattern,t=currentLane();
         const auto revision=trackRevision;

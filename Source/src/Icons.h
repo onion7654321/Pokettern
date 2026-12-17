@@ -93,7 +93,11 @@ inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, C
         if (path.isEmpty()) return false;
         const float scale=target.getWidth()/24.f;
         const auto transform=AffineTransform::scale(scale).translated(target.getX(),target.getY());
-        g.setColour(colour);
+        if(name=="Erase"){
+            g.setColour(Colours::black);
+            g.strokePath(path,PathStrokeType(3.35f*scale,PathStrokeType::curved,PathStrokeType::rounded),transform);
+            g.setColour(Colours::white.withAlpha(colour.getFloatAlpha()));
+        }else g.setColour(colour);
         if (icon.filled) g.fillPath(path,transform);
         else g.strokePath(path,PathStrokeType(1.65f*scale,PathStrokeType::curved,PathStrokeType::rounded),transform);
         return true;

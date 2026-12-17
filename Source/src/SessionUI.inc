@@ -72,7 +72,7 @@ public:
         return decodeSample(input,File::createFileWithoutCheckingPath(audio->name).getFileNameWithoutExtension()+" (selection).wav");
     }
     void paint(Graphics& g)override{
-        g.fillAll(Colour(0xff27282a));
+        g.fillAll(ui::surface(0xff27282a));
         if(!audio) {
             g.setFont(font(11));g.setColour(ui::subtle);
             g.drawText("Select a sample to preview",getLocalBounds(),Justification::centred);
@@ -205,7 +205,7 @@ void initPanels() {
         poolWaveform.audio.reset();poolWaveform.clearRange();
         sampleFiles.durationRow=-1;sampleFiles.seconds=0;
         const auto file=sampleFiles.sampleAt(i);
-        if(file==File())return;
+        if(file==File() || isPluginPreset(file))return;
         auto self=Component::SafePointer<Workstation>(this);
         poolWorkers.addJob(std::function<void()>([file,self,ticket,gen=decodeGeneration,i]{
             if(gen->load()!=ticket)return;
@@ -226,6 +226,7 @@ void initPanels() {
     sampleFiles.activate=[this](int row){
         const auto file=sampleFiles.sampleAt(row);
         if(file==File())return;
+        if(isPluginPreset(file)){setStatus("Drag this preset onto its plug-in editor.");return;}
         sampleFiles.use(file);
         if(row!=sampleList.getSelectedRow())sampleList.selectRow(row);
         if(poolWaveform.audio)previewPoolSelection();else poolQueued=true;
@@ -367,6 +368,8 @@ void updatePoolLevel() {
 }
 void placeSamplePool() {
     auto pool=sampleOverlay.getLocalBounds();
+    auto search=pool.removeFromTop(32).reduced(5,3);
+    poolSearch.setBounds(search);
     auto folder=pool.removeFromTop(27).reduced(4,1);
     poolRescan.setBounds(folder.removeFromRight(27));
     poolFolderName.setBounds(folder);
@@ -380,8 +383,6 @@ void placeSamplePool() {
     poolLevel.setBounds(transport.removeFromRight(65));
     sampleVolume.setBounds(transport.reduced(4,3));
     sampleFolder.setVisible(false);
-    auto search=pool.removeFromBottom(32).reduced(5,3);
-    poolSearch.setBounds(search);
     poolWaveform.setBounds(wave);
     sampleList.setBounds(pool);
 }
@@ -395,19 +396,26 @@ void filterPool() {
 }
 void refreshSamplePool() {
     const auto ticket=++*poolGeneration;
-    poolScanning=workspaceSamples.isDirectory();poolIndexed=false;poolQueued=false;poolIndex.clear();
-    sampleFiles.root=workspaceSamples;sampleFiles.metadata.clear();
-    poolSearch.setText({},false);filterPool();
-    poolFolderName.setButtonText(workspaceSamples.isDirectory()?workspaceSamples.getFileName():"Choose sample folder...");
-    poolFolderName.setTooltip(workspaceSamples.getFullPathName());
-    if(!workspaceSamples.isDirectory())return;
+    poolScanning=!sampleRoots.isEmpty();poolIndexed=false;poolQueued=false;poolIndex.clear();
+    sampleFiles.roots=sampleRoots;sampleFiles.metadata.clear();
+    filterPool();
+    poolFolderName.setButtonText(sampleRoots.isEmpty()?"Add sample folder...":String(sampleRoots.size())+" sample folder(s)...");
+    if(sampleRoots.isEmpty())return;
     poolSortOrder.setButtonText("Scanning...");
     auto self=Component::SafePointer<Workstation>(this);
-    poolWorkers.addJob(std::function<void()>([self,ticket,gen=poolGeneration,root=workspaceSamples,deep=includeSubfolders]{
+    poolWorkers.addJob(std::function<void()>([self,ticket,gen=poolGeneration,roots=sampleRoots,deep=includeSubfolders]{
         const auto cancelled=[&]{return gen->load()!=ticket;};
-        auto results=indexAudioFiles(root,deep,cancelled);
-        if(cancelled())return;
-        auto metadata=SampleTree::collectMetadata(results,root,cancelled);
+        Array<File> results;
+        SampleTree::Metadata metadata;
+        std::set<File> unique;
+        for(const auto& root:roots){
+            if(cancelled())return;
+            if(!root.isDirectory())continue;
+            const auto files=indexAudioFiles(root,deep,cancelled);
+            for(const auto& file:files)if(unique.insert(file).second)results.add(file);
+            auto items=SampleTree::collectMetadata(files,root,cancelled);
+            metadata.merge(items);
+        }
         if(cancelled())return;
         MessageManager::callAsync([self,ticket,gen,files=std::move(results),metadata=std::move(metadata)]() mutable {
             if(!self || gen->load()!=ticket)return;
@@ -1037,7 +1045,7 @@ void contextEdit(int id) {
             engine.snapshotPlugins(project);clipboardTrack=project.channels[track];clipboardTake=patternData().currentTake(track);clipboardTimeline=patternData().editorTimelines[size_t(track)];
             clipboardRecording=patternData().recordings[track];clipboardAudioTakes=patternData().audioTakes[track];clipboardIdeas=patternData().takes[track];clipboardTint=patternData().clipTints[track];
         }
-        if(id==3 || id==7){removeTrack(track);return;}
+        if(id==3 || id==7){removeTrack(track,id==7);return;}
         if(id==5 && clipboardTrack && clipboardTake){
             const auto tooLong=[this](const Notes& ns){return std::any_of(ns.begin(),ns.end(),[this](const Note& n){return n.tick+n.length>patternData().length();});};
             if(tooLong(clipboardTake->notes) || std::any_of(clipboardIdeas.alternatives.begin(),clipboardIdeas.alternatives.end(),[&](const Take& t){return tooLong(t.notes);})){

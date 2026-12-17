@@ -2,8 +2,8 @@
 1 ICON "PocketPattern.ico"
 1 RT_MANIFEST "windows.manifest"
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,9,12,0
- PRODUCTVERSION 0,9,12,0
+ FILEVERSION 0,9,13,0
+ PRODUCTVERSION 0,9,13,0
  FILEOS VOS_NT_WINDOWS32
  FILETYPE VFT_APP
  BEGIN
@@ -12,11 +12,11 @@ VS_VERSION_INFO VERSIONINFO
      BLOCK "040904B0"
      BEGIN
        VALUE "FileDescription", "Pocket Pattern Workstation"
-       VALUE "FileVersion", "0.9.12"
+       VALUE "FileVersion", "0.9.13"
        VALUE "InternalName", "PocketPattern"
        VALUE "OriginalFilename", "PocketPattern.exe"
        VALUE "ProductName", "Pocket Pattern"
-       VALUE "ProductVersion", "0.9.12"
+       VALUE "ProductVersion", "0.9.13"
      END
    END
    BLOCK "VarFileInfo"

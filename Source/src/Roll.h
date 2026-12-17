@@ -6,9 +6,29 @@
 
 namespace pp {
 namespace ui {
-inline const Colour bg(0xff191a1c), panel(0xff222326), raised(0xff2d2e31), line(0xff3c3e42);
-inline const Colour text(0xffeff0f2), subtle(0xffabafb7), dim(0xff858991), accent(0xff75d998), mint(0xff92d4a4);
-inline const Colour orange(0xfff0b18c);
+inline bool lightTheme=false;
+inline Colour bg(0xff191a1c), panel(0xff222326), raised(0xff2d2e31), line(0xff3c3e42);
+inline Colour text(0xffeff0f2), subtle(0xffabafb7), dim(0xff858991), accent(0xff75d998), mint(0xff92d4a4);
+inline Colour orange(0xfff0b18c);
+inline Colour surface(uint32 argb){
+    const Colour dark(argb);
+    if(!lightTheme)return dark;
+    const auto luminance=dark.getBrightness();
+    return Colour::fromHSV(dark.getHue(),dark.getSaturation()*.35f,
+        jlimit(.58f,.96f,1.02f-luminance*.75f),dark.getFloatAlpha());
+}
+inline void setLightTheme(bool enabled){
+    lightTheme=enabled;
+    bg=Colour(enabled?0xffd9dadd:0xff191a1c);
+    panel=Colour(enabled?0xffe8e9eb:0xff222326);
+    raised=Colour(enabled?0xfff3f3f4:0xff2d2e31);
+    line=Colour(enabled?0xffb5b8bc:0xff3c3e42);
+    text=Colour(enabled?0xff202326:0xffeff0f2);
+    subtle=Colour(enabled?0xff484d54:0xffabafb7);
+    dim=Colour(enabled?0xff646970:0xff858991);
+    accent=Colour(enabled?0xff21653c:0xff75d998);
+    mint=Colour(enabled?0xff367454:0xff92d4a4);
+}
 inline Colour lane(int i) {
     static const std::array<Colour,8> colours {accent,mint,orange,Colour(0xff8eb9ff),Colour(0xfff395c5),
         Colour(0xffd4dd94),Colour(0xffaab8f8),Colour(0xff6dcad7)};
@@ -48,7 +68,8 @@ public:
     static constexpr int notePitchTool=6;
     bool notePreviewEnabled=true,lockScale=false,frozen=false;
     bool zoomOutTool=false;
-    void conformScale();
+    std::optional<MusicalScale> detectScale() const;
+    bool parameterHasFocus() const {return envelopeFocused;}
     enum class ParameterTool { select, pencil, erase };
     enum class EnvelopeCommand { erase, flip, clone, invert, simplify, smooth };
     bool ghostParameter=false,highContrast=false,snapParameterTime=true;
@@ -181,6 +202,7 @@ private:
     int legalEnvelopeValue(int value) const;
     String envelopePointText(int value) const;
     void copyEnvelope();
+    void selectAllParameterPoints();
     void pasteEnvelope(int tick);
     void selectParameterRange(int tick);
     void velocityMenu(const MouseEvent&);

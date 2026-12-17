@@ -1,4 +1,5 @@
 #include "Roll.h"
+#include <numeric>
 #include "RangeEditing.h"
 #include "Icons.h"
 #include <algorithm>
@@ -10,7 +11,7 @@ Roll::Roll() {
     for (auto* bar : {&horizontal,&vertical}) {
         addAndMakeVisible(*bar);
         bar->setAutoHide(false);
-        bar->setColour(ScrollBar::thumbColourId,Colour(0xff51545b));
+        bar->setColour(ScrollBar::thumbColourId,ui::surface(0xff51545b));
         bar->setColour(ScrollBar::trackColourId,panel);
         bar->addListener(this);
     }
@@ -100,25 +101,31 @@ int Roll::scaleKey(int key,int tick) const {
 bool Roll::hasOutOfScaleNotes() const {
     return pattern && std::any_of(notes().begin(),notes().end(),[this](auto n){return scaleKey(n.key,n.tick)!=n.key;});
 }
-void Roll::conformScale() {
-    if(!pattern || readOnly)return;
-    auto before=notes();
+std::optional<MusicalScale> Roll::detectScale() const {
+    if(!pattern)return {};
+    std::array<double,12> weights{};
+    const Note* first=nullptr;
+    const Note* last=nullptr;
     for(size_t i=0;i<notes().size();++i){
-        auto& note=notes()[i];
-        const auto target=scaleFor(note.tick,false);
-        if(inScale(note.key,target.tonic,target.mode))continue;
-        std::array<int,128> candidates;
-        for(int k=0;k<128;++k)candidates[size_t(k)]=k;
-        std::sort(candidates.begin(),candidates.end(),[&](int a,int b){
-            return std::pair{std::abs(a-note.key),a}<std::pair{std::abs(b-note.key),b};
-        });
-        for(int key:candidates) {
-            if(!inScale(key,target.tonic,target.mode))continue;
-            auto candidate=note;candidate.key=key;
-            if(availableNoteLength(notes(),candidate,i)==note.length){note=candidate;break;}
-        }
+        const auto& note=notes()[i];
+        if(note.muted || (!selection.empty() && !selection.contains(i)))continue;
+        weights[size_t(note.key%12)]+=std::sqrt(double(std::max(1,note.length)));
+        if(!first || note.tick<first->tick || (note.tick==first->tick && note.key<first->key))first=&note;
+        if(!last || note.tick>last->tick || (note.tick==last->tick && note.key<last->key))last=&note;
     }
-    edited(std::move(before));
+    if(!first)return {};
+    const double total=std::accumulate(weights.begin(),weights.end(),0.);
+    MusicalScale best{};
+    double bestScore=-1e30;
+    for(int mode=0;mode<scaleNames().size();++mode)for(int tonic=0;tonic<12;++tonic){
+        double outside=0;
+        for(int p=0;p<12;++p)if(!inScale(p,tonic,mode))outside+=weights[size_t(p)];
+        const double score=(-4.*outside+.6*weights[size_t(tonic)])/total
+            +.10*(first->key%12==tonic)+.15*(last->key%12==tonic)
+            -.035*(mode>=4)-.003*(mode==2 || mode==3);
+        if(score>bestScore){bestScore=score;best={tonic,mode};}
+    }
+    return best;
 }
 Rectangle<int> Roll::zoomGrip(bool vertical) const {
     return {getWidth()-14,ruler+(vertical?0:31),14,29};
@@ -326,11 +333,11 @@ int Roll::velocityPointAt(Point<int> pos) const {
     return nearest;
 }
 void Roll::paint(Graphics& g) {
-    g.fillAll(Colour(0xff191a1d));
+    g.fillAll(ui::surface(0xff191a1d));
     const auto a=grid(), v=velocityArea();
     const auto rollColour=noteTint;
     g.setColour(panel); g.fillRect(0,0,getWidth(),ruler);
-    g.setColour(Colour(0xff191a1d));g.fillRect(0,ruler,keys,a.getHeight());
+    g.setColour(ui::surface(0xff191a1d));g.fillRect(0,ruler,keys,a.getHeight());
     const auto visibleScale=scaleFor(int(leftTick),true);
     const auto dirty=g.getClipBounds();
     std::vector<std::pair<int,MusicalScale>> regions{{0,scaleFor(0,true)}};
@@ -345,7 +352,7 @@ void Roll::paint(Graphics& g) {
         const int key=keyAt(y);
         const bool black=(0b010101001010 & (1 << (key%12))) != 0;
         const int h=std::min(noteHeight,a.getBottom()-y);
-        g.setColour(Colour(black?(highContrast?0xff202124:0xff25262a):(highContrast?0xff333439:0xff292a2e)));
+        g.setColour(ui::surface(black?(highContrast?0xff202124:0xff25262a):(highContrast?0xff333439:0xff292a2e)));
         g.fillRect(keys,y,a.getWidth(),h);
         if(highlight)for(size_t i=0;i<regions.size();++i) {
             const auto [left,scale]=regions[i];
@@ -353,12 +360,13 @@ void Roll::paint(Graphics& g) {
             const int right=i+1==regions.size()?length():regions[i+1].first;
             const float x0=std::max(float(keys),xAt(left)),x1=std::min(float(a.getRight()),xAt(right));
             if(x1<=x0)continue;
-            g.setColour(Colour(highContrast?0xff403c53:0xff353142));
+            g.setColour(ui::lightTheme?Colour(0xffd9d0ef):Colour(highContrast?0xff403c53:0xff353142));
             g.fillRect(x0,float(y),x1-x0,float(h));
         }
         if(showGrid) {
-            g.setColour(Colour(key%12==11 || key%12==4 ? (highlight?0xff686374:0xff585a65)
-                                                                  : (highlight?0xff3c3847:0xff323337)));
+            const auto base=highlight?ui::surface(0xff3c3847):ui::surface(0xff323337);
+            const bool adjacentWhite=!folded && (key%12==11 || key%12==4);
+            g.setColour(ui::lightTheme?line.withAlpha(highlight && adjacentWhite?.9f:.55f):highlight && adjacentWhite?base.interpolatedWith(Colour(0xff686374),.38f):base);
             g.drawHorizontalLine(y,float(keys),float(a.getRight()));
         }
         if(dirty.getX()>=keys)continue;
@@ -370,11 +378,11 @@ void Roll::paint(Graphics& g) {
         g.fillRoundedRectangle(8.f,float(y),float(keys-11),float(std::max(1,h-1)),2.f);
         if(showNames || folded || key%12==0 || rootRow || guide==key) {
             g.setFont(font(11.f,true));
-            g.setColour(black && !preview?text:Colour(0xff27272c));
+            g.setColour(black && !preview?Colours::white:Colour(0xff27272c));
             g.drawText(noteName(key),4,y,keys-14,h,Justification::centredRight);
         }
     }
-    g.setColour(Colour(0xff24262a));g.fillRect(parameterBounds());
+    g.setColour(ui::surface(0xff24262a));g.fillRect(parameterBounds());
     g.setColour(panel);g.fillRect(0,a.getBottom(),keys,getHeight()-a.getBottom());
     g.setColour(line);g.drawHorizontalLine(a.getBottom(),0.f,float(getWidth()));
     {
@@ -394,12 +402,12 @@ void Roll::paint(Graphics& g) {
                     g.drawVerticalLine(x,float(v.getY()),float(v.getBottom()));
                 }
             };
-            if(showGrid && minor*pixelsPerTick>=8)draw(minor,Colour(0xff37383c),float(ruler));
-            if(showGrid && beat*pixelsPerTick>=10)draw(beat,Colour(0xff474850),float(ruler));
+            if(showGrid && minor*pixelsPerTick>=8)draw(minor,ui::surface(0xff37383c),float(ruler));
+            if(showGrid && beat*pixelsPerTick>=10)draw(beat,ui::surface(0xff474850),float(ruler));
             for(int i=std::max(pos,alignGrid(firstTick,pos,full,false));i<until && i<=lastTick;i+=full){
                 const int x=roundToInt(xAt(i));
-                g.setColour(Colour(0xff595b65));g.drawVerticalLine(x,7.f,float(a.getBottom()));
-                g.setColour(Colour(0xff4f515a));g.drawVerticalLine(x,float(v.getY()),float(v.getBottom()));
+                g.setColour(ui::surface(0xff595b65));g.drawVerticalLine(x,7.f,float(a.getBottom()));
+                g.setColour(ui::surface(0xff4f515a));g.drawVerticalLine(x,float(v.getY()),float(v.getBottom()));
                 g.setColour(text);g.setFont(font(12,true));
                 g.drawText(String(bar+(i-pos)/full),x+4,7,31,17,Justification::centredLeft);
             }
@@ -448,7 +456,7 @@ void Roll::paint(Graphics& g) {
         }
     }
     g.setColour(line);g.drawVerticalLine(keys-1,0.f,float(v.getBottom()));
-    g.setColour(Colour(0xff26282d));
+    g.setColour(ui::surface(0xff26282d));
     g.fillRect(0,a.getBottom(),getWidth(),parameterHeader-1);
     const auto labels=[&]{
         switch(target.builtin){
@@ -464,7 +472,7 @@ void Roll::paint(Graphics& g) {
     g.setFont(font(12.f));
     for(int i=0;i<labels.size();++i){
         const int y=roundToInt(envelopeY(i*double(envelopeValueMax)/jmax(1,labels.size()-1)));
-        g.setColour(Colour(0xff3b3d44));g.drawHorizontalLine(y,float(keys),float(v.getRight()));
+        g.setColour(ui::surface(0xff3b3d44));g.drawHorizontalLine(y,float(keys),float(v.getRight()));
         g.setColour(subtle);
         g.drawText(labels[i].replaceCharacter(0x2212,'-'),5,y-7,keys-12,14,Justification::centredRight,true);
     }
@@ -566,7 +574,7 @@ void Roll::paint(Graphics& g) {
                 const int w=jlimit(45,v.getWidth(),GlyphArrangement::getStringWidthInt(g.getCurrentFont(),dragParameterText)+18);
                 const Rectangle<int> rect(jlimit(v.getX(),v.getRight()-w,dragParameterAt.x+11),
                     jlimit(v.getY(),std::max(v.getY(),v.getBottom()-22),dragParameterAt.y-26),w,22);
-                g.setColour(Colour(0xff111316));g.fillRoundedRectangle(rect.toFloat(),4.f);
+                g.setColour(ui::surface(0xff111316));g.fillRoundedRectangle(rect.toFloat(),4.f);
                 g.setColour(text);g.drawText(dragParameterText,rect,Justification::centred,true);
             }
         }
@@ -583,7 +591,7 @@ void Roll::paint(Graphics& g) {
     }
     for(bool verticalGrip:{true,false}) {
         const auto grip=zoomGrip(verticalGrip);
-        g.setColour(Colour(0xff34373d));g.fillRoundedRectangle(grip.toFloat().reduced(1.f),2.f);
+        g.setColour(ui::surface(0xff34373d));g.fillRoundedRectangle(grip.toFloat().reduced(1.f),2.f);
         drawIcon(g,verticalGrip?"Zoom height":"Zoom width",grip.withSizeKeepingCentre(12,12).toFloat(),subtle);
     }
     if(mode==Mode::slice){
@@ -618,7 +626,7 @@ const MouseCursor& parameterCursor(bool erase) {
         Image image(Image::ARGB,18,18,true);
         Graphics g(image);
         const String icon=eraser?"Erase":"Draw";
-        for(const auto offset:{Point<float>{1,0},{-1,0},{0,1},{0,-1}})
+        if(!eraser)for(const auto offset:{Point<float>{1,0},{-1,0},{0,1},{0,-1}})
             drawIcon(g,icon,Rectangle<float>(1,1,16,16).translated(offset.x,offset.y),Colours::black);
         drawIcon(g,icon,{1,1,16,16},Colours::white);
         return eraser?MouseCursor(image,7,14):MouseCursor(image,4,15);
@@ -1316,12 +1324,22 @@ void Roll::toggleNotes() {
 
 bool Roll::keyPressed(const KeyPress& key) {
     if(toolShortcut && toolShortcut(key))return true;
-    if(regionShortcut && regionShortcut(key))return true;
+    if(!envelopeFocused && regionShortcut && regionShortcut(key))return true;
     const auto mods=key.getModifiers();
     const bool ctrl=mods.isCommandDown();
     const bool shift=mods.isShiftDown();
     const auto code=key.getKeyCode();
     const auto ch=CharacterFunctions::toLowerCase((juce_wchar)code);
+    if(ctrl && !shift && !mods.isAltDown() && ch=='e' && pattern && !readOnly){
+        auto before=notes();
+        const int at=head>=0?head:cursor;
+        for(size_t i=before.size();i-->0;){
+            if((selection.empty() || selection.contains(i)) && cutRollNote(notes(),i,at) && !selection.empty())
+                selection.insert(notes().size()-1);
+        }
+        edited(std::move(before));
+        return true;
+    }
     if(!ctrl && !shift && (code==KeyPress::deleteKey || code==KeyPress::backspaceKey)){
         if(envelopeFocused && hasEnvelope()){
             if(!envelopeSelection.empty())editEnvelope(EnvelopeCommand::erase);
@@ -1357,7 +1375,7 @@ bool Roll::keyPressed(const KeyPress& key) {
             return true;
         }
         if(ch=='c'){copyEnvelope();return true;}
-        if(ch=='v'){pasteEnvelope(envelopeArea.valid()?envelopeArea.start:anchor);return true;}
+        if(ch=='v'){pasteEnvelope(head>=0?head:anchor);return true;}
     }
     if(ctrl && shift && ch=='c' && !selection.empty()){copy(true);return true;}
     if (code==KeyPress::escapeKey) {

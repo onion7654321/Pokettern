@@ -111,7 +111,7 @@ public:
             ui::drawIcon(g,"Add",add.withSizeKeepingCentre(20,20).toFloat(),ui::mint);
         }
         // The names stay readable when the pattern columns move horizontally.
-        g.setColour(Colour(0xff222427));g.fillRect(side,clip.getY(),labelWidth,clip.getHeight());
+        g.setColour(ui::surface(0xff222427));g.fillRect(side,clip.getY(),labelWidth,clip.getHeight());
         g.setFont(ui::font(11));g.setColour(ui::subtle);
         if(layout)for(const auto& entry:layout->visible()){
             const int y=header+entry.top;
@@ -321,7 +321,7 @@ private:
             const auto tint=clipTint?Colour(clipTint):ch.tint?Colour(ch.tint):Colour(0xff7cae94);
             Graphics::ScopedSaveState state(g);
             g.reduceClipRegion(cell.withTrimmedTop(std::max(0,top+header-cell.getY())));
-            g.setColour((ns.empty() && !audio && !clipTint && !ch.tint)?(chosen?Colour(0xff35393e):Colour(0xff2a2c2f)):tint.withAlpha(.27f));
+            g.setColour((ns.empty() && !audio && !clipTint && !ch.tint)?(chosen?ui::surface(0xff35393e):ui::surface(0xff2a2c2f)):tint.withAlpha(.27f));
             g.fillRoundedRectangle(cell.toFloat(),4.f);
             if(clipTint || (chosen && lane==track)){g.setColour(tint.withAlpha(.85f));g.drawRoundedRectangle(cell.toFloat().reduced(.5f),4.f,1.f);}
             if(ns.empty() && !audio){ui::drawIcon(g,"Add",cell.withSizeKeepingCentre(11,11).toFloat(),ui::dim.withAlpha(.5f));continue;}
@@ -357,7 +357,7 @@ private:
         if(p.tint)tabColour=tabColour.interpolatedWith(Colour(p.tint),chosen?.55f:.38f);
         g.setColour(tabColour);
         g.fillRoundedRectangle(tab.withHeight(titleHeight-3).toFloat(),4.f);
-        g.setColour(Colour(0xff242629));g.fillRect(x,top+titleHeight,w,header-titleHeight);
+        g.setColour(ui::surface(0xff242629));g.fillRect(x,top+titleHeight,w,header-titleHeight);
         const bool playing=id==active && isPlaying;
         ui::drawIcon(g,playing?"Pause":"Play",Rectangle<float>(float(x+5),float(top+6),15,15),playing?ui::mint:ui::subtle);
         g.setColour(ui::text);g.setFont(ui::font(12,true));
@@ -369,7 +369,7 @@ private:
         }
         for(int bar=0;bar<p.bars;++bar){
             const int px=roundToInt(xAt(id,p.barTick(bar)));
-            g.setColour(Colour(0xff47494d));g.drawVerticalLine(px,float(top+titleHeight),float(contentBottom()));
+            g.setColour(ui::surface(0xff47494d));g.drawVerticalLine(px,float(top+titleHeight),float(contentBottom()));
             g.setColour(ui::subtle);g.setFont(ui::font(10,true));
             g.drawText(String(bar+1),px+4,top+titleHeight+6,27,19,Justification::centredLeft);
         }

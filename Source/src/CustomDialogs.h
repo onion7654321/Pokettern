@@ -153,7 +153,10 @@ public:
             };
             addAndMakeVisible(option);
         }
-        formats[0].setToggleState(true,dontSendNotification);
+        format=quick?3:1;
+        formats[quick?2:0].setToggleState(true,dontSendNotification);
+        for(auto* control:std::array<Component*,4>{&rate,&channels,&normalize,&effects})
+            control->setEnabled(format!=3);
         save.getProperties().set("solid",true);
         save.setColour(TextButton::buttonColourId,Colour(0xff2d6042));
         save.onClick=[this,submit=std::move(submit)]{

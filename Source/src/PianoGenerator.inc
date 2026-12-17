@@ -5,6 +5,21 @@ struct PianoGeneratorDestination {
     bool operator==(const PianoGeneratorDestination&) const=default;
 };
 PianoGeneratorDestination generatorDestination;
+std::optional<Notes> generatorPlayback;
+
+void syncGeneratorPlayback() {
+    if(generatorPlayback && generatorMatches(generatorDestination)){
+        auto audition=project;
+        audition.patterns[size_t(pattern)].lanes[size_t(track)]=*generatorPlayback;
+        engine.sync(audition,pattern,song,false);
+    }else engine.sync(project,pattern,song,false);
+}
+void setGeneratorPlayback(const Notes* draft) {
+    if(!draft && !generatorPlayback)return;
+    if(draft && generatorPlayback && *draft==*generatorPlayback)return;
+    if(draft)generatorPlayback=*draft;else generatorPlayback.reset();
+    syncGeneratorPlayback();
+}
 
 PianoGeneratorDestination currentGeneratorDestination() {
     return {trackRevision,pattern,track,track>=0?patternData().takes[size_t(track)].selected:-1};
@@ -26,6 +41,7 @@ void placePianoGenerator() {
 void closePianoGenerator() {
     if(!pianoGenerator)return;
     roll.showGeneratorPreview(nullptr);
+    setGeneratorPlayback(nullptr);
     pianoGenerator.reset();
 }
 void openPianoGenerator(PianoTool tool) {
@@ -50,7 +66,17 @@ void openPianoGenerator(PianoTool tool) {
         });
     const auto self=Component::SafePointer<Workstation>(this);
     const auto panel=Component::SafePointer<PianoGeneratorPanel>(pianoGenerator.get());
-    pianoGenerator->onPreview=[this](const Notes* notes){roll.showGeneratorPreview(notes);};
+    pianoGenerator->onPreview=[this](const Notes* notes){roll.showGeneratorPreview(notes);setGeneratorPlayback(notes);};
+    pianoGenerator->onListen=[this]{
+        if(!generatorPlayback){setStatus("Adjust the tool to generate a preview.");return;}
+        if(engine.playing()){engine.pause();updateTransport();return;}
+        if(!song){
+            int start=patternData().length()-1;
+            for(const auto& note:*generatorPlayback)if(!note.muted)start=std::min(start,note.tick);
+            engine.seek(start);
+        }
+        togglePlay();
+    };
     pianoGenerator->onClose=[self,panel]{
         MessageManager::callAsync([self,panel]{
             if(!self || !panel || self->pianoGenerator.get()!=panel.getComponent())return;

@@ -61,8 +61,8 @@ public:
         g.setFont(ui::font(12));g.setColour(ui::text);
         g.drawText(name,bounds.withTrimmedLeft(32.f).withTrimmedRight(47.f),Justification::centredLeft,true);
         const auto track=bounds.withTrimmedRight(10.f).removeFromRight(27.f).withSizeKeepingCentre(27.f,14.f);
-        g.setColour(active?Colour(0xffa5e66c):Colour(0xff4d4e51));g.fillRoundedRectangle(track,7.f);
-        g.setColour(active?Colour(0xff213323):Colour(0xff28292d));
+        g.setColour(active?Colour(0xffa5e66c):ui::surface(0xff4d4e51));g.fillRoundedRectangle(track,7.f);
+        g.setColour(active?ui::surface(0xff213323):ui::surface(0xff28292d));
         g.fillEllipse(track.getX()+(active?15.f:3.f),track.getY()+2.5f,9.f,9.f);
         if(insertBefore || insertAfter){
             g.setColour(ui::mint);
@@ -133,7 +133,7 @@ public:
             const float columnWidth=detailed?(i==0?bounds.getWidth()*.5f:bounds.getWidth()):10.f;
             const auto area=bounds.removeFromLeft(columnWidth).reduced(detailed?3.f:2.f,0.f);
             const float value=values[i];
-            g.setColour(Colour(0xff18191b));g.fillRoundedRectangle(area,3.f);
+            g.setColour(ui::surface(0xff18191b));g.fillRoundedRectangle(area,3.f);
             const auto height=[&](float gain){
                 return jlimit(0.f,1.f,(Decibels::gainToDecibels(gain,float(floor))-floor)/(-floor));
             };

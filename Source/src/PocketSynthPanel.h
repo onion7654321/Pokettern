@@ -13,12 +13,12 @@ public:
         close.onClick=[this]{if(dismiss)dismiss();};
         close.setTooltip("Close Pocket Synth");
         addAndMakeVisible(preset);
-        preset.addItemList({"Soft keys","Warm synth","Sub bass","Drum kit"},1);
-        preset.setSelectedId(int(voice)+1,dontSendNotification);
+        preset.addItemList({"Soft keys","Warm synth","Sub bass","Supersaw"},1);
+        preset.setSelectedId(voice==Sound::supersaw?4:int(voice)+1,dontSendNotification);
         preset.onChange=[this]{
             if(preset.getSelectedId()<1)return;
             stopPreview();
-            voice=Sound(preset.getSelectedId()-1);
+            voice=preset.getSelectedId()==4?Sound::supersaw:Sound(preset.getSelectedId()-1);
             if(selectVoice)selectVoice(voice);
             repaint();
         };
@@ -31,7 +31,7 @@ public:
         previewButton.getProperties().set("smallIcon",true);
         previewButton.setTooltip("Press and hold to audition the current voice");
         previewButton.onStateChange=[this]{
-            const int current=previewButton.isDown()?(voice==Sound::drums?36:60):-1;
+            const int current=previewButton.isDown()?60:-1;
             if(current==previewPitch)return;
             stopPreview();
             previewPitch=current;
@@ -69,7 +69,7 @@ public:
         g.setColour(ui::subtle);g.setFont(ui::font(10.5f));
         g.drawText(trackName,14,26,210,14,Justification::centredLeft,true);
         const auto screen=Rectangle<float>(14,88,float(getWidth()-28),48);
-        g.setColour(Colour(0xff17231e));g.fillRoundedRectangle(screen,5);
+        g.setColour(ui::surface(0xff17231e));g.fillRoundedRectangle(screen,5);
         g.setColour(ui::mint.withAlpha(.20f));g.drawHorizontalLine(roundToInt(screen.getCentreY()),screen.getX()+7,screen.getRight()-7);
         Path wave;
         const float harmonics=float(tone.getValue()*.005);
@@ -77,7 +77,7 @@ public:
             const float t=i/160.f;
             const float phase=t*MathConstants<float>::twoPi*2;
             float value=std::sin(phase)+.18f*harmonics*std::sin(phase*2.f);
-            if(voice==Sound::drums)value=(std::sin(phase*4.f)+.26f*std::sin(phase*11.f))*std::exp(-t*3.f);
+            if(voice==Sound::supersaw)value=std::sin(phase)-.5f*std::sin(phase*2)+.33f*std::sin(phase*3);
             const auto x=screen.getX()+8+t*(screen.getWidth()-16);
             const auto y=screen.getCentreY()-value*screen.getHeight()*.30f;
             if(i==0)wave.startNewSubPath(x,y);else wave.lineTo(x,y);

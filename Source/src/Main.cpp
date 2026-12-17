@@ -36,9 +36,10 @@ int smokeTest(const File&, const File&);
 
 class Theme final : public LookAndFeel_V4 {
 public:
-    Theme() {
+    Theme(){applyPalette();}
+    void applyPalette() {
         setDefaultSansSerifTypeface(font(13).getTypefacePtr());
-        auto scheme=getDarkColourScheme();
+        auto scheme=ui::lightTheme?getLightColourScheme():getDarkColourScheme();
         scheme.setUIColour(ColourScheme::UIColour::windowBackground,bg);
         scheme.setUIColour(ColourScheme::UIColour::widgetBackground,panel);
         scheme.setUIColour(ColourScheme::UIColour::defaultText,text);
@@ -46,7 +47,7 @@ public:
         setColourScheme(scheme);
         setColour(ResizableWindow::backgroundColourId,bg);
         setColour(TextButton::buttonColourId,raised);
-        setColour(TextButton::buttonOnColourId,Colour(0xff31463a));
+        setColour(TextButton::buttonOnColourId,ui::surface(0xff31463a));
         setColour(TextButton::textColourOnId,accent);
         setColour(TextButton::textColourOffId,text);
         setColour(Label::textColourId,text);
@@ -66,7 +67,7 @@ public:
         setColour(Slider::textBoxTextColourId,text);
         setColour(Slider::textBoxBackgroundColourId,raised);
         setColour(Slider::textBoxOutlineColourId,Colours::transparentBlack);
-        setColour(ScrollBar::thumbColourId,Colour(0xff53565c));
+        setColour(ScrollBar::thumbColourId,ui::surface(0xff53565c));
     }
     void drawRotarySlider(Graphics& g, int x, int y, int width, int height, float value,
                           float start, float end, Slider& slider) override {
@@ -78,7 +79,7 @@ public:
         const Point<float> centre{float(x)+width*.5f,float(y)+height*.52f};
         Path arc;
         arc.addCentredArc(centre.x,centre.y,radius,radius,0,start,end,true);
-        g.setColour(Colour(0xff3f4245));
+        g.setColour(ui::surface(0xff3f4245));
         g.strokePath(arc,PathStrokeType(5.f,PathStrokeType::curved,PathStrokeType::rounded));
         const float angle=start+value*(end-start);
         const auto inner=centre.getPointOnCircumference(radius*.24f,angle);
@@ -93,7 +94,7 @@ public:
         }
         if(w<1 || h<1)return;
         const float centre=gainFieldCentre(slider,x,w);
-        g.setColour(Colour(0xff3f4245));g.fillRoundedRectangle(centre-2.f,float(y),4.f,float(h),2.f);
+        g.setColour(ui::surface(0xff3f4245));g.fillRoundedRectangle(centre-2.f,float(y),4.f,float(h),2.f);
         const float head=jlimit(float(y),float(y+h),position);
         g.setFont(font(10));g.setColour(subtle);
         for(int db:{12,0,-24,-60}){
@@ -124,7 +125,7 @@ public:
     }
     void drawTabButton(TabBarButton& button, Graphics& g, bool hover, bool) override {
         const auto bounds=button.getLocalBounds();
-        g.fillAll(button.isFrontTab()?Colour(0xff484848):Colour(hover?0xff414141:0xff383838));
+        g.fillAll(button.isFrontTab()?ui::surface(0xff484848):Colour(hover?0xff414141:0xff383838));
         g.setFont(lexend(14,button.isFrontTab()?Weight::semibold:Weight::regular));
         g.setColour(text);
         g.drawText(button.getButtonText(),bounds,Justification::centred);
@@ -233,7 +234,7 @@ public:
         }
         if(button.getProperties().contains("settingsSegment")){
             if(button.getToggleState() || hot){
-                g.setColour(button.getToggleState()?Colour(0xffa7e466):Colour(0xff353739));
+                g.setColour(button.getToggleState()?Colour(0xffa7e466):ui::surface(0xff353739));
                 g.fillRoundedRectangle(button.getLocalBounds().toFloat(),5);
             }
             return;
@@ -245,9 +246,9 @@ public:
         }
         if(button.getProperties().contains("inspectorButton")){
             const auto bounds=button.getLocalBounds().toFloat().reduced(.5f);
-            g.setColour(button.getToggleState()?Colour(0xff31463a):Colour(0xff2d2e31).brighter(hot?.08f:0.f));
+            g.setColour(button.getToggleState()?ui::surface(0xff31463a):ui::surface(0xff2d2e31).brighter(hot?.08f:0.f));
             g.fillRoundedRectangle(bounds,5.f);
-            g.setColour(Colour(0xff3f4245));g.drawRoundedRectangle(bounds,5.f,1.f);
+            g.setColour(ui::surface(0xff3f4245));g.drawRoundedRectangle(bounds,5.f,1.f);
             return;
         }
         if (!button.isEnabled()) return;
@@ -264,7 +265,7 @@ public:
             return;
         }
         if (!(active || hot || pressed || button.getProperties().contains("solid"))) return;
-        auto colour=active ? (button.getName()=="Record"?Colour(0xff533333):Colour(0xff31463a)) : c;
+        auto colour=active ? (button.getName()=="Record"?Colour(0xff533333):ui::surface(0xff31463a)) : c;
         if (pressed || hot) colour=colour.brighter(pressed?.15f:.08f);
         g.setColour(colour);
         g.fillRoundedRectangle(button.getLocalBounds().toFloat().reduced(.5f),3.f);
@@ -313,7 +314,7 @@ static void rowPlace(Rectangle<int>& row, Component& c, int width) {
 static void rowPlaceRight(Rectangle<int>& row, Component& c, int width) {
     c.setBounds(row.removeFromRight(width).reduced(2,1));
 }
-static StringArray soundNames() { return {"Soft keys","Warm synth","Sub bass","Drum kit","Sample","VST3 instrument","Unassigned"}; }
+static StringArray soundNames() { return {"Soft keys","Warm synth","Sub bass","Drum kit","Sample","VST3 instrument","Unassigned","Supersaw"}; }
 static const std::array<String,fxCount> effectNames {"Compressor","EQ 8","Delay","Reverb","Limiter"};
 
 class TrackList final : public Component, public SettableTooltipClient {
@@ -377,7 +378,7 @@ public:
                 g.setColour(i==selected?mint.withAlpha(.75f):card.brighter(.32f));
                 g.drawRoundedRectangle(row.toFloat().reduced(.5f),4,1.f);
             }
-            g.setColour(track.deactivated?Colour(0xff494b50):Colour(0xff91c990));
+            g.setColour(track.deactivated?ui::surface(0xff494b50):Colour(0xff91c990));
             g.fillRoundedRectangle(index.toFloat(),2);
             g.setColour(track.deactivated?subtle:bg);g.setFont(font(10.5f,true));
             g.drawText(String(i+1),index,Justification::centred);
@@ -539,7 +540,7 @@ private:
         if(group==project->groups.end())return;
         const auto members=project->groupMembers(group->id);
         rect.removeFromLeft(std::min(3,row.depth)*6);
-        g.setColour(group->id==selectedGroup || (members&picked)==members?Colour(0xff374941):Colour(0xff2a3132));
+        g.setColour(group->id==selectedGroup || (members&picked)==members?ui::surface(0xff374941):ui::surface(0xff2a3132));
         g.fillRoundedRectangle(rect.toFloat().reduced(.5f),3.f);
         const auto arrow=rect.removeFromLeft(22).getCentre().toFloat();
         Path path;
@@ -677,7 +678,14 @@ public:
         roll.shortcut=[this](const KeyPress& k){return globalKey(k);};
         roll.regionShortcut=[this](const KeyPress& key){return loopKey(key);};
         roll.rulerFocused=[this]{loopFocus=true;};
-        roll.toolShortcut=[this](const KeyPress& k){return userShortcut(k,true);};
+        roll.toolShortcut=[this](const KeyPress& key){
+            if(userShortcut(key,true))return true;
+            const auto ch=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
+            if(computerKeys || key.getModifiers().isAnyModifierKeyDown() || (ch!='v' && ch!='b'))return false;
+            if(roll.parameterHasFocus())selectParameterTool(ch=='v'?Roll::ParameterTool::select:Roll::ParameterTool::pencil);
+            else setRollTool(ch=='v'?1:0);
+            return true;
+        };
         roll.onHint=[this](const String& s){setStatus(s);};
         addKeyListener(this);
         refresh();
@@ -704,15 +712,15 @@ public:
     }
     void paint(Graphics& g) override {
         g.fillAll(bg);
-        g.setColour(Colour(0xff383838));g.fillRect(0,0,getWidth(),menuHeight);
-        g.setColour(Colour(0xff2a2b2e));g.fillRect(0,menuHeight,getWidth(),47);
+        g.setColour(ui::surface(0xff383838));g.fillRect(0,0,getWidth(),menuHeight);
+        g.setColour(ui::surface(0xff2a2b2e));g.fillRect(0,menuHeight,getWidth(),47);
         g.setColour(line); g.drawHorizontalLine(headerHeight,0,(float)getWidth());
         paintLogo(g);
         g.setColour(panel);g.fillRoundedRectangle(left.toFloat(),5.f);
-        g.setColour(sidebarPage!=0?panel:Colour(0xff141414));g.fillRect(right);
+        g.setColour(sidebarPage!=0?panel:ui::surface(0xff141414));g.fillRect(right);
         g.setColour(line);g.drawRoundedRectangle(left.toFloat().reduced(.5f),5,1);
 
-        g.setColour(Colour(0xff4b4c4f));g.fillRoundedRectangle(viewSwitch.toFloat(),12.f);
+        g.setColour(ui::surface(0xff4b4c4f));g.fillRoundedRectangle(viewSwitch.toFloat(),12.f);
         if(!topCentre.isEmpty() && !bottomCentre.isEmpty()){
             g.setColour(line.withAlpha(.65f));g.drawRect(topCentre.withBottom(bottomCentre.getBottom()),1);
         }
@@ -720,7 +728,7 @@ public:
         g.setColour(line);g.drawRoundedRectangle(topCentre.toFloat().reduced(.5f),5,1);
         g.setColour(panel);g.fillRect(bottomCentre);
         if(sidebarPage==1 && !right.isEmpty()){
-            g.setColour(Colour(0xff383838));g.fillRect(right.withHeight(24));
+            g.setColour(ui::surface(0xff383838));g.fillRect(right.withHeight(24));
             g.setColour(raised);g.fillRect(right.withY(right.getBottom()-95).withHeight(31));
         }
         g.setColour(line);g.drawHorizontalLine(bottomCentre.getY(),float(bottomCentre.getX()),float(bottomCentre.getRight()));
@@ -927,10 +935,11 @@ public:
     }
     bool isInterestedInDragSource(const SourceDetails& source) override {
         const auto kind=source.description.toString();
-        return kind.startsWith("PocketSample:") || kind.startsWith("PocketPlugin:") || kind=="PocketRecordedTake";
+        return kind.startsWith("PocketPreset:") || kind.startsWith("PocketSample:") || kind.startsWith("PocketPlugin:") || kind=="PocketRecordedTake";
     }
     void itemDragMove(const SourceDetails& source) override {
         const auto pos=source.localPosition;
+        if(source.description.toString().startsWith("PocketPreset:"))return;
         if(source.description.toString().startsWith("PocketPlugin:")){
             const int target=pluginDropTarget(pos);
             if(target<0){clearDrop();return;}
@@ -943,6 +952,13 @@ public:
     void itemDropped(const SourceDetails& source) override {
         const auto at=source.localPosition;
         const auto descriptor=source.description.toString();
+        if(descriptor.startsWith("PocketPreset:")){
+            clearDrop();
+            if(pluginWindow && pluginWindow->isShowing() && pluginWindow->getBounds().contains(at))
+                loadPluginPreset(File(descriptor.fromFirstOccurrenceOf(":",false,false)),at);
+            else setStatus("Drop the preset onto its open plug-in editor.");
+            return;
+        }
         if(descriptor.startsWith("PocketPlugin:")){
             const int target=pluginDropTarget(at);
             const auto* type=fxPanel.findPlugin(descriptor.fromFirstOccurrenceOf(":",false,false));
@@ -1183,7 +1199,7 @@ private:
         addTrackButton.getProperties().set("smallIcon",true);
         masterButton.getProperties().set("solid",true);
         masterButton.getProperties().set("masterLabel",true);
-        masterButton.setColour(TextButton::buttonColourId,Colour(0xff414244));
+        masterButton.setColour(TextButton::buttonColourId,ui::surface(0xff414244));
         patternButton.getProperties().set("workspaceTab",true);
         rollButton.getProperties().set("workspaceTab",true);
         button(*this,masterButton,"Master",[this]{
@@ -1300,8 +1316,20 @@ private:
         if(recLane>=0){finishRecording();return;}
         if (engine.playing()) engine.pause();
         else if (!engine.devices.getCurrentAudioDevice()) { setStatus("Choose an output in Settings > Audio."); }
-        else engine.play();
+        else {
+            if(generatorPlayback)syncGeneratorPlayback();
+            engine.play();
+        }
         updateTransport();
+    }
+    void setWorkspaceTheme(bool light){
+        ui::setLightTheme(light);
+        theme.applyPalette();
+        if(auto* window=findParentComponentOfClass<DocumentWindow>())
+            if(auto* palette=dynamic_cast<Theme*>(&window->getLookAndFeel()))palette->applyPalette();
+        sendLookAndFeelChange();
+        if(settingsPanel)settingsPanel->sendLookAndFeelChange();
+        repaint();
     }
     void refreshDevice(const String& error) {
         deviceError=error;
@@ -1740,7 +1768,7 @@ private:
         }
         if (dynamic_cast<TextEditor*>(Component::getCurrentlyFocusedComponent())) return false;
         if(userShortcut(key,true))return true;
-        if(!trackList.hasKeyboardFocus(true) && loopKey(key))return true;
+        if(!trackList.hasKeyboardFocus(true) && !(roll.hasKeyboardFocus(true) && roll.parameterHasFocus()) && loopKey(key))return true;
         if(editDomain==1 && trackList.hasKeyboardFocus(true) && key.getModifiers().isCommandDown()){
             const auto c=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
             if(c=='x'||c=='c'||c=='v'||c=='d'){contextEdit(c=='x'?3:c=='c'?4:c=='v'?5:6);return true;}
@@ -1761,7 +1789,7 @@ private:
         if(userShortcut(key))return true;
         if (code==KeyPress::spaceKey && !mods.isAltDown()) {
             const bool resume=ctrl || mods.isCtrlDown();
-            if(engine.pauseSamplePreview(!resume))return true;
+            if(engine.toggleSamplePreview(resume))return true;
             if(recLane>=0){finishRecording();return true;}
             if(engine.playing()){if(!resume)engine.pause();}
             else {
@@ -1784,7 +1812,7 @@ private:
         }
         if (!ctrl && !mods.isAltDown()) {
             if (ch=='o' && !shortcuts.contains(7)) {metroBtn.onClick();return true;}
-            if (ch=='b') {if(matrixShown)showMatrix(false);setRollTool(roll.tool==0?1:0);return true;}
+            if ((ch=='b' || ch=='v') && !shift) {if(matrixShown)showMatrix(false);setRollTool(ch=='v'?1:0);return true;}
             if (ch=='s' && track>=0) {trackList.solo(track);return true;}
             if (ch=='0' && track>=0 && (matrixShown || trackList.hasKeyboardFocus(true))) {trackList.mute(track);return true;}
             if (code==KeyPress::deleteKey && track>=0 && trackList.hasKeyboardFocus(true)) {removeTrack(track);return true;}
@@ -2093,6 +2121,20 @@ private:
         setStatus(target.plugin.name+" loaded.");
         showPlugin(t);
         return true;
+    }
+    void loadPluginPreset(const File& file,Point<int> position) {
+        if(!pluginWindow || !isPositiveAndBelow(editorTrack,project.count) || recLane>=0)return;
+        if(project.channels[editorTrack].locked || patternData().frozenAudio[editorTrack])return;
+        const auto size=file.getSize();
+        if(size<=0 || size>96*1024*1024){setStatus("Preset is missing or exceeds 96 MiB.");return;}
+        MemoryBlock bytes;
+        if(!file.loadFileAsData(bytes)){setStatus("Unable to read the preset.");return;}
+        if(engine.loadPreset(editorTrack,editorEffect,file.getFileExtension(),bytes) ||
+            pluginWindow->forwardPreset(file,pluginWindow->getLocalPoint(this,position))){
+            engine.snapshotPlugins(project);
+            markDirty();
+            setStatus("Preset sent to plug-in: "+file.getFileName());
+        }else setStatus("This preset does not match the plug-in or needs the plug-in's own preset browser.");
     }
     void showPlugin(int t,int insert=-1) {
         if(!isPositiveAndBelow(t,project.count))return;
@@ -2476,7 +2518,7 @@ private:
 class PocketPatternApp final : public JUCEApplication {
 public:
     const String getApplicationName() override { return "Pocket Pattern"; }
-    const String getApplicationVersion() override { return "0.9.12"; }
+    const String getApplicationVersion() override { return "0.9.13"; }
     void initialise(const String& args) override {
         StringArray tokens;
         tokens.addTokens(args,true);

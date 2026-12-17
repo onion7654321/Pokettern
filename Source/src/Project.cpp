@@ -647,7 +647,7 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
         if (index == tracks) break;
         auto& t = p.channels[size_t(index++)];
         t.name = c->getStringAttribute("name", t.name).substring(0, 80);
-        t.sound = (Sound)jlimit(0, (int)Sound::empty, c->getIntAttribute("sound"));
+        t.sound = (Sound)jlimit(0, (int)Sound::supersaw, c->getIntAttribute("sound"));
         const int group=c->getIntAttribute("group");
         if(std::any_of(p.groups.begin(),p.groups.end(),[group](auto& g){return g.id==group;}))t.group=group;
         t.rowHeight=jlimit(36,176,c->getIntAttribute("rowHeight",48));

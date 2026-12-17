@@ -49,9 +49,9 @@ inline Note sliceNote(Note note,int start,int end) {
     return note;
 }
 #include "Sample.h"
-enum class Sound { piano, synth, bass, drums, sample, plug, empty };
+enum class Sound { piano, synth, bass, drums, sample, plug, empty, supersaw };
 enum Effect { comp, equalizer, echo, verb, limit, fxCount };
-inline bool isPocketSynth(Sound type) {return type>=Sound::piano && type<=Sound::drums;}
+inline bool isPocketSynth(Sound type) {return (type>=Sound::piano && type<=Sound::bass) || type==Sound::supersaw;}
 struct SynthPatch {
     float attack=5,release=67,tone=100;
     bool operator==(const SynthPatch&) const=default;

@@ -41,6 +41,8 @@ public:
     TakeDisplay liveTake() const {return capture.display();}
     std::optional<Notes> liveMidi();
     bool pauseSamplePreview(bool pause);
+    bool toggleSamplePreview(bool resumeOnly);
+    bool loadPreset(int lane,int insert,const String& extension,const MemoryBlock& bytes);
     std::atomic<bool> compensateRecording{true};
     std::atomic<unsigned> missedBlocks{0};
     std::atomic<float> inputPeak{0};
