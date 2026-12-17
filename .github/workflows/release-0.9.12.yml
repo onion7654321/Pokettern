@@ -1,0 +1,68 @@
+name: Publish Pocket Pattern 0.9.12
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-0.9.12.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: release-v0.9.12
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '49975882551'
+      BUILD_SHA: '069dff49d1cf693491770da9afef2380604fcf9a'
+    steps:
+      - name: Publish verified build artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.9.12 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v0.9.12 already exists."
+            exit 0
+          fi
+
+          read -r actual_sha conclusion < <(gh run view "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion --jq '[.headSha,.conclusion] | @tsv')
+          test "$actual_sha" = "$BUILD_SHA"
+          test "$conclusion" = "success"
+          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --dir build-assets \
+            --name PocketPattern-Windows-x64 --name PocketPattern-macOS-Universal
+
+          mkdir release-assets
+          test -s build-assets/PocketPattern-Windows-x64/PocketPattern.exe
+          (
+            cd build-assets/PocketPattern-Windows-x64
+            zip -qr ../../release-assets/PocketPattern-0.9.12-Windows-x64.zip .
+          )
+          dmg=PocketPattern-0.9.12-macOS-Universal.dmg
+          test -s "build-assets/PocketPattern-macOS-Universal/$dmg"
+          cp "build-assets/PocketPattern-macOS-Universal/$dmg" release-assets/
+          (
+            cd release-assets
+            sha256sum ./*.zip ./*.dmg > SHA256SUMS.txt
+          )
+
+          cat > release-notes.md <<'EOF'
+          ## Pocket Pattern 0.9.12
+
+          - Windows x64: extract the ZIP and open PocketPattern.exe.
+          - macOS Universal: open the DMG and drag Pocket Pattern into Applications. Supports Apple Silicon and Intel on macOS 11 or later. The app is ad hoc signed and has not been notarized.
+
+          This build includes audio take lanes and comping, live MIDI recording preview, the Sample Pool folder tree, export progress, and project backups.
+
+          Projects saved with this build use project format 9. Keep a separate copy if you still need to open a project in 0.9.11.
+
+          [Verified Windows and macOS builds](https://github.com/onion7654321/Pokettern/actions/runs/49975882551)
+          EOF
+
+          gh release create v0.9.12 --repo "$GITHUB_REPOSITORY" --target "$BUILD_SHA" \
+            --title "Pocket Pattern 0.9.12" --notes-file release-notes.md \
+            release-assets/PocketPattern-0.9.12-Windows-x64.zip "release-assets/$dmg" release-assets/SHA256SUMS.txt
