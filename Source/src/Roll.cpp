@@ -650,12 +650,12 @@ void Roll::listen(int key) {
 }
 void Roll::auditionAt(int index,int tick) {
     stopAudition();
-    if(index<0 || !audition)return;
+    if((index<0 && !generatorPreview) || !audition)return;
     const auto add=[this](const Note& n) {
         if(std::find(previewKeys.begin(),previewKeys.end(),n.key)!=previewKeys.end())return;
         previewKeys.push_back(n.key);audition(n.key,n.velocity,true);
     };
-    for(const auto& n:notes())if(!n.muted && n.tick<=tick && n.tick+n.length>tick)add(n);
+    for(const auto& n:generatorPreview?*generatorPreview:notes())if(!n.muted && n.tick<=tick && n.tick+n.length>tick)add(n);
     repaint();
 }
 Roll::Mode Roll::noteEdge(const Note& note,int x) const {
@@ -770,6 +770,7 @@ void Roll::mouseDown(const MouseEvent& e) {
         return;
     }
     if(e.x>=keys && e.x<grid().getRight() && e.y<ruler){
+        clearEnvelopeSelection();
         if(rulerFocused)rulerFocused();
         const int tick=std::min(length()-1,loopTickAt(e.x,snapEnabled && !e.mods.isAltDown()));
         auto hit=markerAt(pos);
@@ -816,7 +817,8 @@ void Roll::mouseDown(const MouseEvent& e) {
         startNotePitch(e);return;
     }
     if(velocityArea().contains(pos) && e.mods.isLeftButtonDown() &&
-        ((parameterTool==ParameterTool::select && e.mods.isCommandDown()) || armEnvelopeArea)){
+        ((parameterTool==ParameterTool::select && e.mods.isCommandDown() &&
+          !(hasEnvelope() && pointAt(pos,pattern->viewEnvelope(lane,target))>=0)) || armEnvelopeArea)){
         selectParameterRange(envelopeTick(e.x,e.mods));return;
     }
     if(velocityArea().contains(pos) && hasEnvelope()){
@@ -1213,6 +1215,7 @@ void Roll::deselect() { selection.clear(); clearEnvelopeSelection(); repaint(); 
 void Roll::copy(bool withParameters) {
     if (!pattern || selection.empty()) return;
     clipboard.clear();
+    clipboardKind=1;
     noteParameterClipboard.reset();
     int first=length(),last=0;
     for (size_t i : selection) {
@@ -1375,7 +1378,10 @@ bool Roll::keyPressed(const KeyPress& key) {
             return true;
         }
         if(ch=='c'){copyEnvelope();return true;}
-        if(ch=='v'){pasteEnvelope(head>=0?head:anchor);return true;}
+        if(ch=='v'){pasteEnvelope(anchor);return true;}
+    }
+    if(ctrl && !shift && !mods.isAltDown() && ch=='v' && (clipboardKind==4 || clipboardKind==0)){
+        pasteEnvelope(cursor);return true;
     }
     if(ctrl && shift && ch=='c' && !selection.empty()){copy(true);return true;}
     if (code==KeyPress::escapeKey) {

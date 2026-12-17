@@ -159,7 +159,13 @@ public:
             LookAndFeel_V4::drawLabel(g,label);return;
         }
         g.fillAll(label.findColour(Label::backgroundColourId));
-        g.setColour(label.findColour(Label::textColourId).withMultipliedAlpha(label.isEnabled()?1.f:.5f));
+        auto ink=label.findColour(Label::textColourId);
+        if(ui::lightTheme){
+            if(ink==Colour(0xffeff0f2))ink=text;
+            if(ink==Colour(0xffabafb7))ink=subtle;
+            if(ink==Colour(0xff858991))ink=dim;
+        }
+        g.setColour(ink.withMultipliedAlpha(label.isEnabled()?1.f:.5f));
         g.setFont(label.getFont());
         g.drawText(label.getText(),label.getBorderSize().subtractedFrom(label.getLocalBounds()),label.getJustificationType(),true);
     }
