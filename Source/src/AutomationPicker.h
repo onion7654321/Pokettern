@@ -5,8 +5,8 @@
 namespace pp {
 class AutomationPicker final : public Component, private ListBoxModel {
 public:
-    AutomationPicker(std::vector<PluginParameterInfo> source,std::function<void(const PluginParameterInfo&)> pick)
-        : parameters(std::move(source)),chosen(std::move(pick)) {
+    AutomationPicker(std::vector<PluginParameterInfo> source,std::set<FxParameterKey> automated,std::function<void(const PluginParameterInfo&)> pick)
+        : parameters(std::move(source)),used(std::move(automated)),chosen(std::move(pick)) {
         setSize(536,435);
         addAndMakeVisible(filter);
         filter.setFont(ui::font(13.f));
@@ -37,6 +37,7 @@ public:
     }
 private:
     std::vector<PluginParameterInfo> parameters;
+    std::set<FxParameterKey> used;
     std::vector<size_t> visible;
     std::function<void(const PluginParameterInfo&)> chosen;
     TextEditor filter;
@@ -54,7 +55,8 @@ private:
         g.setColour(Colour(0xffb9bec8));
         g.drawText(param.pluginName,10,0,split-17,h,Justification::centredLeft,true);
         g.setColour(Colour(0xffeff0f2));
-        g.drawText(param.name,split,0,w-split-58,h,Justification::centredLeft,true);
+        g.drawText(param.name,split+12,0,w-split-70,h,Justification::centredLeft,true);
+        if(used.contains(param.key)){g.setColour(ui::mint);g.fillEllipse(float(split),h*.5f-3.f,6.f,6.f);}
         g.setColour(Colour(0xffb9bec8));
         g.drawText(String(roundToInt(param.value*100./envelopeValueMax))+"%",w-54,0,43,h,Justification::centredRight,true);
     }

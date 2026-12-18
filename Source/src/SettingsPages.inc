@@ -435,7 +435,7 @@ void restorePreferences() {
     updatePoolLevel();
     sampleFiles.sort=SampleTree::Sort::name;sampleFiles.ascending=true;
     sampleFiles.showExtension=true;sampleFiles.showColumn=false;
-    engine.browserLoop=false;
+    setSamplePreviewMode(0);
     showQuickAction=true;keyFollowing=true;peakLabels=true;meterFloor=-60;highContrast=false;
     recordQuantize=0;recordOffset=0;recordOverdub=true;engine.countInBars=0;engine.clickSound=0;engine.clickRhythm=0;
     engine.clickRecordingOnly=false;engine.reduceLatency=false;engine.midiChannelFilter=0;engine.velocityCurve=1;

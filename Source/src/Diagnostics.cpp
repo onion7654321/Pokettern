@@ -210,6 +210,9 @@ int smokeTest(const File& folder, const File& plugin) {
         const AutomationCurve curved{{{0,2400},{96,10200},{192,13300}},
                                       {{0,{EnvelopeShape::linear,64}},{96,EnvelopeShape::spline}}};
         routing.patterns[0].setEnvelope(0,pitch,curved);
+        routing.patterns[0].automation[0].ideas.push_back({pitch,"Pitch sweep",curved});
+        const EnvelopeTarget pluginParameter{4,{"example-plugin","gain"}};
+        routing.patterns[0].automation[0].ideas.push_back({pluginParameter,"Dry",{}});
         const double middle=envelopeValue(curved.points,curved.shapes,48,0);
         const double smooth=envelopeValue(curved.points,curved.shapes,140,0);
         check(middle>6300. && middle<10200. && smooth>10200. && smooth<13300.,
@@ -223,6 +226,12 @@ int smokeTest(const File& folder, const File& plugin) {
             && restored->channels[0].mix.hasEffect(equalizer) && !restored->channels[0].mix.fx[equalizer]
             && restored->patterns[0].envelopeSnapshot(0,pitch)==curved,
             "V5 stores per-track routing, bypassed inserts and continuous envelope curves");
+        const auto hasIdeas=restored && restored->patterns[0].automation[0].ideas.size()==2;
+        check(hasIdeas && restored->patterns[0].automation[0].ideas[0].name=="Pitch sweep"
+              && restored->patterns[0].automation[0].ideas[0].curve==curved
+              && restored->patterns[0].automation[0].ideas[1].target==pluginParameter
+              && restored->patterns[0].automation[0].ideas[1].curve.points.empty(),
+              "Saved parameter ideas reopen with their own target and curve, including empty ideas");
     }
     {
         Pattern automation{"Expression",2,{}};

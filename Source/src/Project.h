@@ -187,12 +187,20 @@ struct AutomationCurve {
     EnvelopeView view() const {return {points,shapes,enabled};}
     bool operator==(const AutomationCurve&) const=default;
 };
+struct ParameterIdea {
+    EnvelopeTarget target;
+    String name;
+    AutomationCurve curve;
+};
+inline constexpr size_t maxParameterIdeas=32;
+
 struct TakeAutomation {
     std::array<PointShapes,3> shapes;
     std::map<FxParameterKey,AutomationCurve> fx;
     std::array<bool,3> disabled{};
+    std::vector<ParameterIdea> ideas;
     bool empty() const {
-        return fx.empty() && std::none_of(disabled.begin(),disabled.end(),[](bool off){return off;})
+        return ideas.empty() && fx.empty() && std::none_of(disabled.begin(),disabled.end(),[](bool off){return off;})
             && std::all_of(shapes.begin(),shapes.end(),[](const auto& s){return s.empty();});
     }
 };

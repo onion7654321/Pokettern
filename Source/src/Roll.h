@@ -65,7 +65,7 @@ public:
     std::function<void(const TimeMark&,int)> markerMoved;
     std::function<void()> editStarted;
     std::function<void(LoopRegion)> loopEdited;
-    static constexpr int notePitchTool=6;
+    static constexpr int notePitchTool=6, noteEraserTool=7;
     bool notePreviewEnabled=true,lockScale=false,frozen=false;
     bool zoomOutTool=false;
     std::optional<MusicalScale> detectScale() const;
@@ -75,7 +75,7 @@ public:
     bool ghostParameter=false,highContrast=false,snapParameterTime=true;
     void showEnvelope(EnvelopeTarget next,int fallback=8192,int valueSteps=0,StringArray labels={});
     void updateEnvelopeBaseline(int value);
-    void setParameterTool(ParameterTool tool);
+    void setParameterTool(ParameterTool tool,bool takeFocus=true);
     void showGeneratorPreview(const Notes*);
     Notes recordingPreview;
     std::function<bool(const KeyPress&)> regionShortcut;
@@ -204,6 +204,9 @@ private:
     void copyEnvelope();
     void selectAllParameterPoints();
     void pasteEnvelope(int tick);
+    void pasteEnvelopeAtPointer();
+    std::optional<juce::Point<int>> parameterPastePointer;
+    int parameterPasteEnd=0;
     void selectParameterRange(int tick);
     void velocityMenu(const MouseEvent&);
     void showParameterDrag(Point<int>,String);

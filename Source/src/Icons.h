@@ -46,6 +46,7 @@ inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, C
         {"Follow","m 4 12 l 18 12 m 12 6 l 18 12 l 12 18 m 21 5 l 21 19"},
         {"Computer MIDI","m 3 6 l 21 6 l 21 18 l 3 18 z m 8 6 l 8 13 m 12 6 l 12 18 m 16 6 l 16 13 m 6 13 l 10 13 m 14 13 l 18 13"},
         {"Stay in Key/BPM","m 4 20 l 4 8 l 12 5 l 12 16 m 4 20 q 1 20 3 17 q 5 16 6 18 q 6 20 4 20 m 12 16 q 9 16 11 13 q 13 12 14 14 q 14 16 12 16 m 19 9 l 19 17 m 16 13 l 22 13"},
+        {"Repeat", "m 20 11 q 19 4 12 4 q 4 4 4 12 q 4 20 12 20 q 16 20 19 17 m 20 5 l 20 11 l 14 11"},
         {"Loop", "m 6 7 l 7 7 l 17 7 l 20 10 l 20 13 m 17 4 l 20 7 l 17 10 m 18 17 l 7 17 l 4 14 l 4 11 m 7 14 l 4 17 l 7 20"},
         {"Back", "m 6 5 l 6 19 m 18 6 l 9 12 l 18 18 z"},
         {"Play", "m 8 5 l 19 12 l 8 19 z", true},

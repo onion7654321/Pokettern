@@ -357,6 +357,29 @@ static void saveEnvelope(XmlElement& xml,const char* tag,const std::map<int,int>
 static void loadEnvelope(const XmlElement& xml,const char* tag,std::map<int,int>& points,int end) {
     for(auto* e:xml.getChildWithTagNameIterator(tag))points[jlimit(0,end-1,e->getIntAttribute("t"))]=jlimit(0,16383,e->getIntAttribute("v",8192));
 }
+static void writeCurve(XmlElement& item,const AutomationCurve& curve) {
+    if(!curve.enabled)item.setAttribute("bypassed",true);
+    for(auto [tick,value]:curve.points){
+        auto& pt=*item.createNewChildElement("pt");
+        pt.setAttribute("t",tick);pt.setAttribute("v",value);
+        const auto segment=pointSegment(curve.shapes,tick);
+        pt.setAttribute("shape",int(segment.shape));
+        if(segment.bend!=0)pt.setAttribute("bend",segment.bend);
+    }
+}
+static AutomationCurve readCurve(const XmlElement& item,int end) {
+    AutomationCurve curve;
+    curve.enabled=!item.getBoolAttribute("bypassed");
+    for(auto* pt:item.getChildWithTagNameIterator("pt")){
+        if(curve.points.size()>=maxAutomationPoints)break;
+        const int tick=pt->getIntAttribute("t",-1);
+        if(!isPositiveAndBelow(tick,end))continue;
+        curve.points[tick]=jlimit(0,envelopeValueMax,pt->getIntAttribute("v"));
+        const int shape=pt->getIntAttribute("shape");
+        if(shape>0 && shape<=int(EnvelopeShape::spline))curve.shapes[tick]={EnvelopeShape(shape),jlimit(-100,100,pt->getIntAttribute("bend"))};
+    }
+    return curve;
+}
 static void saveAutomation(XmlElement& owner,const TakeAutomation& automation) {
     if(automation.empty())return;
     auto& node=*owner.createNewChildElement("automation");
@@ -370,14 +393,17 @@ static void saveAutomation(XmlElement& owner,const TakeAutomation& automation) {
         if(curve.points.empty())continue;
         auto& item=*node.createNewChildElement("fx");
         item.setAttribute("plugin",target.plugin);item.setAttribute("param",target.parameter);
-        if(!curve.enabled)item.setAttribute("bypassed",true);
-        for(auto [tick,value]:curve.points){
-            auto& pt=*item.createNewChildElement("pt");
-            pt.setAttribute("t",tick);pt.setAttribute("v",value);
-            const auto segment=pointSegment(curve.shapes,tick);
-            pt.setAttribute("shape",int(segment.shape));
-            if(segment.bend!=0)pt.setAttribute("bend",segment.bend);
+        writeCurve(item,curve);
+    }
+    for(const auto& idea:automation.ideas){
+        auto& item=*node.createNewChildElement("idea");
+        item.setAttribute("kind",idea.target.builtin);
+        item.setAttribute("name",idea.name);
+        if(idea.target.builtin==4){
+            item.setAttribute("plugin",idea.target.fx.plugin);
+            item.setAttribute("param",idea.target.fx.parameter);
         }
+        writeCurve(item,idea.curve);
     }
 }
 static void readAutomation(const XmlElement& owner,TakeAutomation& automation,int end) {
@@ -394,17 +420,20 @@ static void readAutomation(const XmlElement& owner,TakeAutomation& automation,in
         if(automation.fx.size()>=maxPluginCurves)break;
         FxParameterKey key{item->getStringAttribute("plugin").substring(0,120),item->getStringAttribute("param").substring(0,180)};
         if(key.plugin.isEmpty() || key.parameter.isEmpty())continue;
-        AutomationCurve curve;
-        curve.enabled=!item->getBoolAttribute("bypassed");
-        for(auto* pt:item->getChildWithTagNameIterator("pt")){
-            if(curve.points.size()>=maxAutomationPoints)break;
-            const int tick=pt->getIntAttribute("t",-1);
-            if(!isPositiveAndBelow(tick,end))continue;
-            curve.points[tick]=jlimit(0,envelopeValueMax,pt->getIntAttribute("v"));
-            const int shape=pt->getIntAttribute("shape");
-            if(shape>0 && shape<=int(EnvelopeShape::spline))curve.shapes[tick]={EnvelopeShape(shape),jlimit(-100,100,pt->getIntAttribute("bend"))};
-        }
+        auto curve=readCurve(*item,end);
         if(!curve.points.empty())automation.fx[std::move(key)]=std::move(curve);
+    }
+    for(auto* item:node->getChildWithTagNameIterator("idea")){
+        if(automation.ideas.size()>=maxParameterIdeas)break;
+        const int kind=item->getIntAttribute("kind");
+        const auto name=item->getStringAttribute("name").trim().substring(0,80);
+        if(kind<1 || kind>4 || name.isEmpty())continue;
+        FxParameterKey key;
+        if(kind==4){
+            key={item->getStringAttribute("plugin").substring(0,120),item->getStringAttribute("param").substring(0,180)};
+            if(key.plugin.isEmpty() || key.parameter.isEmpty())continue;
+        }
+        automation.ideas.push_back({{kind,std::move(key)},name,readCurve(*item,end)});
     }
 }
 static void saveNotes(XmlElement& xml,const Notes& notes,const std::map<int,int>& bends) {

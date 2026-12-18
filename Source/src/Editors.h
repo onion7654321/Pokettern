@@ -80,7 +80,7 @@ public:
     void refresh() {
         rows.clear();
         for(int i=0;i<commands.size();++i)
-            if(commands[i].containsIgnoreCase(search.getText()) || value(i+1).containsIgnoreCase(search.getText()))rows.push_back(i);
+            if(commands[i].isNotEmpty() && (commands[i].containsIgnoreCase(search.getText()) || value(i+1).containsIgnoreCase(search.getText())))rows.push_back(i);
         table.updateContent();table.repaint();
         edit.setEnabled(isPositiveAndBelow(table.getSelectedRow(),getNumRows()));
     }

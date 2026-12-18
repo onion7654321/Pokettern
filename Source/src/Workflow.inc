@@ -58,6 +58,7 @@ void trimPatternMeta() {
     const auto trimAutomation=[&](TakeAutomation& automation){
         for(auto& shapes:automation.shapes)trim(shapes);
         for(auto& [key,curve]:automation.fx){trim(curve.points);trim(curve.shapes);}
+        for(auto& idea:automation.ideas){trim(idea.curve.points);trim(idea.curve.shapes);}
         std::erase_if(automation.fx,[](const auto& item){return item.second.points.empty();});
     };
     for(int lane=0;lane<project.count;++lane){

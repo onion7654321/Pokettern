@@ -2,7 +2,6 @@
 #include "ExportProgress.h"
 #include "SampleTree.h"
 #include "SampleDock.h"
-#include "AudioTakeLane.h"
 #include "AutomationPicker.h"
 #include "RangeEditing.h"
 #include "Roll.h"
@@ -213,9 +212,9 @@ public:
                                               button.getProperties().contains("smallIcon")?15:20));
         const auto target=button.getLocalBounds().toFloat().withSizeKeepingCentre(size,size);
         if (button.getProperties().contains("moduleAdd")) {
-            g.setColour(text);
+            g.setColour(Colour(0xffa8ed58));
             g.fillEllipse(target.expanded(4.f));
-            drawIcon(g,"Add",target,bg);
+            drawIcon(g,"Add",target,Colour(0xff172813));
             return;
         }
         const auto iconName=button.getButtonText()=="Maximise" && button.getToggleState() ? String("Restore") : button.getButtonText();
@@ -684,14 +683,7 @@ public:
         roll.shortcut=[this](const KeyPress& k){return globalKey(k);};
         roll.regionShortcut=[this](const KeyPress& key){return loopKey(key);};
         roll.rulerFocused=[this]{loopFocus=true;};
-        roll.toolShortcut=[this](const KeyPress& key){
-            if(userShortcut(key,true))return true;
-            const auto ch=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
-            if(computerKeys || key.getModifiers().isAnyModifierKeyDown() || (ch!='v' && ch!='b'))return false;
-            if(roll.parameterHasFocus())selectParameterTool(ch=='v'?Roll::ParameterTool::select:Roll::ParameterTool::pencil);
-            else setRollTool(ch=='v'?1:0);
-            return true;
-        };
+        roll.toolShortcut=[this](const KeyPress& key){return userShortcut(key,true);};
         roll.onHint=[this](const String& s){setStatus(s);};
         addKeyListener(this);
         refresh();
@@ -712,7 +704,7 @@ public:
         if(recoveryGuardLocked)recoveryGuard.exit();
         ++*poolGeneration;++*decodeGeneration;poolWorkers.removeAllJobs(true,2000);
         sampleList.setModel(nullptr);
-        pluginWindow.reset();
+        pluginWindows.clear();
         pocketSynth.reset();
         setLookAndFeel(nullptr);
     }
@@ -847,7 +839,6 @@ public:
         centre.removeFromTop(2);
         auto tools=topCentre.reduced(6,5);
         const bool compact=centre.getWidth()<700;
-        const bool audioOnly=!matrixShown && audioOnlyEditor();
         if(!matrixShown){
             for(auto* item:std::array<TextButton*,7>{&toolsBtn,&snapButton,&selectTool,&drawTool,&sliceTool,&previewTool,&fit})
                 rowPlace(tools,*item,compact?26:34);
@@ -870,7 +861,7 @@ public:
         Component* rollControls[]{&sampleDockButton,&sliceTool,&toolsBtn,&snapButton,&selectTool,&drawTool,&previewTool,&fit,&pitchTool,
             &addMarkerButton,&ghost,&freezeBtn,&quickExport,&quickImport,&showRollMenu,
             &notePreview,&parameterOptions,&envelopeSnap,&parameterSelect,&parameterPencil,&parameterErase};
-        for(auto* item:rollControls)item->setVisible(!matrixShown && !audioOnly);
+        for(auto* item:rollControls)item->setVisible(!matrixShown);
         sampleDockButton.setVisible(!matrixShown);
         quickExport.setVisible(!matrixShown);
         for(auto* item:{&muteTool,&highlightBtn,static_cast<TextButton*>(&foldBtn)})item->setVisible(false);
@@ -878,15 +869,7 @@ public:
         chainAdd.setVisible(false);
         bottomCentre=matrixShown?Rectangle<int>{}:centre.removeFromBottom(44);
         roll.setBounds(centre);
-        roll.setVisible(!matrixShown && !audioOnly);
-        audioTakeView.setVisible(audioOnly);
-        if(audioOnly){
-            auto takeBounds=centre.withTrimmedBottom(jlimit(150,230,centre.getHeight()/3));
-            audioTakeView.setBounds(takeBounds);
-            audioTakeLane.bind(patternData(),currentLane(),project.bpm,recIsAudio && recLane==currentLane(),track>=0 && !trackIsLocked());
-            audioTakeLane.setSize(std::max(1,takeBounds.getWidth()-audioTakeView.getScrollBarThickness()),
-                                  jmax(takeBounds.getHeight(),audioTakeLane.preferredHeight()));
-        }
+        roll.setVisible(!matrixShown);
         matrixView.setBounds(centre);
         matrix.updateSize(centre.getWidth()-matrixView.getScrollBarThickness(),centre.getHeight()-matrixView.getScrollBarThickness());
 
@@ -897,7 +880,7 @@ public:
         showRollMenu.setBounds(keyTools);
         auto parameterLane=roll.parameterBounds().translated(roll.getX(),roll.getY());
         parameterGrip.setBounds(parameterLane.getX(),parameterLane.getY()-3,parameterLane.getWidth()-Roll::sideGutter,7);
-        parameterGrip.setVisible(!matrixShown && !audioOnly);
+        parameterGrip.setVisible(!matrixShown);
         auto parameterTools=parameterLane.removeFromTop(Roll::parameterHeader).reduced(5,3);
         parameterTools.removeFromTop(1);
         auto parameterKeys=parameterTools.removeFromLeft(Roll::keys-4);
@@ -913,13 +896,12 @@ public:
         parameterSource.setVisible(!matrixShown && parameterFxMode);
         for(auto* control:std::array<Component*,3>{&parameterBox,&lastTweak,&parameterValue})control->setVisible(!matrixShown);
         sampleDock.setBounds(roll.parameterBounds().translated(roll.getX(),roll.getY()).withTrimmedTop(3).withTrimmedBottom(Roll::footer));
-        if(audioOnly)sampleDock.setBounds(centre.withTrimmedTop(audioTakeView.getHeight()+2));
-        sampleDock.setVisible(!matrixShown && (sampleDockWanted || audioOnly));
+        sampleDock.setVisible(!matrixShown && (sampleDockWanted));
         if(sampleDock.isVisible()){
             for(Component* item:std::array<Component*,9>{&parameterSource,&parameterBox,&lastTweak,&parameterValue,
                 &parameterOptions,&envelopeSnap,&parameterSelect,&parameterPencil,&parameterErase})item->setVisible(false);
         }
-        takeBox.setVisible(!matrixShown && !audioOnly);
+        takeBox.setVisible(!matrixShown);
         auto chainRow=bottomCentre.reduced(5,6);
         chainTitle.setText("IDEAS",dontSendNotification);
         if(!matrixShown){
@@ -934,14 +916,14 @@ public:
             takeBox.setBounds(chainRow.reduced(2,1));
         }
         placePianoGenerator();
-        chainTitle.setVisible(!matrixShown && !audioOnly);patternBox.setVisible(!matrixShown);rollTrackBox.setVisible(!matrixShown);
+        chainTitle.setVisible(!matrixShown);patternBox.setVisible(!matrixShown);rollTrackBox.setVisible(!matrixShown);
         for(auto* item:{&addPattern,&chainLeft,&chainRight,&chainDelete,&takeMove})
-            item->setVisible(!matrixShown && !audioOnly);
+            item->setVisible(!matrixShown);
 
     }
     bool isInterestedInDragSource(const SourceDetails& source) override {
         const auto kind=source.description.toString();
-        return kind.startsWith("PocketPreset:") || kind.startsWith("PocketSample:") || kind.startsWith("PocketPlugin:") || kind=="PocketRecordedTake";
+        return kind.startsWith("PocketPreset:") || kind.startsWith("PocketSample:") || kind.startsWith("PocketPlugin:");
     }
     void itemDragMove(const SourceDetails& source) override {
         const auto pos=source.localPosition;
@@ -960,9 +942,7 @@ public:
         const auto descriptor=source.description.toString();
         if(descriptor.startsWith("PocketPreset:")){
             clearDrop();
-            if(pluginWindow && pluginWindow->isShowing() && pluginWindow->getBounds().contains(at))
-                loadPluginPreset(File(descriptor.fromFirstOccurrenceOf(":",false,false)),at);
-            else setStatus("Drop the preset onto its open plug-in editor.");
+            loadPluginPreset(File(descriptor.fromFirstOccurrenceOf(":",false,false)),at);
             return;
         }
         if(descriptor.startsWith("PocketPlugin:")){
@@ -974,22 +954,13 @@ public:
         }
         updateDrop(at.x,at.y);const int target=dropTrack;clearDrop();
         std::shared_ptr<Sample> sample;
-        if(descriptor=="PocketRecordedTake"){
-            sample=std::exchange(draggedAudio,{});
-            if(target==audioDragLane && pattern==audioDragPattern &&
-               !matrixShown){setStatus("Drop the Comp on another track.");return;}
-        }else{
-            const File file(descriptor.fromFirstOccurrenceOf("PocketSample:",false,false));
-            sample=file==poolSelectedFile()?poolWaveform.material():std::shared_ptr<Sample>{};
-            if(!sample)if(auto input=file.createInputStream())sample=decodeSample(*input,file.getFileName());
-        }
+        const File file(descriptor.fromFirstOccurrenceOf("PocketSample:",false,false));
+        sample=file==poolSelectedFile()?poolWaveform.material():std::shared_ptr<Sample>{};
+        if(!sample)if(auto input=file.createInputStream())sample=decodeSample(*input,file.getFileName());
         if(matrixShown && matrixView.getBounds().contains(at)){
             const auto p=matrix.getLocalPoint(this,at);
             const int id=matrix.patternAtX(p.x);
             if(id<0 || p.y<PatternMatrix::header)return;
-            if(descriptor=="PocketRecordedTake" && id==audioDragPattern && target==audioDragLane){
-                setStatus("Drop the Comp on another track or pattern.");return;
-            }
             selectPattern(id);placePoolSample(std::move(sample),target,matrix.tickAt(id,p.x));return;
         }
         if(trackView.getBounds().contains(at) || roll.getBounds().contains(at)){
@@ -1075,8 +1046,8 @@ private:
     PatternMatrix matrix;
     Viewport trackView,matrixView,inspectorView;
     InspectorSurface inspector;
-    std::unique_ptr<PluginEditorPanel> pluginWindow;
-    int editorTrack=-1,editorEffect=-1,previewTrack=0;
+    std::map<std::pair<int,int>,std::unique_ptr<PluginEditorPanel>> pluginWindows;
+    int previewTrack=0;
     std::unique_ptr<FileChooser> chooser;
     File projectPath;
     Random random;
@@ -1258,6 +1229,7 @@ private:
         modeButton.setToggleState(song,dontSendNotification);
     }
     void timerCallback() override {
+        if(engine.browserRepeat.load())updatePoolRepeatTiming();
         if(recLane>=0 && engine.takeComplete())finishRecording();
         if(recLane==currentLane() && recLane>=0 && recPattern==pattern && !recIsAudio && roll.isShowing()){
             if(auto incoming=engine.liveMidi();incoming && *incoming!=roll.recordingPreview){
@@ -1304,7 +1276,6 @@ private:
         roll.playhead(active==pattern?tick:!engine.playing()?marker:-1,follow);
         updatePositionDisplay();
         if(matrixShown)matrix.updateHead(active>=0?active:pattern,tick,engine.playing(),follow);
-        if(audioTakeView.isVisible())audioTakeLane.playhead(tick);
         bool drawLevels=false;
         for (int i=0;i<tracks;++i) {
             auto& level=trackList.levels[size_t(i)]; const auto next=engine.meter(i);
@@ -1413,7 +1384,7 @@ private:
         if(i!=track){releaseTypingNotes();acquiredKnobs.erase(2);lastMappedValue.erase(2);}
         if (i!=track) {
             roll.deselect();
-            if(pluginWindow && editorTrack!=i && !pluginWindow->pinned())pluginWindow->setVisible(false);
+            for(auto& [slot,window]:pluginWindows)window->trackSelected(slot.first==i);
         }
         track=i;
         if(i>=0 && !(trackList.picked&(TrackMask{1}<<i)))trackList.resetSelection(i);
@@ -1429,8 +1400,7 @@ private:
         refreshRoll(false); refreshInspector();refreshTakes();
         
         if(!matrixShown){
-            if(audioOnlyEditor())audioTakeLane.grabKeyboardFocus();
-            else roll.grabKeyboardFocus();
+            roll.grabKeyboardFocus();
         }
     }
     void selectPattern(int i) {
@@ -1443,8 +1413,7 @@ private:
         refreshLengthButton();
         refreshRoll(false);refreshTakes();applyLoop();updatePositionDisplay();
         if(!matrixShown){
-            if(audioOnlyEditor())audioTakeLane.grabKeyboardFocus();
-            else roll.grabKeyboardFocus();
+            roll.grabKeyboardFocus();
         }
     }
     void auditionPattern(int target) {
@@ -1467,7 +1436,6 @@ private:
         applyLoop();
         refreshRoll();resized();
         if(show){matrix.grabKeyboardFocus();matrix.revealPattern(pattern);}
-        else if(audioOnlyEditor())audioTakeLane.grabKeyboardFocus();
         else roll.grabKeyboardFocus();
     }
     void updateUndo() { undoButton.setEnabled(!history.empty()); redoButton.setEnabled(!future.empty()); }
@@ -1795,7 +1763,10 @@ private:
         if(userShortcut(key))return true;
         if (code==KeyPress::spaceKey && !mods.isAltDown()) {
             const bool resume=ctrl || mods.isCtrlDown();
-            if(engine.toggleSamplePreview(resume))return true;
+            if((sidebarPage==1 && sampleOverlay.isShowing()) || engine.editorPreview){
+                if(engine.toggleSamplePreview(resume))return true;
+                if(!engine.editorPreview && poolWaveform.audio){previewPoolSelection();return true;}
+            }
             if(recLane>=0){finishRecording();return true;}
             if(engine.playing()){if(!resume)engine.pause();}
             else {
@@ -1818,7 +1789,6 @@ private:
         }
         if (!ctrl && !mods.isAltDown()) {
             if (ch=='o' && !shortcuts.contains(7)) {metroBtn.onClick();return true;}
-            if ((ch=='b' || ch=='v') && !shift) {if(matrixShown)showMatrix(false);setRollTool(ch=='v'?1:0);return true;}
             if (ch=='s' && track>=0) {trackList.solo(track);return true;}
             if (ch=='0' && track>=0 && (matrixShown || trackList.hasKeyboardFocus(true))) {trackList.mute(track);return true;}
             if (code==KeyPress::deleteKey && track>=0 && trackList.hasKeyboardFocus(true)) {removeTrack(track);return true;}
@@ -1977,7 +1947,7 @@ private:
         t.sound=desired;t.sampleLane=desired==Sound::sample;resetSampleDock();changed();refreshTakes();refreshInspector();
     }
     void detachPlug(int t) {
-        if(editorTrack==t && editorEffect<0) { pluginWindow.reset(); editorTrack=-1; }
+        pluginWindows.erase({t,-1});
         if(engine.instance(t)) engine.snapshotPlugins(project);
         engine.removePlugin(t);
         validateFxEnvelope();
@@ -2114,7 +2084,7 @@ private:
             return true;
         }
         if(!desc.isInstrument){setStatus("Unsupported VST plug-in type.");return false;}
-        if(editorTrack==t && editorEffect<0){pluginWindow.reset();editorTrack=-1;}
+        pluginWindows.erase({t,-1});
         String error;
         const auto automationId=target.instrumentAutomationId.isNotEmpty() && target.plugin.isDuplicateOf(desc)
             ?target.instrumentAutomationId:Uuid().toString();
@@ -2129,14 +2099,20 @@ private:
         return true;
     }
     void loadPluginPreset(const File& file,Point<int> position) {
-        if(!pluginWindow || !isPositiveAndBelow(editorTrack,project.count) || recLane>=0)return;
+        if(recLane>=0)return;
+        auto* hit=getComponentAt(position);
+        auto* panel=hit?dynamic_cast<PluginEditorPanel*>(hit):nullptr;
+        if(hit && !panel)panel=hit->findParentComponentOfClass<PluginEditorPanel>();
+        const auto editor=std::find_if(pluginWindows.begin(),pluginWindows.end(),[panel](const auto& entry){return entry.second.get()==panel;});
+        if(editor==pluginWindows.end()){setStatus("Drop the preset onto its open plug-in editor.");return;}
+        const auto [editorTrack,editorEffect]=editor->first;
         if(project.channels[editorTrack].locked || patternData().frozenAudio[editorTrack])return;
         const auto size=file.getSize();
         if(size<=0 || size>96*1024*1024){setStatus("Preset is missing or exceeds 96 MiB.");return;}
         MemoryBlock bytes;
         if(!file.loadFileAsData(bytes)){setStatus("Unable to read the preset.");return;}
         if(engine.loadPreset(editorTrack,editorEffect,file.getFileExtension(),bytes) ||
-            pluginWindow->forwardPreset(file,pluginWindow->getLocalPoint(this,position))){
+            panel->forwardPreset(file,panel->getLocalPoint(this,position))){
             engine.snapshotPlugins(project);
             markDirty();
             setStatus("Preset sent to plug-in: "+file.getFileName());
@@ -2144,37 +2120,50 @@ private:
     }
     void showPlugin(int t,int insert=-1) {
         if(!isPositiveAndBelow(t,project.count))return;
-        if(editorTrack==t && editorEffect==insert && pluginWindow){pluginWindow->setVisible(true);pluginWindow->toFront(true);return;}
+        const std::pair<int,int> slot{t,insert};
+        if(const auto found=pluginWindows.find(slot);found!=pluginWindows.end()){found->second->showEditor();return;}
         auto* instance=insert<0?engine.instance(t):engine.effectInstance(t,insert);
         if(!instance){setStatus("Plug-in is currently unavailable.");return;}
-        pluginWindow.reset();editorTrack=-1;
         auto editor=std::unique_ptr<AudioProcessorEditor>(instance->createEditorIfNeeded());
         if(!editor)editor=std::make_unique<GenericAudioProcessorEditor>(*instance);
-        editorTrack=t;editorEffect=insert;
         const auto alias=insert>=0?project.channels[size_t(t)].externalEffects[size_t(insert)].name:String{};
-        pluginWindow=std::make_unique<PluginEditorPanel>(alias.isNotEmpty()?alias:instance->getName(),std::move(editor),prefs.pinEditors);
-        pluginWindow->togglePower=[this]{
-            auto& lane=project.channels[size_t(editorTrack)];
-            auto& bypassed=editorEffect<0?lane.instrumentBypassed:lane.externalEffects[size_t(editorEffect)].bypassed;
+        auto window=std::make_unique<PluginEditorPanel>(alias.isNotEmpty()?alias:instance->getName(),std::move(editor),prefs.pinEditors);
+        const auto panel=Component::SafePointer<PluginEditorPanel>(window.get());
+        panel->pinChanged=[this,panel,t]{if(panel)panel->trackSelected(track==t);};
+        panel->togglePower=[this,panel,t,insert]{
+            if(!panel)return;
+            auto& lane=project.channels[size_t(t)];
+            auto& bypassed=insert<0?lane.instrumentBypassed:lane.externalEffects[size_t(insert)].bypassed;
             bypassed=!bypassed;
-            pluginWindow->setPowered(!bypassed);
+            panel->setPowered(!bypassed);
             changed();refreshInspector();
         };
-        pluginWindow->openSettings=[this,t](Component& anchor){
+        panel->openSettings=[this,panel,t,insert](Component& anchor){
+            if(!panel)return;
             PopupMenu menu;
             menu.addItem(1,"Find parameter...");
             menu.addItem(2,"Show last tweaked parameter");
             menu.addItem(3,"Centre editor");
-            popup(menu,anchor,[this,t](int id){
-                if(id==1){if(track!=t)selectTrack(t);chooseFxEnvelope();}
-                if(id==2)useLastTouchedFx();
-                if(id==3 && pluginWindow)pluginWindow->resetPosition();
-            });
+            menu.addItem(4,panel->detached()?"Attach to workstation":"Detach editor");
+            menu.setLookAndFeel(&theme);
+            menu.showMenuAsync(PopupMenu::Options().withTargetComponent(anchor),
+                [self=Component::SafePointer<Workstation>(this),panel,t,insert](int id){
+                    if(!self || !panel)return;
+                    if(id==1){
+                        if(self->track!=t)self->selectTrack(t);
+                        const auto& lane=self->project.channels[t];
+                        self->chooseFxEnvelope(insert<0?lane.instrumentAutomationId:lane.externalEffects[size_t(insert)].automationId);
+                    }
+                    if(id==2)self->useLastTouchedFx();
+                    if(id==3)panel->resetPosition();
+                    if(id==4)panel->toggleDetached();
+                });
         };
-        addAndMakeVisible(*pluginWindow);
-        pluginWindow->resetPosition();
+        pluginWindows.emplace(slot,std::move(window));
+        addAndMakeVisible(*panel);
+        panel->resetPosition();
         updatePluginPower();
-        pluginWindow->toFront(false);
+        panel->toFront(false);
     }
     void showPocketSynth(int lane) {
         if(!isPositiveAndBelow(lane,project.count) || !isPocketSynth(project.channels[size_t(lane)].sound))return;
@@ -2218,11 +2207,13 @@ private:
         showPocketSynth(lane);
     }
     void updatePluginPower() {
-        if(!pluginWindow || !isPositiveAndBelow(editorTrack,project.count))return;
-        const auto& lane=project.channels[size_t(editorTrack)];
-        if(editorEffect<0)pluginWindow->setPowered(!lane.instrumentBypassed);
-        else if(isPositiveAndBelow(editorEffect,int(lane.externalEffects.size())))
-            pluginWindow->setPowered(!lane.externalEffects[size_t(editorEffect)].bypassed);
+        for(auto& [slot,window]:pluginWindows){
+            const auto [t,insert]=slot;
+            const auto& lane=project.channels[size_t(t)];
+            if(insert<0)window->setPowered(!lane.instrumentBypassed);
+            else if(isPositiveAndBelow(insert,int(lane.externalEffects.size())))
+                window->setPowered(!lane.externalEffects[size_t(insert)].bypassed);
+        }
     }
     void restoreTrackPlugins(int t,String& warnings) {
         auto& lane=project.channels[size_t(t)];
@@ -2458,7 +2449,7 @@ private:
         else installProject(std::move(*loaded),f,false,warnings);
     }
     void installProject(Project p,File target,bool demo,String warnings={}) {
-        if(recLane>=0)finishRecording();engine.stop(); pluginWindow.reset(); editorTrack=-1;
+        if(recLane>=0)finishRecording();engine.stop(); pluginWindows.clear();
         pocketSynth.reset();synthEditorLane=-1;
         inspectorGroup=0;inspectorReturn=-1;trackList.selectedGroup=0;
         roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);

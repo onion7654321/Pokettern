@@ -1247,8 +1247,11 @@ bool Engine::pauseSamplePreview(bool pause){
 bool Engine::toggleSamplePreview(bool resumeOnly){
     const ScopedLock hold(lock);
     if(!browserPreview)return false;
-    if(previewCursor<0){previewCursor=browserFirst;previewPaused=false;}
-    else previewPaused=resumeOnly?false:!previewPaused;
+    if(!resumeOnly || previewCursor<0){
+        previewCursor=browserFirst;
+        browserRepeatPhase=0;
+    }
+    previewPaused=false;
     return true;
 }
 bool Engine::loadPreset(int lane,int insert,const String& extension,const MemoryBlock& bytes){
@@ -1298,7 +1301,7 @@ void Engine::finishTake(Notes& notes,std::shared_ptr<Sample>& audio){
 void Engine::previewSample(std::shared_ptr<Sample> sample,int first,int last,int seek,bool editor) {
     const ScopedLock hold(lock);
     browserPreview=std::move(sample);
-    previewPaused=false;
+    previewPaused=false;browserRepeatPhase=0;
     const int frames=browserPreview?browserPreview->audio.getNumSamples():0;
     editorPreview=editor;
     previewPlayback=browserPreview?SamplePlayback(*browserPreview):SamplePlayback{};
@@ -1645,15 +1648,23 @@ void Engine::audioDeviceIOCallbackWithContext(const float* const* inputs, int in
         const auto step=preview.rate/r.rate*previewPlayback.ratio;
         const auto frames=preview.audio.getNumSamples();
         const auto level=browserLevel.load();
-        const auto looping=editorPreview?previewPlayback.loop:browserLoop.load();
+        const bool repeating=!editorPreview && browserRepeat.load();
+        const bool looping=editorPreview?previewPlayback.loop:browserLoop.load();
+        const auto measure=std::max(1.,browserBarSeconds.load()*r.rate);
         for(int i=0;previewCursor>=0 && i<count;++i){
-            if(previewCursor>=browserLast) {
+            if(repeating && browserRepeatPhase>=measure){
+                browserRepeatPhase=std::fmod(browserRepeatPhase,measure);
+                previewCursor=browserFirst+browserRepeatPhase*step;
+            }
+            if(previewCursor>=browserLast){
+                if(repeating){++browserRepeatPhase;continue;}
                 if(!looping || browserLast<=browserFirst){previewCursor=-1;break;}
                 previewCursor=browserFirst+std::fmod(previewCursor-browserFirst,browserLast-browserFirst);
             }
             for(int c=0;c<2;++c)
                 r.device.addSample(c,i,previewPlayback.read(preview,c,previewCursor)*level);
             previewCursor+=step;
+            if(repeating)++browserRepeatPhase;
         }
         browserProgress=previewCursor>=0 && frames>0?float(previewPlayback.position(previewCursor))/frames:-1.f;
     }

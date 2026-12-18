@@ -649,13 +649,17 @@ void Roll::listen(int key) {
     repaint();
 }
 void Roll::auditionAt(int index,int tick) {
-    stopAudition();
-    if((index<0 && !generatorPreview) || !audition)return;
-    const auto add=[this](const Note& n) {
-        if(std::find(previewKeys.begin(),previewKeys.end(),n.key)!=previewKeys.end())return;
-        previewKeys.push_back(n.key);audition(n.key,n.velocity,true);
-    };
-    for(const auto& n:generatorPreview?*generatorPreview:notes())if(!n.muted && n.tick<=tick && n.tick+n.length>tick)add(n);
+    if(!audition || (index<0 && !generatorPreview)){stopAudition();return;}
+    std::vector<int> sounding;
+    std::array<int,128> velocities{};
+    for(const auto& n:generatorPreview?*generatorPreview:notes())
+        if(!n.muted && n.tick<=tick && n.tick+n.length>tick && velocities[size_t(n.key)]==0){
+            sounding.push_back(n.key);velocities[size_t(n.key)]=n.velocity;
+        }
+    for(int key:previewKeys)if(velocities[size_t(key)]==0)audition(key,0,false);
+    for(int key:sounding)if(std::find(previewKeys.begin(),previewKeys.end(),key)==previewKeys.end())
+        audition(key,velocities[size_t(key)],true);
+    previewKeys=std::move(sounding);
     repaint();
 }
 Roll::Mode Roll::noteEdge(const Note& note,int x) const {
@@ -677,7 +681,7 @@ LoopHandle Roll::loopHandleFor(Point<int> pos) const {
 }
 void Roll::updateCursor(Point<int> pos,const ModifierKeys& mods,int activeNote) {
     if(mode==Mode::hand){setMouseCursor(MouseCursor::DraggingHandCursor);return;}
-    if(mode==Mode::erase || (mods.isRightButtonDown() && tool==0 && !readOnly && grid().contains(pos))){
+    if(mode==Mode::erase || (tool==noteEraserTool && grid().contains(pos)) || (mods.isRightButtonDown() && tool==0 && !readOnly && grid().contains(pos))){
         setMouseCursor(parameterCursor(true));return;
     }
     if(mode==Mode::point || mode==Mode::segment || mode==Mode::bend
@@ -876,15 +880,20 @@ void Roll::mouseDown(const MouseEvent& e) {
         else if(tool==0 && e.getNumberOfClicks()==1){
             mode=Mode::erase;
             setMouseCursor(parameterCursor(true));
-            initialSelection.clear();
+            initialSelection.clear();lastEnvelopePointer=pos;
             if(index>=0)initialSelection.insert(size_t(index));
         }
         return;
     }
     if(!e.mods.isLeftButtonDown())return;
+    if(tool==noteEraserTool && grid().contains(pos)){
+        mode=Mode::erase;initialSelection.clear();lastEnvelopePointer=pos;
+        if(index>=0){notes().erase(notes().begin()+index);selection.clear();repaint();}
+        return;
+    }
     if(tool==5){mode=Mode::slice;repaint();return;}
     const bool ctrl=e.mods.isCommandDown();
-    anchor=tickAt(e.x,e.mods.isAltDown() && index>=0);
+    anchor=tickAt(e.x,e.mods.isAltDown());
     if(tool==2){
         if(index>=0) {
             if(selection.contains(size_t(index)))toggleNotes();
@@ -918,7 +927,7 @@ void Roll::mouseDown(const MouseEvent& e) {
         initialSelection=selection;mode=Mode::select;
     }else if(tool==0 && addRollNote(notes(),{anchor,std::min(lastLength,length()-anchor),key,96})){
         selection={notes().size()-1};pressedNotes=notes();justAdded=true;
-        mode=e.mods.isAltDown()?Mode::drawLength:Mode::add;
+        mode=(e.mods.isAltDown() || e.mods.isShiftDown())?Mode::drawLength:Mode::add;
         listen(key);
     }
     repaint();
@@ -1014,7 +1023,10 @@ void Roll::mouseDrag(const MouseEvent& e) {
         if(grid().withX(0).withWidth(keys).contains(endDrag))listen(keyAt(e.y));else listen(-1);
         return;
     }
-    if(mode==Mode::audition)return;
+    if(mode==Mode::audition){
+        if(grid().contains(endDrag))auditionAt(find(endDrag),tickAt(e.x,true));
+        return;
+    }
     if(mode==Mode::notePitch){dragNotePitch(e);return;}
     if(envelopeDraft || mode==Mode::marquee || mode==Mode::area){dragEnvelope(e);return;}
     if(mode==Mode::slice){repaint();return;}
@@ -1023,8 +1035,12 @@ void Roll::mouseDrag(const MouseEvent& e) {
         if(!initialSelection.empty()){
             notes().erase(notes().begin()+*initialSelection.begin());initialSelection.clear();selection.clear();
         }
-        const int i=find(endDrag);
-        if(i>=0 && grid().contains(endDrag))notes().erase(notes().begin()+i);
+        const Line<float> stroke(lastEnvelopePointer.toFloat(),endDrag.toFloat());
+        auto& laneNotes=notes();
+        const auto canvas=grid().toFloat();
+        if(std::erase_if(laneNotes,[&](const auto& note){return block(note).getIntersection(canvas).intersects(stroke);}))
+            selection.clear();
+        lastEnvelopePointer=endDrag;
     }else if(mode==Mode::velocity){
         if(grabbedVelocity>=0 || parameterTool!=ParameterTool::pencil || e.mods.isAltDown())
             applyVelocity(lastEnvelopePointer,endDrag,e.mods,e.mods.isRightButtonDown());
@@ -1034,10 +1050,10 @@ void Roll::mouseDrag(const MouseEvent& e) {
         selection=initialSelection;
         for(size_t i=0;i<notes().size();++i)if(bounds.intersects(block(notes()[i])))selection.insert(i);
     }else if(mode==Mode::drawLength && !selection.empty()){
-        if(e.mods.isAltDown()){
+        if(e.mods.isAltDown() || e.mods.isShiftDown()){
             const auto i=*selection.begin();
             auto candidate=notes()[i];
-            const auto tick=jlimit(candidate.tick+1,length(),roundToInt(leftTick+(e.x-keys)/pixelsPerTick));
+            const auto tick=jlimit(candidate.tick+1,length(),loopTickAt(e.x,snapEnabled && !e.mods.isAltDown()));
             candidate.length=tick-candidate.tick;
             auto original=before;
             if(addRollNote(original,candidate)){notes()=std::move(original);selection={notes().size()-1};}
@@ -1378,10 +1394,10 @@ bool Roll::keyPressed(const KeyPress& key) {
             return true;
         }
         if(ch=='c'){copyEnvelope();return true;}
-        if(ch=='v'){pasteEnvelope(anchor);return true;}
+        if(ch=='v'){pasteEnvelopeAtPointer();return true;}
     }
     if(ctrl && !shift && !mods.isAltDown() && ch=='v' && (clipboardKind==4 || clipboardKind==0)){
-        pasteEnvelope(cursor);return true;
+        pasteEnvelopeAtPointer();return true;
     }
     if(ctrl && shift && ch=='c' && !selection.empty()){copy(true);return true;}
     if (code==KeyPress::escapeKey) {

@@ -232,7 +232,7 @@ void loadPreferences() {
     for(auto* node:xml->getChildWithTagNameIterator("shortcut")){
         auto key=KeyPress::createFromDescription(node->getStringAttribute("key"));
         const auto command=node->getIntAttribute("command");
-        if(command>0 && command<=commandTitles().size() && key.isValid())shortcuts[command]=key;
+        if(command>0 && command<=commandTitles().size() && commandTitles()[command-1].isNotEmpty() && key.isValid() && command!=26)shortcuts[command]=key;
     }
     for(auto* node:xml->getChildWithTagNameIterator("midiControl")){
         const auto command=node->getIntAttribute("command");
@@ -260,7 +260,7 @@ void chooseVSTFolder() {
     });
 }
 void refreshInterface(){
-    pluginWindow.reset();editorTrack=-1;refresh();repaint();setStatus("Closed plugin editors and refreshed the interface.");
+    pluginWindows.clear();refresh();repaint();setStatus("Closed plugin editors and refreshed the interface.");
 }
 
 void exportSettings(bool quick=false) {

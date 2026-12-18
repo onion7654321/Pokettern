@@ -30,7 +30,7 @@ ListBox sampleList;
 int sidebarPage=0;
 FxPanel fxPanel;
 SampleTree sampleFiles;
-TextButton sampleListen,sampleStop,sampleUse,sampleFolder,poolFolderName,poolSort,poolSortOrder;
+TextButton poolLoop,poolRepeat,sampleListen,sampleStop,sampleUse,sampleFolder,poolFolderName,poolSort,poolSortOrder;
 Label poolLevel;
 Slider sampleVolume;
 Component sampleOverlay;
@@ -232,8 +232,9 @@ void initPanels() {
         if(poolWaveform.audio)previewPoolSelection();else poolQueued=true;
     };
     button(sampleOverlay,sampleListen,"Play",[this]{previewPoolSelection();},"Preview sample or waveform selection");
-    button(sampleOverlay,sampleStop,"Stop",[this]{poolQueued=false;engine.previewSample({});},"Stop sample preview");
-    engine.browserLoop=false;
+    button(sampleOverlay,sampleStop,"Stop",[this]{poolQueued=false;engine.pauseSamplePreview(true);},"Pause sample preview. Ctrl+Space resumes.");
+    button(sampleOverlay,poolLoop,"Loop",[this]{setSamplePreviewMode(1);},"Loop the sample selection.");
+    button(sampleOverlay,poolRepeat,"Repeat",[this]{setSamplePreviewMode(2);},"Retrigger once per bar at the pattern tempo and time signature.");
     slider(sampleOverlay,sampleVolume,-60,0,.1," dB",[this](float db){
         engine.browserLevel=Decibels::decibelsToGain(db,-60.f);updatePoolLevel();
     });
@@ -249,7 +250,7 @@ void initPanels() {
     poolWaveform.rangeChanged=[this]{
         if(!engine.editorPreview && engine.browserProgress.load()>=0.f)previewPoolSelection();
     };
-    for(auto* control:{&sampleListen,&sampleStop,&sampleFolder,&sampleUse})
+    for(auto* control:{&sampleListen,&sampleStop,&poolLoop,&poolRepeat,&sampleFolder,&sampleUse})
         control->getProperties().set("smallIcon",true);
     menu(*this,documentBox,{},[this](int id){if(id>=2)selectDocument(id-2);},"Switch open project tab");
     documentBox.setVisible(false);
@@ -344,9 +345,7 @@ void externalEffectMenu(int lane,int index,Point<int> at) {
             }
             if(id==2)chain[size_t(index)].bypassed=!chain[size_t(index)].bypassed;
             else if(id==5){
-                if(self->editorTrack==lane && self->editorEffect>=0){
-                    self->pluginWindow.reset();self->editorTrack=-1;self->editorEffect=-1;
-                }
+                std::erase_if(self->pluginWindows,[lane](const auto& entry){return entry.first.first==lane && entry.first.second>=0;});
                 self->engine.removeEffect(lane,index);
                 chain.erase(chain.begin()+index);
                 std::erase(channel.insertOrder,fxCount+index);
@@ -378,9 +377,9 @@ void placeSamplePool() {
     poolSortOrder.setBounds(header);
     auto wave=pool.removeFromBottom(jlimit(62,145,pool.getHeight()/3));
     auto transport=pool.removeFromBottom(31).reduced(4,2);
-    for(auto* control:{&sampleStop,&sampleListen})rowPlace(transport,*control,25);
+    for(auto* control:{&sampleStop,&sampleListen,&poolLoop,&poolRepeat})rowPlace(transport,*control,25);
     rowPlaceRight(transport,sampleUse,25);
-    poolLevel.setBounds(transport.removeFromRight(65));
+    poolLevel.setBounds(transport.removeFromRight(jlimit(45,62,transport.getWidth()/2)));
     sampleVolume.setBounds(transport.reduced(4,3));
     sampleFolder.setVisible(false);
     poolWaveform.setBounds(wave);
@@ -425,9 +424,22 @@ void refreshSamplePool() {
         });
     }));
 }
+void updatePoolRepeatTiming() {
+    const auto measure=patternData().meterAt(currentLane(),std::min(marker,patternData().length()-1)).second.measure();
+    engine.browserBarSeconds=60.*measure/(ppq*patternData().tempo(project.bpm));
+}
+void setSamplePreviewMode(int mode) {
+    const bool loop=mode==1 && !engine.browserLoop;
+    const bool repeat=mode==2 && !engine.browserRepeat;
+    engine.browserLoop=loop;engine.browserRepeat=repeat;
+    poolLoop.setToggleState(loop,dontSendNotification);
+    poolRepeat.setToggleState(repeat,dontSendNotification);
+    if(repeat)updatePoolRepeatTiming();
+}
 void previewPoolSelection() {
     if(!poolWaveform.audio){setStatus("Select a readable sample first.");return;}
     if(!engine.devices.getCurrentAudioDevice()){setStatus("Choose an audio output in Settings > Audio.");return;}
+    updatePoolRepeatTiming();
     poolQueued=false;engine.previewSample(poolWaveform.audio,poolWaveform.first,poolWaveform.last);
     setStatus("Preview "+poolWaveform.audio->name);
 }
@@ -486,8 +498,8 @@ void meterSettings(){
 void updateParameterSnap() {
     envelopeSnap.setToggleState(roll.snapParameterTime,dontSendNotification);
 }
-void selectParameterTool(Roll::ParameterTool tool) {
-    roll.setParameterTool(tool);
+void selectParameterTool(Roll::ParameterTool tool,bool takeFocus=true) {
+    roll.setParameterTool(tool,takeFocus);
     parameterSelect.setToggleState(tool==Roll::ParameterTool::select,dontSendNotification);
     parameterPencil.setToggleState(tool==Roll::ParameterTool::pencil,dontSendNotification);
     parameterErase.setToggleState(tool==Roll::ParameterTool::erase,dontSendNotification);
@@ -735,31 +747,77 @@ void serviceParameterTouch() {
     if(const auto touched=engine.lastAutomationTouch();touched && touched->track==currentLane())
         setFxEnvelope(touched->parameter);
 }
-void chooseFxEnvelope() {
+void chooseFxEnvelope(const String& plugin={}) {
     const int lane=currentLane();
     auto found=engine.automationParameters(lane);
+    if(plugin.isNotEmpty())std::erase_if(found,[&](const auto& info){return info.key.plugin!=plugin;});
     if(found.empty()){setStatus("Load a plug-in with automatable parameters on this track.");return;}
     const auto revision=trackRevision;
-    showDialog("Plug-in envelopes - "+laneTrack().name,std::make_unique<AutomationPicker>(std::move(found),
+    std::set<FxParameterKey> used;
+    for(const auto& [key,curve]:patternData().automation[lane].fx)if(!curve.points.empty())used.insert(key);
+    showDialog("Plug-in envelopes - "+laneTrack().name,std::make_unique<AutomationPicker>(std::move(found),std::move(used),
         [safe=Component::SafePointer<Workstation>(this),revision,lane](const PluginParameterInfo& chosen){
             if(!safe || revision!=safe->trackRevision || lane!=safe->currentLane())return;
             if(safe->matrixShown)safe->showMatrix(false);
             safe->setFxEnvelope(chosen);
         }));
 }
+void storeParameterIdea(const EnvelopeTarget& target,int lane,int pat,AutomationCurve curve) {
+    const auto revision=trackRevision;
+    const int take=patternData().takes[lane].selected;
+    editText("Name parameter idea",{},[this,target,lane,pat,take,revision,curve=std::move(curve)](String name) mutable{
+        if(revision!=trackRevision || pat!=pattern || lane!=currentLane() || roll.readOnly ||
+           take!=patternData().takes[lane].selected || roll.envelopeTarget()!=target)return;
+        auto& ideas=patternData().automation[lane].ideas;
+        if(ideas.size()>=maxParameterIdeas || name.trim().isEmpty())return;
+        name=name.trim();
+        if(std::any_of(ideas.begin(),ideas.end(),[&](const auto& idea){return idea.target==target && idea.name.equalsIgnoreCase(name);})){
+            setStatus("That parameter idea name already exists.");return;
+        }
+        ideas.push_back({target,std::move(name),std::move(curve)});
+        markDirty();
+        setStatus("Parameter idea saved.");
+    });
+}
 void parameterMenu() {
-    PopupMenu menu;
+    PopupMenu menu,ideaMenu;
     const auto target=roll.envelopeTarget();
-    const auto curve=patternData().viewEnvelope(currentLane(),target);
+    const int lane=currentLane(),take=patternData().takes[lane].selected;
+    const auto curve=patternData().viewEnvelope(lane,target);
     const bool editable=roll.hasEnvelope() && !curve.points.empty() && !roll.readOnly;
     menu.addItem(1,"Show only active envelopes",parameterFxMode,showActiveEnvelopes);
     menu.addSeparator();
     menu.addItem(2,"Clear envelope",editable);
     menu.addItem(3,"Simplify envelope",editable && curve.points.size()>=3);
     menu.addItem(4,curve.enabled?"Deactivate envelope":"Reactivate envelope",editable);
-    popup(menu,parameterBox,[this,target,lane=currentLane(),pat=pattern,revision=trackRevision](int id){
+    if(roll.hasEnvelope()){
+        const auto& ideas=patternData().automation[lane].ideas;
+        ideaMenu.addItem(10,"Save current as idea...",ideas.size()<maxParameterIdeas && !roll.readOnly);
+        for(size_t i=0;i<ideas.size();++i){
+            const auto& idea=ideas[i];if(idea.target!=target)continue;
+            PopupMenu action;
+            action.addItem(100+int(i),"Use this idea",!roll.readOnly);
+            action.addItem(200+int(i),"Save current curve here",!roll.readOnly);
+            action.addItem(300+int(i),"Delete saved idea",!roll.readOnly);
+            const bool current=idea.curve.enabled==curve.enabled && idea.curve.points==curve.points && idea.curve.shapes==curve.shapes;
+            ideaMenu.addSubMenu(idea.name,action,true,nullptr,current);
+        }
+        menu.addSeparator();
+        menu.addSubMenu("Parameter idea pool",ideaMenu);
+    }
+    popup(menu,parameterBox,[this,target,lane,take,pat=pattern,revision=trackRevision](int id){
         if(id==1){showActiveEnvelopes=!showActiveEnvelopes;showParameterChoices();return;}
-        if(revision!=trackRevision || lane!=currentLane() || pat!=pattern || roll.envelopeTarget()!=target)return;
+        if(revision!=trackRevision || lane!=currentLane() || pat!=pattern || roll.envelopeTarget()!=target ||
+           take!=patternData().takes[lane].selected || roll.readOnly)return;
+        if(id==10)storeParameterIdea(target,lane,pat,patternData().envelopeSnapshot(lane,target));
+        if(id>=100){
+            auto& ideas=patternData().automation[lane].ideas;
+            const auto index=size_t(id%100);
+            if(index>=ideas.size() || ideas[index].target!=target)return;
+            if(id/100==1){roll.clearEnvelopeSelection();commitAutomation(target,ideas[index].curve);}
+            if(id/100==2){ideas[index].curve=patternData().envelopeSnapshot(lane,target);markDirty();}
+            if(id/100==3){ideas.erase(ideas.begin()+int(index));markDirty();}
+        }
         if(id==2){roll.clearEnvelopeSelection();commitAutomation(target,{});}
         if(id==3)roll.editEnvelope(Roll::EnvelopeCommand::simplify,false);
         if(id==4){
@@ -861,9 +919,9 @@ void endComparison(){
 static const StringArray& commandTitles() {
     static const StringArray names{
         "Toggle loop","Record","Quantize notes","Switch pattern / piano roll","Fit view","Computer MIDI keyboard","Toggle metronome",
-        "Piano roll: Select","Piano roll: Pencil","Piano roll: MIDI tools","Piano roll: Preview chord","Piano roll: Mute","Piano roll: Zoom in",
-        "Parameter: Select","Parameter: Pencil","Parameter: Erase","Parameter: Switch MIDI / plug-in","Parameter: Last tweak",
-        "Piano roll: Paint notes","Piano roll: Zoom out","Piano roll: Toggle snap","Parameter: Toggle snap","Piano roll: Slice","Piano roll: Note pitch","Sample editor / Parameter","Show Track Inspector","Show Sample Pool","Show FX Browser"
+        "Select tool","Pencil tool","Piano roll MIDI tools","Preview chord","Mute notes","Zoom in",
+        "","","Eraser tool","Switch MIDI / plug-in parameters","Last tweaked parameter",
+        "Paint notes","Zoom out","Toggle snap","","Slice notes","Note pitch","Sample editor / Parameter","Cycle Inspector / Sample Pool / FX Browser","",""
     };
     return names;
 }
@@ -877,10 +935,23 @@ static KeyPress defaultShortcut(int id){
         case 5:return K('F');
         case 6:return K('M');
         case 7:return K('O');
-        default: {
-            static constexpr char bindings[]="1234567890LPZSGXNWIFB";
-            return K(bindings[id-8],ModifierKeys::altModifier,0);
-        }
+        case 8:return K('V');
+        case 9:return K('B');
+        case 10:return K('Q');
+        case 11:return K('Y');
+        case 12:return K('T');
+        case 13:return K('Z');
+        case 16:return K('D');
+        case 17:return K('E');
+        case 18:return K('R');
+        case 19:return K('P');
+        case 20:return K('Z',ModifierKeys::shiftModifier,0);
+        case 21:return K('G');
+        case 23:return K('C');
+        case 24:return K('X');
+        case 25:return K('W',ModifierKeys::altModifier,0);
+        case 26:return K('E',ModifierKeys::altModifier,0);
+        default:return {};
     }
 }
 bool reservedShortcut(const KeyPress& key) const {
@@ -900,6 +971,7 @@ void shortcutSettings() {
     });
     auto safe=Component::SafePointer<ShortcutTable>(panel.get());
     panel->change=[this,safe](int id){
+        if(id==26){setStatus("Alt+E is fixed to cycle the sidebar.");return;}
         const auto prior=shortcuts.contains(id)?shortcuts[id]:defaultShortcut(id);
         editText("Shortcut for "+commandTitles()[id-1],prior.getTextDescription(),[this,safe,id](String input){
             const auto key=KeyPress::createFromDescription(input);
@@ -907,7 +979,7 @@ void shortcutSettings() {
                 setStatus("Invalid or reserved shortcut.");return;
             }
             for(int i=1;i<=commandTitles().size();++i)
-                if(i!=id && (shortcuts.contains(i)?shortcuts[i]:defaultShortcut(i))==key){
+                if(i!=id && commandTitles()[i-1].isNotEmpty() && (shortcuts.contains(i)?shortcuts[i]:defaultShortcut(i))==key){
                     setStatus("Shortcut in use by "+commandTitles()[i-1]);return;
                 }
             shortcuts[id]=key;savePreferences();if(safe)safe->refresh();
@@ -917,8 +989,9 @@ void shortcutSettings() {
     showDialog("Keyboard shortcuts",std::move(panel));
 }
 bool userShortcut(const KeyPress& key,bool tools=false) {
+    if(tools && computerKeys && !key.getModifiers().isAnyModifierKeyDown())return false;
     for(int id=tools?8:1;id<=(tools?commandTitles().size():7);++id) {
-        if((shortcuts.contains(id)?shortcuts[id]:defaultShortcut(id))!=key)continue;
+        if(commandTitles()[id-1].isEmpty() || (shortcuts.contains(id)?shortcuts[id]:defaultShortcut(id))!=key)continue;
         if(id==1)enableLoop();
         if(id==2)recordBtn.onClick();
         if(id==3){if(matrixShown)showMatrix(false);if(!roll.readOnly && recLane<0)roll.quantize();}
@@ -927,30 +1000,41 @@ bool userShortcut(const KeyPress& key,bool tools=false) {
         if(id==6)keyboardBtn.onClick();
         if(id==7)metroBtn.onClick();
         if(tools){
-            if(id>=26){
+            if(id==26){
                 if(!inspectorVisible){inspectorVisible=true;resized();}
                 const std::array<TextButton*,3> tabs{&inspectorTab,&samplePoolTab,&fxTab};
-                tabs[size_t(id-26)]->onClick();
+                tabs[size_t((sidebarPage+1)%3)]->onClick();
                 return true;
             }
+            const bool parameterFocused=roll.hasKeyboardFocus(true) && roll.parameterHasFocus() && !matrixShown;
             if(matrixShown)showMatrix(false);
-            if(id==23)setRollTool(5);
-            if(id==24)setRollTool(Roll::notePitchTool);
-            if(id==25)selectDock(!sampleDockWanted);
-            if((id>=14 && id<=18) || id==22)selectDock(false);
-            if(id==10){editActions(toolsBtn);return true;}
-            if(id>=8 && id<=13){
-                if(id==9)roll.paintNotes=false;
-                if(id==13)roll.zoomOutTool=false;
-                setRollTool(std::array<int,6>{1,0,5,3,2,4}[size_t(id-8)]);
+            switch(id){
+                case 8: case 9: case 16: {
+                    const auto tool=id==8?Roll::ParameterTool::select:id==9?Roll::ParameterTool::pencil:Roll::ParameterTool::erase;
+                    roll.paintNotes=false;
+                    setRollTool(id==8?1:id==9?0:Roll::noteEraserTool);
+                    selectParameterTool(tool,parameterFocused);
+                    break;
+                }
+                case 10:editActions(toolsBtn);break;
+                case 11:setRollTool(3);break;
+                case 12:setRollTool(2);break;
+                case 13:case 20:roll.zoomOutTool=id==20;setRollTool(4);break;
+                case 17:selectDock(false);setParameterMode(!parameterFxMode);break;
+                case 18:selectDock(false);useLastTouchedFx();break;
+                case 19:roll.paintNotes=true;setRollTool(0);break;
+                case 21:
+                    {
+                        const bool next=parameterFocused?!roll.snapParameterTime:!snapEnabled;
+                        roll.snapParameterTime=next;updateParameterSnap();
+                        setGridChoice(gridChoice,next);
+                    }
+                    break;
+                case 23:setRollTool(5);break;
+                case 24:setRollTool(Roll::notePitchTool);break;
+                case 25:selectDock(!sampleDockWanted);break;
+                default:break;
             }
-            if(id>=14 && id<=16)selectParameterTool(Roll::ParameterTool(id-14));
-            if(id==17)setParameterMode(!parameterFxMode);
-            if(id==18)useLastTouchedFx();
-            if(id==19){roll.paintNotes=true;setRollTool(0);}
-            if(id==20){roll.zoomOutTool=true;setRollTool(4);}
-            if(id==21)snapButton.onClick();
-            if(id==22)envelopeSnap.onClick();
         }
         return true;
     }
@@ -1053,7 +1137,7 @@ void contextEdit(int id) {
             }
             if(trackIsLocked())return;
             auto target=track;
-            if(editorTrack==target){pluginWindow.reset();editorTrack=editorEffect=-1;}
+            std::erase_if(pluginWindows,[target](const auto& entry){return entry.first.first==target;});
             engine.removePlugin(target);engine.clearEffects(target);
             project.channels[target]=*clipboardTrack;
             project.channels[target].recordLane=false;project.channels[target].audioMonitor=false;

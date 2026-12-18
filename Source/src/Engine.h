@@ -69,7 +69,8 @@ public:
     void previewSample(std::shared_ptr<Sample>,int first=0,int last=0,int seek=-1,bool editor=false);
     std::atomic<bool> editorPreview{false};
     std::atomic<float> browserProgress{-1.f};
-    std::atomic<bool> browserLoop{false};
+    std::atomic<bool> browserLoop{false}, browserRepeat{false};
+    std::atomic<double> browserBarSeconds{2.};
     std::atomic<float> browserLevel{.6f};
     void preview(int track, int pitch, int velocity, bool on);
     bool playing() const { return running.load(); }
@@ -110,7 +111,7 @@ private:
     int recordLane=-1, written=0, captureFrames=0;
     double takeRate=48000;
     std::shared_ptr<Sample> browserPreview;
-    double previewCursor=0;
+    double previewCursor=0, browserRepeatPhase=0;
     bool previewPaused=false;
     int browserFirst=0,browserLast=0;
     bool micTake=false;

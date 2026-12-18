@@ -4,7 +4,7 @@
 namespace pp {
 class PluginEditorPanel final : public Component, private ComponentListener {
 public:
-    PluginEditorPanel(String name,std::unique_ptr<AudioProcessorEditor> plugin,bool pinned)
+    PluginEditorPanel(String name,std::unique_ptr<AudioProcessorEditor> plugin,bool initiallyPinned)
         : editor(std::move(plugin)), title(std::move(name)) {
         setOpaque(true);
         for(auto* control:{&pin,&power,&settings,&close}) {
@@ -13,22 +13,53 @@ public:
         }
         pin.setTooltip("Keep this editor open when selecting another track");
         pin.setClickingTogglesState(true);
-        pin.setToggleState(pinned,dontSendNotification);
+        pin.setToggleState(initiallyPinned,dontSendNotification);
+        pin.onClick=[this]{
+            if(isOnDesktop())setAlwaysOnTop(pinned());
+            if(pinChanged)pinChanged();
+        };
         power.onClick=[this]{if(togglePower)togglePower();};
         settings.setTooltip("Plug-in settings");
         settings.onClick=[this]{if(openSettings)openSettings(settings);};
         close.setTooltip("Close plug-in editor");
-        close.onClick=[this]{setVisible(false);};
+        close.onClick=[this]{requestedOpen=false;setVisible(false);};
         addAndMakeVisible(view);
         view.setScrollBarThickness(9);
         view.setViewedComponent(editor.get(),false);
         editor->addComponentListener(this);
     }
     ~PluginEditorPanel() override {
+        if(isOnDesktop())removeFromDesktop();
+        setLookAndFeel(nullptr);
         editor->removeComponentListener(this);
         view.setViewedComponent(nullptr,false);
     }
-    std::function<void()> togglePower;
+    std::function<void()> togglePower,pinChanged;
+    void showEditor(){
+        requestedOpen=true;setVisible(true);toFront(true);
+    }
+    void trackSelected(bool selected){
+        setVisible(requestedOpen && (isOnDesktop() || pinned() || selected));
+    }
+    bool detached() const {return isOnDesktop();}
+    void toggleDetached() {
+        finishDrag();
+        if(isOnDesktop()){
+            removeFromDesktop();
+            setAlwaysOnTop(false);
+            if(dockParent){dockParent->addAndMakeVisible(*this);resetPosition();toFront(true);}
+            return;
+        }
+        auto* parent=getParentComponent();
+        if(!parent)return;
+        dockParent=parent;
+        const auto at=getScreenPosition();
+        setLookAndFeel(&getLookAndFeel());
+        parent->removeChildComponent(this);
+        addToDesktop(0);
+        setTopLeftPosition(at);
+        setAlwaysOnTop(pinned());showEditor();
+    }
     std::function<void(Component&)> openSettings;
     bool pinned() const {return pin.getToggleState();}
     void setPowered(bool on) {
@@ -81,14 +112,12 @@ public:
     }
     void mouseDown(const MouseEvent& e) override {
         if(e.y<=header && e.mods.isLeftButtonDown())
-            if(auto* parent=getParentComponent())dragOffset=parent->getLocalPoint(nullptr,e.getScreenPosition())-getPosition();
+            dragOffset=parentPoint(e.getScreenPosition())-getPosition();
     }
     void mouseDrag(const MouseEvent& e) override {
         if(!dragOffset || !e.mouseWasDraggedSinceMouseDown())return;
-        auto* parent=getParentComponent();
-        if(!parent)return;
         dragging=true;
-        const auto destination=parent->getLocalPoint(nullptr,e.getScreenPosition())-*dragOffset;
+        const auto destination=parentPoint(e.getScreenPosition())-*dragOffset;
         const auto at=keepHeaderVisible(destination,workspaceBounds());
         pendingPosition=at;
         if(auto* existing=getParentComponent()){
@@ -98,7 +127,7 @@ public:
             }
             dragOutline->setBounds(getBounds().withPosition(at));
             dragOutline->toFront(false);
-        }
+        }else setTopLeftPosition(at);
     }
     void mouseUp(const MouseEvent&) override {finishDrag();}
 private:
@@ -115,7 +144,12 @@ private:
     };
     std::unique_ptr<DragOutline> dragOutline;
     std::optional<Point<int>> dragOffset,pendingPosition;
-    bool dragging=false;
+    bool dragging=false,requestedOpen=true;
+    Component::SafePointer<Component> dockParent;
+    Point<int> parentPoint(Point<int> screen) const {
+        const auto* parent=getParentComponent();
+        return parent?parent->getLocalPoint(nullptr,screen):screen;
+    }
    #if JUCE_LINUX || JUCE_BSD
     Point<int> hiddenScrollPosition;
    #endif
@@ -145,7 +179,10 @@ private:
         editor->repaint();
     }
     Rectangle<int> workspaceBounds() const {
-        if(!getParentComponent())return {};
+        if(!getParentComponent()){
+            const auto* display=Desktop::getInstance().getDisplays().getDisplayForRect(getScreenBounds());
+            return isOnDesktop() && display?display->userArea.reduced(7):Rectangle<int>{};
+        }
         auto space=getParentComponent()->getLocalBounds().reduced(7);
         space.removeFromTop(72);
         space.removeFromBottom(27);

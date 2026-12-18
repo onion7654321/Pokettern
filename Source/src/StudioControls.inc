@@ -52,8 +52,7 @@ void removeTrack(int index,bool removeSelection=true) {
             if (recLane>=0) finishRecording();
             releaseTypingNotes();
             engine.stop();
-            pluginWindow.reset();
-            editorTrack=-1;
+            pluginWindows.clear();
             ++trackRevision;
             history.clear(); future.clear();
             roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
@@ -138,7 +137,7 @@ void reorderTracks(int lane,int group,int at,int parent) {
         releaseTypingNotes();
         roll.stopAudition();closePianoGenerator();
         engine.stop();
-        pluginWindow.reset();editorTrack=editorEffect=-1;
+        pluginWindows.clear();
         ++trackRevision;
         std::vector<int> running(size_t(project.count));
         std::iota(running.begin(),running.end(),0);
@@ -291,51 +290,55 @@ void trackMenu(int target,Point<int> point) {
     const auto revision=trackRevision;
     const auto& channel=project.channels[target];
     const bool sample=channel.sampleLane;
-    PopupMenu menu,instruments;
-    menu.addItem(80,"Rename");
-    menu.addItem(81,"Delete",project.count>1 && !channel.locked);
-    menu.addItem(84,"Change track colour...");
-    if(!channel.sampleLane)menu.addItem(97,"Change MIDI clip colour...");
+    PopupMenu menu,instruments,state,layout,routing,media;
     const auto batch=trackMask(target);
-    menu.addItem(85,channel.deactivated?"Activate":"Deactivate",true,channel.deactivated);
-    menu.addItem(106,"Mute",true,channel.mute);
-    menu.addItem(107,"Group selected tracks...",std::popcount(batch)>1);
-    const bool grouped=[&]{
-        for(int i=0;i<project.count;++i)if((batch&(TrackMask{1}<<i)) && project.channels[size_t(i)].group>0)return true;
-        return false;
-    }();
-    menu.addItem(108,"Remove from group",grouped);
-    menu.addItem(109,channel.compact?"Expand track height":"Compact track height");
-    menu.addItem(86,"Take note...");
-    menu.addItem(87,"Track info");
-    menu.addItem(88,"Track input / output...");
-    menu.addItem(112,"Routing nodes...");
+    bool locked=false,grouped=false;
+    for(int i=0;i<project.count;++i)if(batch&(TrackMask{1}<<i)){
+        locked|=project.channels[i].locked;
+        grouped|=project.channels[i].group>0;
+    }
+    menu.addItem(80,"Rename");
+    menu.addItem(84,"Track colour...");
+    if(!sample)menu.addItem(97,"MIDI clip colour...");
     menu.addItem(113,"Duplicate track",!channel.locked && !patternData().frozenAudio[target] && project.count<tracks);
-    menu.addItem(89,"Solo",true,channel.solo);
-    menu.addItem(90,"Lock",true,channel.locked);
-    menu.addItem(91,"Record options...");
-    menu.addItem(94,"Show automation");
-    menu.addItem(92,"Sample editor / Record audio");
-    if(sample){
-        menu.addItem(115,"Open copy in external editor...",channel.sample!=nullptr);
-        menu.addItem(93,"Normalize sample",channel.sample!=nullptr);
-        menu.addItem(111,"Gate playback",channel.sample && !channel.sample->edit.loop && !channel.locked && !patternData().frozenAudio[target],channel.gate);
-    }
-    else {
-        takeCommands(menu);
-        menu.addItem(95,patternData().frozenAudio[target]?"Unfreeze":"Freeze",!channel.locked && !channel.deactivated);
-        menu.addItem(96,"Render to Sample track",!channel.locked);
-    }
+    menu.addItem(81,"Delete",project.count>std::popcount(batch) && !locked);
     menu.addSeparator();
-    menu.addItem(83,"Load sample...");
-    {
+    state.addItem(106,"Mute",true,channel.mute);
+    state.addItem(89,"Solo",true,channel.solo);
+    state.addItem(85,channel.deactivated?"Activate":"Deactivate");
+    state.addItem(90,"Lock",true,channel.locked);
+    if(!sample){
+        state.addItem(95,patternData().frozenAudio[target]?"Unfreeze":"Freeze",!channel.locked && !channel.deactivated);
+        state.addItem(96,"Render to Sample track",!channel.locked);
+    }
+    menu.addSubMenu("Track state",state);
+    layout.addItem(107,"Group selected tracks...",std::popcount(batch)>1);
+    layout.addItem(108,"Remove from group",grouped);
+    layout.addItem(109,channel.compact?"Expand track height":"Compact track height");
+    layout.addItem(86,"Take note...");
+    layout.addItem(87,"Track info");
+    menu.addSubMenu("Layout and info",layout);
+    routing.addItem(112,"Routing nodes...");
+    routing.addItem(88,"Track input / output...");
+    routing.addItem(91,"Record options...");
+    menu.addSubMenu("Routing and recording",routing);
+    if(!sample){
         instruments.addItem(82,"Load VST3...");
-        instruments.addSeparator();
         instruments.addItem(100,"Pocket Synth");
         menu.addSubMenu("Add instrument",instruments);
     }
-    menu.addSubMenu("Add effect",effectsMenu(target));
-    menu.addItem(98,"Browse VST effects...");
+    auto effects=effectsMenu(target);
+    effects.addItem(98,"Browse VST effects...");
+    menu.addSubMenu("Add effect",effects);
+    media.addItem(83,"Load sample...");
+    media.addItem(92,"Sample editor / Record audio");
+    if(sample){
+        media.addItem(115,"Open copy in external editor...",channel.sample!=nullptr);
+        media.addItem(93,"Normalize sample",channel.sample!=nullptr);
+        media.addItem(111,"Gate playback",channel.sample && !channel.sample->edit.loop && !channel.locked && !patternData().frozenAudio[target],channel.gate);
+    }else takeCommands(media);
+    media.addItem(94,"Show automation");
+    menu.addSubMenu("Clips and automation",media);
     menu.setLookAndFeel(&theme);
     menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea(Rectangle<int>(point.x,point.y,1,1))
                            .withParentComponent(this),
@@ -390,12 +393,13 @@ void setRollTool(int id) {
     roll.stopAudition();
     roll.tool=id;
     sliceTool.setToggleState(id==5,dontSendNotification);
-    drawTool.setButtonText(roll.paintNotes?"Paint notes":"Draw");
+    drawTool.setButtonText(id==Roll::noteEraserTool?"Erase":roll.paintNotes?"Paint notes":"Draw");
     previewTool.setButtonText(id==2?"Mute":"Preview");
     fit.setButtonText(roll.zoomOutTool?"Zoom out":"Zoom");
     int i=0;
     for(auto* control:std::array<TextButton*,5>{&drawTool,&selectTool,&muteTool,&previewTool,&fit})
         control->setToggleState(i++==id,dontSendNotification);
+    if(id==Roll::noteEraserTool)drawTool.setToggleState(true,dontSendNotification);
     previewTool.setToggleState(id==2 || id==3,dontSendNotification);
     pitchTool.setToggleState(id==Roll::notePitchTool,dontSendNotification);
     roll.repaint();roll.grabKeyboardFocus();
@@ -499,14 +503,15 @@ void initStudio(){
         const String hint=StringArray{"Draw notes. Alt-drag a new note to set its length.",
             "Select notes. Ctrl-drag duplicates. Double right-click snaps a note to the grid.",
             "Mute a selected note","Preview a chord. Use the arrow to switch to Mute."}[id];
-        button(*this,*item,name,[this,id]{setRollTool(id==3 && roll.tool==2?2:id);},hint);
+        button(*this,*item,name,[this,id]{setRollTool(id==3 && roll.tool==2?2:id==0 && roll.tool==Roll::noteEraserTool?Roll::noteEraserTool:id);},hint);
     }
     drawTool.setToggleState(true,dontSendNotification);
     dropdown(drawTool,[this]{
         PopupMenu menu;
-        addToolMenuIcon(menu,1,"Draw","Pencil",!roll.paintNotes);
+        addToolMenuIcon(menu,1,"Draw","Pencil",roll.tool!=Roll::noteEraserTool && !roll.paintNotes);
         addToolMenuIcon(menu,2,"Paint notes","Paint continuously",roll.paintNotes);
-        popup(menu,drawTool,[this](int id){roll.paintNotes=id==2;setRollTool(0);});
+        addToolMenuIcon(menu,3,"Erase","Eraser",roll.tool==Roll::noteEraserTool);
+        popup(menu,drawTool,[this](int id){roll.paintNotes=id==2;setRollTool(id==3?Roll::noteEraserTool:0);});
     });
     dropdown(previewTool,[this]{
         PopupMenu menu;
@@ -533,9 +538,6 @@ void finishRecording(){
     const bool microphone=recIsAudio;recIsAudio=false;
     if(audio) {
         if(track!=t)selectTrack(t);
-        auto& takes=pat.audioTakes[t];
-        if(takes.empty() && pat.recordings[t])takes.push_back(pat.recordings[t]);
-        takes.push_back(audio);
         hasNewRecordings=true;
         showTake=true;sampleDockWanted=true;
         commitAudio(audio,true,false);
@@ -593,7 +595,25 @@ void editActions(Component& anchor) {
         }));
     });
 }
-void showRoute(){if(track>=0)showDialog("Track routing",std::make_unique<Routing>(laneTrack(),[this]{changed();refreshInspector();}));else setStatus("Choose an instrument or sample track for routing.");}
+void showRoute(){
+    if(track<0){setStatus("Choose a track for routing.");return;}
+    auto graph=std::make_unique<Routing>(laneTrack(),[this]{changed();refreshInspector();},
+        [self=Component::SafePointer<Workstation>(this),lane=track,revision=trackRevision](int slot){
+            if(!self || revision!=self->trackRevision)return;
+            if(self->track!=lane)self->selectTrack(lane);
+            const auto& channel=self->laneTrack();
+            if(slot>=fxCount)self->showPlugin(lane,slot-fxCount);
+            else if(slot>=0)self->effectDialog(Effect(slot));
+            else if(channel.sound==Sound::plug)self->showPlugin(lane);
+            else if(isPocketSynth(channel.sound))self->showPocketSynth(lane);
+            else if(channel.sampleLane || self->patternData().recordings[lane])self->openSampleEditor(lane);
+        });
+    auto view=std::make_unique<Viewport>();
+    view->setScrollBarsShown(true,false);
+    view->setSize(graph->getWidth()+view->getScrollBarThickness(),jmin(480,graph->getHeight()));
+    view->setViewedComponent(graph.release(),true);
+    showDialog("Track routing",std::move(view));
+}
 void modules(){
     const int target=inspectorTarget();
     PopupMenu menu;
