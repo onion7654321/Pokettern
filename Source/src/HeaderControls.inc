@@ -74,6 +74,18 @@ void seekTransport(int tick,bool force=false) {
     if(matrixShown)matrix.updateHead(address.pattern,marker-address.start,engine.playing(),false);
     updatePositionDisplay();
 }
+void seekFromRoll(int tick,bool force) {
+    int start=0;
+    if(song && !project.chain.empty()){
+        const auto at=transportAddressAt(currentTransportTick());
+        if(at.pattern==pattern)start=at.start;
+        else for(auto id:project.chain){
+            if(id==pattern)break;
+            start+=project.patterns[size_t(id)].length();
+        }
+    }
+    seekTransport(start+tick,force);
+}
 struct TransportAddress {
     int pattern, start, firstBar;
     Meter meter;
@@ -201,48 +213,41 @@ void metronomeSettings() {
 
 void playbackCommands() {
     PopupMenu m;
-    m.addItem(1,"Play / Pause");m.addItem(2,"Stop");m.addItem(3,"Return to first bar");
-    m.addItem(4,"Loop",true,engine.loopEnabled.load());m.addItem(5,"Follow playhead",true,followBtn.getToggleState());
-    m.addItem(6,"Record selected track",track>=0);m.addSeparator();
-    m.addItem(7,"Metronome",true,engine.clickEnabled.load());m.addItem(8,"Metronome settings...");
-    m.addItem(9,"Play saved pattern chain",!project.chain.empty(),song);m.addItem(10,"Playhead behaviour...");m.addItem(11,"Record options...",track>=0);
+    m.addItem(1,"Play / Pause");m.addItem(2,"Stop");m.addItem(3,"Return to Start");
+    m.addItem(4,"Loop",true,engine.loopEnabled.load());
+    m.addSeparator();
+    m.addItem(9,"Play Pattern Chain",!project.chain.empty(),song);
+    m.addItem(10,"Playhead Settings...");
     popup(m,playbackMenu,[this](int id){
-        if (id==1) togglePlay();
-        if (id==2) stopButton.onClick();
-        if (id==3) {if(recLane>=0)finishRecording();seekTransport(0,true);}
-        if (id==4) loopBtn.onClick();
-        if (id==5) followBtn.onClick();
-        if (id==6) recordBtn.onClick();
-        if (id==7) metroBtn.onClick();
-        if (id==8) metronomeSettings();
-        if (id==9) {
+        if(id==1)togglePlay();
+        if(id==2)stopButton.onClick();
+        if(id==3){if(recLane>=0)finishRecording();seekTransport(0,true);}
+        if(id==4)loopBtn.onClick();
+        if(id==9){
             if(recLane>=0)finishRecording();
             engine.stop();song=!song;marker=0;
             engine.sync(project,pattern,song,true);applyLoop();updatePositionDisplay();
             if(song)togglePlay();
         }
         if(id==10)playbackBehaviour();
-        if(id==11)recordOptions(track);
     });
 }
 
 void viewCommands() {
-    PopupMenu m;
-    m.addItem(1,"Piano roll",true,!matrixShown);m.addItem(2,"Patterns",true,matrixShown);
-    m.addItem(3,"Track panel",true,tracksVisible);m.addItem(4,"Adjustment panel",true,inspectorVisible);
-    m.addItem(5,matrixShown?"Reset pattern zoom":"Fit piano roll");m.addItem(6,"Routing nodes",track>=0);
-    m.addItem(7,"VST3 editor",track>=0 && engine.instance(track));
-    m.addItem(8,"Comparison view...");m.addItem(9,"Zoom in");m.addItem(10,"Zoom out");
-    m.addItem(11,"Show markers",true,roll.showMarkers);m.addItem(12,"Show grid",true,roll.showGrid);
+    PopupMenu m,zoom;
+    m.addItem(3,"Track Panel",true,tracksVisible);m.addItem(4,"Inspector / Browsers",true,inspectorVisible);
+    zoom.addItem(5,matrixShown?"Reset Zoom":"Fit Piano Roll");
+    zoom.addItem(9,"Zoom In");zoom.addItem(10,"Zoom Out");
+    m.addSubMenu("Zoom",zoom);
+    m.addItem(11,"Show Markers",true,roll.showMarkers);
+    if(!matrixShown)m.addItem(12,"Show Grid",true,roll.showGrid);
+    m.addItem(8,"Compare Ideas...");
     popup(m,viewMenu,[this](int id){
-        if(id<=2)showMatrix(id==2);
         if(id==3 || id==4){auto& visible=id==3?tracksVisible:inspectorVisible;visible=!visible;resized();repaint();}
         if(id==5){if(matrixShown)matrixFitButton.triggerClick();else{roll.fit();roll.fitHeight();}}
-        if(id==6)showRoute();
-        if(id==7)showPlugin(track);
         if(id==8)comparison();
         if(id==9||id==10){
-            float ratio=id==9?1.25f:.8f;
+            const float ratio=id==9?1.25f:.8f;
             if(matrixShown)matrix.zoom(ratio);
             else roll.zoom(ratio);
         }

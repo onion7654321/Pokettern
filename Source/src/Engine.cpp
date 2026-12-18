@@ -1244,10 +1244,15 @@ bool Engine::pauseSamplePreview(bool pause){
     previewPaused=pause;
     return true;
 }
-bool Engine::toggleSamplePreview(bool resumeOnly){
+bool Engine::toggleSamplePreview(bool resumeOnly,bool fromEditor){
     const ScopedLock hold(lock);
-    if(!browserPreview)return false;
-    if(!resumeOnly || previewCursor<0){
+    if(!browserPreview || editorPreview!=fromEditor)return false;
+    const bool ended=previewCursor<0 || ((fromEditor || !browserRepeat.load()) && previewCursor>=browserLast);
+    if(!resumeOnly && !previewPaused && !ended){
+        previewPaused=true;
+        return true;
+    }
+    if(!resumeOnly || ended){
         previewCursor=browserFirst;
         browserRepeatPhase=0;
     }
@@ -1650,23 +1655,24 @@ void Engine::audioDeviceIOCallbackWithContext(const float* const* inputs, int in
         const auto level=browserLevel.load();
         const bool repeating=!editorPreview && browserRepeat.load();
         const bool looping=editorPreview?previewPlayback.loop:browserLoop.load();
-        const auto measure=std::max(1.,browserBarSeconds.load()*r.rate);
+        const double barStep=1./std::max(1.,browserBarSeconds.load()*r.rate);
         for(int i=0;previewCursor>=0 && i<count;++i){
-            if(repeating && browserRepeatPhase>=measure){
-                browserRepeatPhase=std::fmod(browserRepeatPhase,measure);
-                previewCursor=browserFirst+browserRepeatPhase*step;
+            if(repeating && browserRepeatPhase>=1.){
+                browserRepeatPhase-=1.;
+                previewCursor=browserFirst;
             }
+            if(repeating)browserRepeatPhase+=barStep;
             if(previewCursor>=browserLast){
-                if(repeating){++browserRepeatPhase;continue;}
-                if(!looping || browserLast<=browserFirst){previewCursor=-1;break;}
+                if(repeating)continue;
+                if(!looping || browserLast<=browserFirst){previewPaused=true;break;}
                 previewCursor=browserFirst+std::fmod(previewCursor-browserFirst,browserLast-browserFirst);
             }
             for(int c=0;c<2;++c)
                 r.device.addSample(c,i,previewPlayback.read(preview,c,previewCursor)*level);
             previewCursor+=step;
-            if(repeating)++browserRepeatPhase;
         }
-        browserProgress=previewCursor>=0 && frames>0?float(previewPlayback.position(previewCursor))/frames:-1.f;
+        if(previewCursor>=0 && frames>0)
+            browserProgress=float(previewPlayback.position(std::min(previewCursor,double(browserLast))))/frames;
     }
     const int toneLength=std::max(1,roundToInt(r.rate*.45));
     if(toneRequest.exchange(false))toneFrames=toneLength;

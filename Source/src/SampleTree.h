@@ -91,7 +91,7 @@ public:
     void paintListBoxItem(int row,Graphics& g,int width,int height,bool highlighted) override {
         if(!valid(row))return;
         const auto& item=rows[size_t(row)];
-        if(highlighted){g.setColour(Colour(0xff365047));g.fillRect(1,0,width-2,height);}
+        if(highlighted){g.setColour(ui::lightTheme?Colour(0xffa7c7c0):Colour(0xff365047));g.fillRect(1,0,width-2,height);}
         const int x=5+std::min(item.depth*14,std::max(0,width/2-22));
         if(item.folder){
             const bool expanded=(valid(row+1) && rows[size_t(row+1)].depth>item.depth);

@@ -7,7 +7,6 @@
 #include "Roll.h"
 #include "PluginEditorPanel.h"
 #include "Brand.h"
-#include "Routing.h"
 #include "VstScan.h"
 #include "Icons.h"
 #include "ImportMatch.h"
@@ -154,7 +153,7 @@ public:
     }
     // Settings use the same embedded typefaces as the editor.
     void drawLabel(Graphics& g,Label& label) override {
-        if(!label.getProperties().contains("fixedTypeface") || label.isBeingEdited()){
+        if(label.isBeingEdited() || (!ui::lightTheme && !label.getProperties().contains("fixedTypeface"))){
             LookAndFeel_V4::drawLabel(g,label);return;
         }
         g.fillAll(label.findColour(Label::backgroundColourId));
@@ -163,6 +162,15 @@ public:
             if(ink==Colour(0xffeff0f2))ink=text;
             if(ink==Colour(0xffabafb7))ink=subtle;
             if(ink==Colour(0xff858991))ink=dim;
+            if(ink==Colour(0xff92d4a4))ink=mint;
+        }
+        if(!label.getProperties().contains("fixedTypeface")){
+            g.setColour(ink.withMultipliedAlpha(label.isEnabled()?1.f:.5f));
+            g.setFont(label.getFont());
+            g.drawFittedText(label.getText(),label.getBorderSize().subtractedFrom(label.getLocalBounds()),
+                             label.getJustificationType(),std::max(1,int(label.getHeight()/label.getFont().getHeight())),
+                             label.getMinimumHorizontalScale());
+            return;
         }
         g.setColour(ink.withMultipliedAlpha(label.isEnabled()?1.f:.5f));
         g.setFont(label.getFont());
@@ -1291,6 +1299,7 @@ private:
     }
     void togglePlay() {
         if(recLane>=0){finishRecording();return;}
+        engine.pauseSamplePreview(true);
         if (engine.playing()) engine.pause();
         else if (!engine.devices.getCurrentAudioDevice()) { setStatus("Choose an output in Settings > Audio."); }
         else {
@@ -1304,6 +1313,7 @@ private:
         theme.applyPalette();
         if(auto* window=findParentComponentOfClass<DocumentWindow>())
             if(auto* palette=dynamic_cast<Theme*>(&window->getLookAndFeel()))palette->applyPalette();
+        sampleList.setColour(ListBox::backgroundColourId,panel);
         sendLookAndFeelChange();
         if(settingsPanel)settingsPanel->sendLookAndFeelChange();
         repaint();
@@ -1763,10 +1773,12 @@ private:
         if(userShortcut(key))return true;
         if (code==KeyPress::spaceKey && !mods.isAltDown()) {
             const bool resume=ctrl || mods.isCtrlDown();
-            if((sidebarPage==1 && sampleOverlay.isShowing()) || engine.editorPreview){
-                if(engine.toggleSamplePreview(resume))return true;
-                if(!engine.editorPreview && poolWaveform.audio){previewPoolSelection();return true;}
+            if(recLane<0 && sampleOverlay.isShowing() && sampleOverlay.hasKeyboardFocus(true)){
+                if(!engine.toggleSamplePreview(resume,false) && poolWaveform.audio)previewPoolSelection();
+                return true;
             }
+            if(recLane<0 && sampleDock.isShowing() && sampleDock.hasKeyboardFocus(true) &&
+               engine.toggleSamplePreview(resume,true))return true;
             if(recLane>=0){finishRecording();return true;}
             if(engine.playing()){if(!resume)engine.pause();}
             else {
@@ -2118,18 +2130,31 @@ private:
             setStatus("Preset sent to plug-in: "+file.getFileName());
         }else setStatus("This preset does not match the plug-in or needs the plug-in's own preset browser.");
     }
+    void closeUnpinnedPluginEditors(PluginEditorPanel* except=nullptr) {
+        for(auto& [slot,window]:pluginWindows)
+            if(window.get()!=except && !window->pinned())window->hideEditor();
+    }
     void showPlugin(int t,int insert=-1) {
         if(!isPositiveAndBelow(t,project.count))return;
         const std::pair<int,int> slot{t,insert};
-        if(const auto found=pluginWindows.find(slot);found!=pluginWindows.end()){found->second->showEditor();return;}
+        if(const auto found=pluginWindows.find(slot);found!=pluginWindows.end()){
+            closeUnpinnedPluginEditors(found->second.get());
+            pocketSynth.reset();synthEditorLane=-1;
+            found->second->showEditor();
+            return;
+        }
         auto* instance=insert<0?engine.instance(t):engine.effectInstance(t,insert);
         if(!instance){setStatus("Plug-in is currently unavailable.");return;}
+        closeUnpinnedPluginEditors();
+        pocketSynth.reset();synthEditorLane=-1;
         auto editor=std::unique_ptr<AudioProcessorEditor>(instance->createEditorIfNeeded());
         if(!editor)editor=std::make_unique<GenericAudioProcessorEditor>(*instance);
         const auto alias=insert>=0?project.channels[size_t(t)].externalEffects[size_t(insert)].name:String{};
         auto window=std::make_unique<PluginEditorPanel>(alias.isNotEmpty()?alias:instance->getName(),std::move(editor),prefs.pinEditors);
         const auto panel=Component::SafePointer<PluginEditorPanel>(window.get());
-        panel->pinChanged=[this,panel,t]{if(panel)panel->trackSelected(track==t);};
+        panel->pinChanged=[this,panel]{
+            if(panel && !panel->pinned())closeUnpinnedPluginEditors(panel.getComponent());
+        };
         panel->togglePower=[this,panel,t,insert]{
             if(!panel)return;
             auto& lane=project.channels[size_t(t)];
@@ -2168,6 +2193,7 @@ private:
     void showPocketSynth(int lane) {
         if(!isPositiveAndBelow(lane,project.count) || !isPocketSynth(project.channels[size_t(lane)].sound))return;
         if(pocketSynth && synthEditorLane==lane){pocketSynth->toFront(true);return;}
+        closeUnpinnedPluginEditors();
         pocketSynth.reset();
         synthEditorLane=lane;
         const auto& channel=project.channels[size_t(lane)];
@@ -2362,13 +2388,14 @@ private:
             });
     }
     void projectMenu() {
-        PopupMenu menu,templateList,copy,imports;
-        menu.addItem(21,"New Empty");
+        PopupMenu menu,templateList,copy,imports,close;
+        menu.addItem(21,"New Project");
         const auto templates=scanPathFile().getSiblingFile("Templates").findChildFiles(File::findFiles,false,"*.pocket");
         for(int i=0;i<templates.size();++i)templateList.addItem(100+i,templates[i].getFileNameWithoutExtension());
-        menu.addSubMenu("New from Template",templateList,!templates.isEmpty());
+        if(!templates.isEmpty())menu.addSubMenu("New from Template",templateList);
         menu.addItem(2,"Open...");
-        menu.addItem(13,"Close this tab");menu.addItem(14,"Close all tabs");
+        close.addItem(13,"This Tab");close.addItem(14,"All Tabs",!documents.empty());
+        menu.addSubMenu("Close",close);
         menu.addSeparator();
         menu.addItem(3,"Save");
         copy.addItem(9,"Save as a Copy...");copy.addItem(10,"Save as Template...");

@@ -129,35 +129,8 @@ bool Pattern::eraseTake(int lane) {
     return true;
 }
 
-void applyMidiGenerator(Notes& phrase,int generator,Random& rng,size_t maxPulses) {
-    if(generator==0){
-        std::stable_sort(phrase.begin(),phrase.end(),[](const Note& a,const Note& b){
-            return std::tie(a.tick,a.key)<std::tie(b.tick,b.key);
-        });
-        for(size_t first=0;first<phrase.size();){
-            size_t end=first+1;
-            while(end<phrase.size() && phrase[end].tick==phrase[first].tick)++end;
-            const int step=jlimit(1,ppq/2,phrase[first].length/int(end-first));
-            for(size_t i=first;i<end;++i){
-                phrase[i].tick+=step*int(i-first);
-                phrase[i].length=step;
-            }
-            first=end;
-        }
-    }else if(generator==1){
-        Notes pulses;
-        for(const auto& note:phrase){
-            for(int at=0;at<note.length && pulses.size()<maxPulses;at+=ppq/2){
-                auto pulse=note;
-                pulse.tick+=at;pulse.length=jmin(ppq/4,note.length-at);
-                pulses.push_back(pulse);
-            }
-            if(pulses.size()>=maxPulses)break;
-        }
-        phrase.swap(pulses);
-    }else if(generator==2){
-        for(auto& note:phrase)note.velocity=jlimit(1,127,note.velocity+rng.nextInt(21)-10);
-    }
+void randomiseNoteVelocity(Notes& notes,Random& rng) {
+    for(auto& note:notes)note.velocity=jlimit(1,127,note.velocity+rng.nextInt(21)-10);
 }
 
 Plan makePlan(const Project& project, int current, bool song,bool renderFrozen) {
@@ -219,9 +192,9 @@ Plan makePlan(const Project& project, int current, bool song,bool renderFrozen) 
                 plan.events.push_back({plan.length+duration,track,0,0,false,8192});
             }
             auto phrase=pattern.lanes[size_t(track)];
-            for(int generator:project.channels[track].generators){
+            if(std::find(project.channels[track].generators.begin(),project.channels[track].generators.end(),2)!=project.channels[track].generators.end()){
                 Random rng(1009+track*31+index);
-                applyMidiGenerator(phrase,generator,rng,32000);
+                randomiseNoteVelocity(phrase,rng);
             }
             if(plan.mpe[track])std::stable_sort(phrase.begin(),phrase.end(),[](const Note& a,const Note& b){return a.tick<b.tick;});
             std::array<int,16> heldUntil{};
@@ -697,7 +670,7 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
         };
         for(int i=0;i<maxSends;++i)t.sends[i]=control("send"+String(i),0.f,1.f,0.f);
         t.synth={control("synthAttack",1,500,5),control("synthRelease",8,2500,67),control("synthTone",0,200,100)};
-        for(auto* gen:c->getChildWithTagNameIterator("generator")){int g=gen->getIntAttribute("id");if(g>=0 && g<=2 && std::find(t.generators.begin(),t.generators.end(),g)==t.generators.end())t.generators.push_back(g);}
+        for(auto* gen:c->getChildWithTagNameIterator("generator")){int g=gen->getIntAttribute("id");if(g==2 && std::find(t.generators.begin(),t.generators.end(),g)==t.generators.end())t.generators.push_back(g);}
         loadMix(*c, t.mix);
         for(auto* item:c->getChildWithTagNameIterator("insertOrder")){
             if(t.insertOrder.size()>=fxCount+maxExternalEffects)break;

@@ -44,47 +44,20 @@ int smokeTest(const File& folder, const File& plugin) {
         Pattern idea{"Piano tools",4,{}};
         idea.timeSignatures[1]={3,4};
         idea.lanes[0]={{0,ppq,60,96},{0,ppq,64,94},{0,ppq,67,100},{ppq/4,ppq/4,69,88},{790,14,72,80}};
-        const auto original=idea.lanes[0];
         const std::set<size_t> chord{0,1,2};
-        const PianoToolContext context{idea,chord,0,48,120.};
+        const PianoToolContext context{idea,chord,0,120.};
         PianoToolOptions options;
-        options.chords.bars=2;options.chords.variation=0;
         const auto contains=[](const Notes& notes,int tick,int key,int length){
             return std::any_of(notes.begin(),notes.end(),[=](const Note& n){return n.tick==tick && n.key==key && n.length==length;});
         };
-        const auto generated=makePianoToolDraft(PianoTool::chords,options,context);
-        check(generated.changed && generated.chordNames==StringArray{"C","G"}
-              && contains(generated.notes,0,60,48) && contains(generated.notes,790,72,14)
-              && std::any_of(generated.notes.begin(),generated.notes.end(),[](const Note& n){return n.tick==432;})
-              && idea.lanes[0]==original,
-              "Chord preview respects the playhead, mixed meters and the notes outside its range");
-        options.chords.voices=5;options.chords.octave=7;
-        const auto extended=makePianoToolDraft(PianoTool::chords,options,context);
-        check(extended.changed && std::all_of(extended.notes.begin(),extended.notes.end(),[](const Note& n){
-                return isPositiveAndBelow(n.key,128);
-              }),"Extended high chords retain valid MIDI pitches through voice leading");
         options.selectedOnly=true;
-        options.arpeggio.octaves=1;options.arpeggio.gate=50;options.arpeggio.steps.fill(100);
-        const auto arp=makePianoToolDraft(PianoTool::arpeggiator,options,context);
-        check(arp.changed && contains(arp.notes,0,60,12) && contains(arp.notes,24,64,12)
-              && contains(arp.notes,48,67,12) && contains(arp.notes,24,69,24),
-              "Arpeggiator previews the selected chord with its rate and gate");
         const auto chop=makePianoToolDraft(PianoTool::chop,options,context);
         check(chop.changed && contains(chop.notes,0,60,22) && contains(chop.notes,24,60,22)
               && contains(chop.notes,24,69,24),
               "Chop cuts selected notes and leaves the notes outside the selection alone");
-        options.span.low=36;options.span.high=59;options.span.overflow=0;
-        const auto span=makePianoToolDraft(PianoTool::span,options,context);
-        check(span.changed && contains(span.notes,0,48,96) && contains(span.notes,0,52,96)
-              && contains(span.notes,24,69,24),
-              "Span folds out-of-range pitches by octave and keeps unselected notes");
         const auto strum=makePianoToolDraft(PianoTool::strum,options,context);
         check(strum.changed && contains(strum.notes,8,64,88) && contains(strum.notes,15,67,81),
               "Strum converts milliseconds at pattern tempo and preserves original ends");
-        options.selectedOnly=false;
-        const auto swing=makePianoToolDraft(PianoTool::swing,options,context);
-        check(swing.changed && contains(swing.notes,28,69,24) && contains(swing.notes,790,72,14),
-              "Swing shifts an offbeat and keeps freely timed notes when grid-only is on");
     }
     {
         Project expression;
@@ -325,6 +298,32 @@ int smokeTest(const File& folder, const File& plugin) {
         editor.setParameterTool(Roll::ParameterTool::erase);
         gesture(position(65,8000),position(340,8000));
         check(automation.viewEnvelope(0,pitch).points.empty(),"One fast erase stroke removes every crossed point");
+    }
+    {
+        Pattern timeline{"Paste at playhead",2,{}};
+        timeline.lanes[0]={{12,24,60,94},{48,16,65,90}};
+        Roll editor;
+        editor.setSize(900,500);
+        editor.view(&timeline,0,0,0);
+        int playhead=192;
+        editor.pastePosition=[&]{return playhead;};
+        editor.pasteFinished=[&](int tick){playhead=tick;};
+        editor.selectAll();
+        editor.copy();editor.paste();
+        check(playhead==244 && std::any_of(timeline.lanes[0].begin(),timeline.lanes[0].end(),
+             [](const Note& n){return n.tick==192 && n.key==60;}),
+             "Note paste starts at the playhead and advances to the last note end");
+        const EnvelopeTarget pitch{1,{}};
+        timeline.setEnvelope(0,pitch,{{{36,7200},{72,9400}},{}});
+        editor.showEnvelope(pitch);
+        editor.setParameterTool(Roll::ParameterTool::select);
+        editor.automationChanged=[&](const EnvelopeTarget& target,AutomationCurve data){timeline.setEnvelope(0,target,std::move(data));};
+        editor.keyPressed(KeyPress('A',ModifierKeys::commandModifier,0));
+        editor.keyPressed(KeyPress('C',ModifierKeys::commandModifier,0));
+        editor.keyPressed(KeyPress('V',ModifierKeys::commandModifier,0));
+        const auto copied=timeline.viewEnvelope(0,pitch);
+        check(playhead==280 && copied.points.contains(244) && copied.points.contains(280),
+              "Envelope paste starts at the playhead and advances to the final pasted point");
     }
     auto& phrase=empty.patterns[0];phrase.numerator=3;phrase.lanes[0]={{0,96,60,110},{96,96,64,100,true}};phrase.bends[0][24]=10000;
     auto meterPlan=makePlan(empty,0,false);check(meterPlan.length==2*3*ppq && meterPlan.spans.front().num==3,"Three-four pattern length");

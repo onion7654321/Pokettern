@@ -11,7 +11,7 @@ public:
             control->getProperties().set("smallIcon",true);
             addAndMakeVisible(*control);
         }
-        pin.setTooltip("Keep this editor open when selecting another track");
+        pin.setTooltip("Keep this editor open beside other plug-ins");
         pin.setClickingTogglesState(true);
         pin.setToggleState(initiallyPinned,dontSendNotification);
         pin.onClick=[this]{
@@ -22,7 +22,7 @@ public:
         settings.setTooltip("Plug-in settings");
         settings.onClick=[this]{if(openSettings)openSettings(settings);};
         close.setTooltip("Close plug-in editor");
-        close.onClick=[this]{requestedOpen=false;setVisible(false);};
+        close.onClick=[this]{hideEditor();};
         addAndMakeVisible(view);
         view.setScrollBarThickness(9);
         view.setViewedComponent(editor.get(),false);
@@ -36,10 +36,11 @@ public:
     }
     std::function<void()> togglePower,pinChanged;
     void showEditor(){
-        requestedOpen=true;setVisible(true);toFront(true);
+        setVisible(true);toFront(true);
     }
+    void hideEditor(){setVisible(false);}
     void trackSelected(bool selected){
-        setVisible(requestedOpen && (isOnDesktop() || pinned() || selected));
+        if(!selected && !pinned())hideEditor();
     }
     bool detached() const {return isOnDesktop();}
     void toggleDetached() {
@@ -144,7 +145,7 @@ private:
     };
     std::unique_ptr<DragOutline> dragOutline;
     std::optional<Point<int>> dragOffset,pendingPosition;
-    bool dragging=false,requestedOpen=true;
+    bool dragging=false;
     Component::SafePointer<Component> dockParent;
     Point<int> parentPoint(Point<int> screen) const {
         const auto* parent=getParentComponent();

@@ -67,7 +67,6 @@ void Roll::showParameterDrag(Point<int> at,String label) {
 }
 void Roll::copyEnvelope() {
     if(!pattern)return;
-    parameterPastePointer.reset();
     if(hasVelocityLane()){
         velocityClipboard.clear();
         int first=envelopeArea.valid()?envelopeArea.start:length();
@@ -104,14 +103,6 @@ void Roll::copyEnvelope() {
     clipboardKind=4;
     if(onHint && !envelopeClipboard.points.empty())onHint("Parameter values copied.");
 }
-void Roll::pasteEnvelopeAtPointer() {
-    const auto at=getMouseXYRelative();
-    int tick=cursor;
-    if(parameterPastePointer && *parameterPastePointer==at)tick=parameterPasteEnd;
-    else if(velocityArea().contains(at) || grid().contains(at))tick=envelopeTick(at.x,ModifierKeys::getCurrentModifiers());
-    pasteEnvelope(tick);
-}
-
 void Roll::pasteEnvelope(int tick) {
     if(!pattern || readOnly || !isPositiveAndBelow(tick,length()))return;
     if(hasVelocityLane()){
@@ -119,13 +110,13 @@ void Roll::pasteEnvelope(int tick) {
         std::map<std::pair<int,int>,int> values;
         for(const auto& value:velocityClipboard)values[{tick+value.tick,value.key}]=value.value;
         auto old=notes();
-        for(auto& n:notes())if(const auto it=values.find({noteParameterTick(n),n.key});it!=values.end())
+        int end=-1;
+        for(auto& n:notes())if(const auto it=values.find({noteParameterTick(n),n.key});it!=values.end()){
             (releaseVelocity()?n.releaseVelocity:n.velocity)=jlimit(releaseVelocity()?0:1,127,it->second);
+            end=std::max(end,it->first.first);
+        }
         edited(std::move(old));
-        int end=0;for(const auto& value:velocityClipboard)end=std::max(end,value.tick+1);
-        parameterPastePointer=getMouseXYRelative();parameterPasteEnd=std::min(length(),tick+end);
-        cursor=anchor=parameterPasteEnd;
-        repaint();
+        if(end>=0)advanceAfterPaste(end);
         return;
     }
     if(!hasEnvelope() || clipboardKind!=4 || envelopeClipboard.points.empty())return;
@@ -138,10 +129,10 @@ void Roll::pasteEnvelope(int tick) {
     envelopeSelection.clear();
     for(auto it=curve.points.lower_bound(tick);it!=curve.points.end() && it->first<envelopeArea.end;++it)
         envelopeSelection.insert(it->first);
-    parameterPastePointer=getMouseXYRelative();parameterPasteEnd=envelopeArea.end;
-    cursor=anchor=parameterPasteEnd;
+    const int end=envelopeSelection.empty()?-1:*envelopeSelection.rbegin();
     commitEnvelope(std::move(curve));
-    repaint();
+    if(end>=0)advanceAfterPaste(end);
+    repaint(velocityArea());
 }
 void Roll::selectAllParameterPoints(){
     if(!pattern)return;
@@ -467,12 +458,16 @@ void Roll::dragEnvelope(const MouseEvent& e) {
         int offset=valueAtY(e.y)-valueAtY(start.y);
         const auto old=envelopeBefore.points.find(grabbedPoint);
         if(old!=envelopeBefore.points.end() && vertical){
-            const double units=parameterValueSteps>1?std::min(16383,parameterValueSteps)-1:
-                target.builtin==3?48.:target.builtin==2?200.:target.builtin==1?16383.:100.;
             const int step=e.mods.isShiftDown()?2:1;
-            const auto base=std::round(old->second*units/envelopeValueMax);
-            const auto next=base+std::round(offset*units/(envelopeValueMax*step))*step;
-            offset=roundToInt(next*envelopeValueMax/units)-old->second;
+            const int raw=legalEnvelopeValue(old->second+offset);
+            const auto native=target.builtin==4 && parameterValueSteps<=1 && snapPluginPoint
+                ?snapPluginPoint(target,old->second,raw,step):std::nullopt;
+            const double factor=parameterValueSteps>1?(std::min(16383,parameterValueSteps)-1)/double(envelopeValueMax):
+                target.builtin==3?24./8192.:target.builtin==2?100./8192.:target.builtin==1?1.:100./envelopeValueMax;
+            const double zero=target.builtin>=1 && target.builtin<=3?8192.:0.;
+            const auto origin=std::round((old->second-zero)*factor);
+            const auto value=origin+step*std::round(((raw-zero)*factor-origin)/step);
+            offset=legalEnvelopeValue(native.value_or(roundToInt(zero+value/factor)))-old->second;
         }
         moveEnvelopePoints(ticks,offset);
         if(old!=envelopeBefore.points.end())showParameterDrag(e.getPosition(),envelopePointText(legalEnvelopeValue(old->second+offset)));
@@ -538,7 +533,7 @@ void Roll::envelopeMenu(const MouseEvent& e){
             if(!safe || safe->editGesture!=gesture || id==0 || safe->readOnly)return;
             if(id>=2 && id<=7){safe->editEnvelope(EnvelopeCommand(id-2));return;}
             if(id==12){safe->copyEnvelope();return;}
-            if(id==13){safe->pasteEnvelope(tick);return;}
+            if(id==13){safe->pasteEnvelope(safe->pastePosition?safe->pastePosition():tick);return;}
             if(id==14){
                 safe->selectAllParameterPoints();
                 return;
@@ -603,7 +598,7 @@ void Roll::velocityMenu(const MouseEvent& e) {
                 if(!safe->envelopeArea.valid() && safe->selection.empty() && index>=0)safe->selection={size_t(index)};
                 safe->copyEnvelope();
             }
-            if(id==4)safe->pasteEnvelope(at);
+            if(id==4)safe->pasteEnvelope(safe->pastePosition?safe->pastePosition():at);
             if(id==5)safe->selectAllParameterPoints();
             if(id==6){safe->envelopeArea={};safe->armEnvelopeArea=false;safe->repaint(safe->velocityArea());}
         });

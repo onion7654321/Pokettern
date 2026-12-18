@@ -100,7 +100,7 @@ private:
     TextButton edit,defaults;
     int getNumRows() override {return int(rows.size());}
     void paintRowBackground(Graphics& g,int row,int,int,bool selected) override {
-        g.fillAll(selected?Colour(0xff394c35):row%2?ui::panel:Colour(0xff292b2d));
+        g.fillAll(selected?(ui::lightTheme?Colour(0xffb2cbb4):Colour(0xff394c35)):row%2?ui::panel:ui::surface(0xff292b2d));
     }
     void paintCell(Graphics& g,int row,int column,int w,int h,bool) override {
         if(!isPositiveAndBelow(row,getNumRows()))return;

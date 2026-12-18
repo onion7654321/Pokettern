@@ -360,7 +360,7 @@ void Roll::paint(Graphics& g) {
             const int right=i+1==regions.size()?length():regions[i+1].first;
             const float x0=std::max(float(keys),xAt(left)),x1=std::min(float(a.getRight()),xAt(right));
             if(x1<=x0)continue;
-            g.setColour(ui::lightTheme?Colour(0xffd9d0ef):Colour(highContrast?0xff403c53:0xff353142));
+            g.setColour(ui::lightTheme?Colour(0xffc1b6d5):Colour(highContrast?0xff403c53:0xff353142));
             g.fillRect(x0,float(y),x1-x0,float(h));
         }
         if(showGrid) {
@@ -511,14 +511,15 @@ void Roll::paint(Graphics& g) {
                 const bool selected=!generatorPreview && selection.contains(index);
                 auto fill=n.muted?dim:generatorPreview?Colour(0xff80cbaf):selected?Colour(0xffffdf8c):rollColour;
                 g.setColour(fill); g.fillRoundedRectangle(rect,3.f);
-                g.setColour(selected ? text : rollColour.brighter(.16f));
+                const auto ink=ui::inkOn(fill);
+                g.setColour(ui::lightTheme?fill.darker(.65f):selected?text:rollColour.brighter(.16f));
                 g.drawRoundedRectangle(rect,3.f,selected?1.3f:.65f);
                 if (rect.getWidth()>27.f && tool!=notePitchTool) {
-                    g.setColour(Colour(0xff242730));g.setFont(font(10.5f,true));
+                    g.setColour(ink);g.setFont(font(10.5f,true));
                     g.drawText(noteName(n.key),rect.reduced(8,0),Justification::centredLeft,false);
                 }
                 if(rect.getWidth()>17.f && rect.getHeight()>8.f && (selected || guide==n.key)){
-                    g.setColour(Colour(0xff242730).withAlpha(.45f));
+                    g.setColour(ink.withAlpha(.45f));
                     for(float x:{rect.getX()+4.f,rect.getRight()-4.f})
                         g.drawVerticalLine(roundToInt(x),rect.getY()+3.f,rect.getBottom()-3.f);
                 }
@@ -529,7 +530,7 @@ void Roll::paint(Graphics& g) {
                 if(!rect.intersects(noteClip))continue;
                 g.setColour(Colour(0xffbe665f));g.fillRoundedRectangle(rect,3.f);
                 g.setColour(Colour(0xfff4c5b7));g.drawRoundedRectangle(rect,3.f,1.f);
-                if(rect.getWidth()>28){g.setFont(font(10.5f,true));g.drawText(noteName(note.key),rect.reduced(5,0),Justification::centredLeft);}
+                if(rect.getWidth()>28){g.setColour(ui::inkOn(Colour(0xffbe665f)));g.setFont(font(10.5f,true));g.drawText(noteName(note.key),rect.reduced(5,0),Justification::centredLeft);}
             }
         }
         if(dirty.intersects(v)){
@@ -939,15 +940,21 @@ void Roll::applyVelocity(Point<int> from,Point<int> to,const ModifierKeys& mods,
         return jlimit(minimum,127,roundToInt((v.getBottom()-6-y)*127./(v.getHeight()-17)));
     };
     const auto valueOf=[&](Note& note)->int&{return releaseVelocity()?note.releaseVelocity:note.velocity;};
+    const auto draggedValue=[&](size_t index){
+        const auto value=velocityAt(float(to.y));
+        if(!mods.isShiftDown() || !(mods.isCtrlDown() || mods.isCommandDown()) || index>=before.size())return value;
+        const int origin=releaseVelocity()?before[index].releaseVelocity:before[index].velocity;
+        return jlimit(minimum,127,origin+2*roundToInt((value-origin)/2.));
+    };
     if(grabbedVelocity>=0){
         auto& value=valueOf(notes()[size_t(grabbedVelocity)]);
-        const auto next=velocityAt(float(to.y));
+        const auto next=draggedValue(size_t(grabbedVelocity));
         if(value==next)return;
         value=next;
         showParameterDrag(to,String(value));
     }else if(parameterTool==ParameterTool::select){
-        for(auto i:selection)valueOf(notes()[i])=velocityAt(float(to.y));
-        if(!selection.empty())showParameterDrag(to,String(velocityAt(float(to.y))));
+        for(auto i:selection)valueOf(notes()[i])=draggedValue(i);
+        if(!selection.empty())showParameterDrag(to,String(draggedValue(*selection.begin())));
     }else{
         const auto [lo,hi]=std::minmax(from.x,to.x);
         const bool erasing=reset || parameterTool==ParameterTool::erase;
@@ -1246,16 +1253,26 @@ void Roll::copy(bool withParameters) {
         if(onHint)onHint("Notes and Parameter values copied.");
     }
 }
-void Roll::paste() {
+void Roll::advanceAfterPaste(int tick) {
+    cursor=anchor=jlimit(0,length()-1,tick);
+    if(pasteFinished)pasteFinished(cursor);
+    else playhead(cursor);
+    repaint();
+}
+void Roll::paste(int destination) {
     if (!pattern || clipboard.empty() || readOnly) return;
+    const int at=destination>=0?destination:pastePosition?pastePosition():anchor;
+    if(!isPositiveAndBelow(at,length()))return;
+    int end=-1;
     auto old=notes();
     auto composite=noteParameterClipboard && pasteNoteParameters?std::optional<Take>(pattern->currentTake(lane)):std::nullopt;
     selection.clear();
     for (const auto& src : clipboard) {
-        auto n=src; n.tick+=anchor;
+        auto n=src; n.tick+=at;
         if (n.tick>=length() || notes().size()>=8000) continue;
         if(n.tick+n.length>length())n=sliceNote(n,n.tick,length());
         if(lockScale)n.key=scaleKey(n.key,n.tick);
+        end=std::max(end,n.tick+n.length);
         selection.insert(notes().size());
         notes().push_back(std::move(n));
     }
@@ -1263,8 +1280,9 @@ void Roll::paste() {
     if(composite && !selection.empty()){
         compactNotes();
         edited(notes());
-        pasteNoteParameters(std::move(*composite),*noteParameterClipboard,anchor,noteClipboardDuration);
+        pasteNoteParameters(std::move(*composite),*noteParameterClipboard,at,noteClipboardDuration);
     }else edited(std::move(old));
+    if(end>=0)advanceAfterPaste(end);
 }
 void Roll::erase() {
     if (!pattern || selection.empty()) return;
@@ -1281,7 +1299,7 @@ void Roll::duplicate() {
         const auto [origin,step]=gridAt(anchor);
         anchor=alignGrid(anchor+step-1,origin,step,false);
     }
-    paste();
+    paste(anchor);
 }
 void Roll::editNotes(NoteCommand command,NoteEditOptions options) {
     if(!pattern || readOnly)return;
@@ -1394,10 +1412,10 @@ bool Roll::keyPressed(const KeyPress& key) {
             return true;
         }
         if(ch=='c'){copyEnvelope();return true;}
-        if(ch=='v'){pasteEnvelopeAtPointer();return true;}
+        if(ch=='v' && (clipboardKind==4 || clipboardKind==0)){pasteEnvelope(pastePosition?pastePosition():cursor);return true;}
     }
     if(ctrl && !shift && !mods.isAltDown() && ch=='v' && (clipboardKind==4 || clipboardKind==0)){
-        pasteEnvelopeAtPointer();return true;
+        pasteEnvelope(pastePosition?pastePosition():cursor);return true;
     }
     if(ctrl && shift && ch=='c' && !selection.empty()){copy(true);return true;}
     if (code==KeyPress::escapeKey) {

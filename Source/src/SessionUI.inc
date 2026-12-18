@@ -48,18 +48,18 @@ public:
         return jlimit(0,audio->audio.getNumSamples(),roundToInt((x-5)*double(audio->audio.getNumSamples())/std::max(1,getWidth()-10)));
     }
     void mouseDown(const MouseEvent& event) override {
+        grabKeyboardFocus();
         if(!audio)return;
         seeking=event.mods.isPopupMenu();
         if(seeking){if(seek)seek(position(event.x));return;}
-        grabKeyboardFocus();
         if(event.getNumberOfClicks()>1){clearRange();if(rangeChanged)rangeChanged();return;}
-        anchor=position(event.x);first=last=anchor;repaint();
+        anchor=position(event.x);
     }
     void mouseDrag(const MouseEvent& event) override {
-        if(!audio || !event.mods.isLeftButtonDown())return;
+        if(!audio || !event.mods.isLeftButtonDown() || !event.mouseWasDraggedSinceMouseDown())return;
         const auto next=position(event.x);first=std::min(anchor,next);last=std::max(anchor,next);repaint();
     }
-    void mouseUp(const MouseEvent&) override {if(!seeking && rangeChanged)rangeChanged();seeking=false;}
+    void mouseUp(const MouseEvent& event) override {if(!seeking && event.mouseWasDraggedSinceMouseDown() && rangeChanged)rangeChanged();seeking=false;}
     std::shared_ptr<Sample> material() const {
         if(!audio || !hasRange())return audio;
         WavAudioFormat wave;
@@ -88,7 +88,7 @@ public:
             g.fillRect(xAt(first),float(wave.getY()),xAt(last)-xAt(first),float(wave.getHeight()));
         }
         g.setColour(ui::line);g.drawHorizontalLine(roundToInt(mid),1,float(getWidth()));
-        g.setColour(Colour(0xff8fcb78));
+        g.setColour(ui::lightTheme?ui::mint:Colour(0xff8fcb78));
         for(int pixel=0;pixel<wave.getWidth();++pixel){
             const int count=int(audio->waveform.size());
             const int a=pixel*count/wave.getWidth(),b=std::max(a+1,(pixel+1)*count/wave.getWidth());
@@ -142,6 +142,7 @@ void initPanels() {
     button(*this,inspectorTab,"Track Inspector",[this]{sidebarPage=0;resized();repaint();});
     button(*this,samplePoolTab,"Sample Pool",[this]{
         if(sidebarPage!=1){sidebarPage=1;if(!poolScanning && !poolIndexed)refreshSamplePool();resized();repaint();}
+        if(sampleList.isShowing())sampleList.grabKeyboardFocus();
     });
     button(*this,fxTab,"FX Browser",[this]{openFxBrowser();},"Browse and manage VST3 instruments and effects");
     for(auto* tab:{&inspectorTab,&samplePoolTab,&fxTab})tab->getProperties().set("solid",true);
@@ -194,6 +195,7 @@ void initPanels() {
         if(!engine.devices.getCurrentAudioDevice()){setStatus("Choose an output in Settings > Audio.");return;}
         poolQueued=false;
         const bool within=w.hasRange() && frame>=w.first && frame<w.last;
+        updatePoolRepeatTiming();
         engine.previewSample(w.audio,within?w.first:0,within?w.last:0,frame);
         setStatus("Preview at "+String(frame/w.audio->rate,3)+" s");
     };
@@ -231,10 +233,10 @@ void initPanels() {
         if(row!=sampleList.getSelectedRow())sampleList.selectRow(row);
         if(poolWaveform.audio)previewPoolSelection();else poolQueued=true;
     };
-    button(sampleOverlay,sampleListen,"Play",[this]{previewPoolSelection();},"Preview sample or waveform selection");
-    button(sampleOverlay,sampleStop,"Stop",[this]{poolQueued=false;engine.pauseSamplePreview(true);},"Pause sample preview. Ctrl+Space resumes.");
-    button(sampleOverlay,poolLoop,"Loop",[this]{setSamplePreviewMode(1);},"Loop the sample selection.");
-    button(sampleOverlay,poolRepeat,"Repeat",[this]{setSamplePreviewMode(2);},"Retrigger once per bar at the pattern tempo and time signature.");
+    button(sampleOverlay,sampleListen,"Play",[this]{sampleList.grabKeyboardFocus();previewPoolSelection();},"Preview sample or waveform selection");
+    button(sampleOverlay,sampleStop,"Stop",[this]{sampleList.grabKeyboardFocus();poolQueued=false;engine.pauseSamplePreview(true);},"Pause sample preview. Ctrl+Space resumes.");
+    button(sampleOverlay,poolLoop,"Loop",[this]{sampleList.grabKeyboardFocus();setSamplePreviewMode(1);},"Loop the sample selection.");
+    button(sampleOverlay,poolRepeat,"Repeat",[this]{sampleList.grabKeyboardFocus();setSamplePreviewMode(2);},"Retrigger once per bar at the pattern tempo and time signature.");
     slider(sampleOverlay,sampleVolume,-60,0,.1," dB",[this](float db){
         engine.browserLevel=Decibels::decibelsToGain(db,-60.f);updatePoolLevel();
     });
@@ -425,8 +427,11 @@ void refreshSamplePool() {
     }));
 }
 void updatePoolRepeatTiming() {
-    const auto measure=patternData().meterAt(currentLane(),std::min(marker,patternData().length()-1)).second.measure();
-    engine.browserBarSeconds=60.*measure/(ppq*patternData().tempo(project.bpm));
+    const auto tick=currentTransportTick();
+    const auto location=transportAddressAt(tick);
+    const auto& active=project.patterns[size_t(location.pattern)];
+    const auto meter=active.meterForBar(active.barAt(tick-location.start));
+    engine.browserBarSeconds=60.*meter.measure()/(ppq*active.tempo(project.bpm));
 }
 void setSamplePreviewMode(int mode) {
     const bool loop=mode==1 && !engine.browserLoop;
@@ -434,7 +439,10 @@ void setSamplePreviewMode(int mode) {
     engine.browserLoop=loop;engine.browserRepeat=repeat;
     poolLoop.setToggleState(loop,dontSendNotification);
     poolRepeat.setToggleState(repeat,dontSendNotification);
-    if(repeat)updatePoolRepeatTiming();
+    if(repeat){
+        updatePoolRepeatTiming();
+        if(poolWaveform.audio && !engine.editorPreview && engine.browserProgress.load()>=0.f)previewPoolSelection();
+    }
 }
 void previewPoolSelection() {
     if(!poolWaveform.audio){setStatus("Select a readable sample first.");return;}
@@ -574,6 +582,31 @@ String formatParameterPoint(const EnvelopeTarget& target,int value) {
         return engine.formatParameter(currentLane(),info,false).value;
     }
     return String(value);
+}
+std::optional<int> snapPluginEnvelopePoint(const EnvelopeTarget& target,int origin,int value,int step) {
+    if(!automationParameter || automationParameter->key!=target.fx)return {};
+    const auto read=[&](int amount){
+        auto info=*automationParameter;
+        info.value=amount;
+        return engine.formatParameter(currentLane(),info,false).value.trim();
+    };
+    const auto numeric=[](const String& display)->std::optional<double>{
+        const auto number=display.initialSectionContainingOnly("+-0123456789.");
+        if(!number.containsAnyOf("0123456789"))return {};
+        return number.getDoubleValue();
+    };
+    const auto from=numeric(read(origin));
+    const auto display=read(value);
+    const auto to=numeric(display);
+    if(!from || !to)return {};
+    const auto base=std::round(*from);
+    const auto rounded=base+step*std::round((*to-base)/step);
+    if(!std::isfinite(rounded))return {};
+    const auto suffix=display.substring(display.initialSectionContainingOnly("+-0123456789.").length());
+    const auto result=engine.parameterValueForText(currentLane(),*automationParameter,String(rounded,0)+suffix);
+    if(!result)return {};
+    const auto confirmed=numeric(read(*result));
+    return confirmed && std::abs(*confirmed-rounded)<.51?result:std::nullopt;
 }
 void requestParameterPoint(const EnvelopeTarget& target,int value,std::function<void(int)> insert) {
     const auto revision=trackRevision;
@@ -1154,6 +1187,11 @@ void contextEdit(int id) {
             updateTake();return;
         }
         if(id==3 || id==4 || id==5 || id==6 || id==7)return;
+    }
+    if(!matrixShown && roll.parameterHasFocus() && (id==3 || id==4 || id==5 || id==7)){
+        roll.keyPressed(id==7?KeyPress(KeyPress::deleteKey):
+                        KeyPress(id==3?'X':id==4?'C':'V',ModifierKeys::commandModifier,0));
+        return;
     }
     if(id==3 || id==4) roll.copy();
     if(id==3 || id==7) roll.erase();

@@ -1,7 +1,7 @@
 InspectorSection inspectorEffects{"Effects"};
 InspectorMeter inspectorMeter;
 std::array<InspectorInsertRow,fxCount+maxExternalEffects> inspectorInsertRows;
-TextButton inspectorMute,inspectorSolo,inspectorMonitor,inspectorArm,inspectorNodes;
+TextButton inspectorMute,inspectorSolo,inspectorMonitor,inspectorArm;
 ComboBox inspectorInput,inspectorOutput,inspectorSend;
 Label routeInLabel,routeOutLabel,sendLabel;
 Slider sendAmount;
@@ -75,8 +75,6 @@ void inspectorControls() {
         control->getProperties().set("inspectorButton",true);
     }
 
-    button(inspector,inspectorNodes,"Routing nodes",[this]{showRoute();},"Open track routing nodes");
-    inspectorNodes.getProperties().set("smallIcon",true);
     label(inspector,panLabel,"Pan",11,subtle);
     label(inspector,widthLabel,"Stereo",11,subtle);
     slider(inspector,gain,-60,12,.1," dB",[this](float value){const int t=inspectorTarget();mix(t).gain=value;mixChanged(t);});
@@ -430,10 +428,8 @@ void placeInspector() {
     int next=mixArea.getBottom()+14;
     for(auto* c:std::array<Component*,4>{&inspectorInput,&inspectorOutput,&routeInLabel,&routeOutLabel})
         c->setVisible(active);
-    inspectorNodes.setVisible(active);
     if(active){
         auto input=row(next,28),output=row(next+33,28);
-        inspectorNodes.setBounds(output.removeFromRight(27).reduced(1));
         routeInLabel.setBounds(input.removeFromLeft(26));routeOutLabel.setBounds(output.removeFromLeft(26));
         inspectorInput.setBounds(input);inspectorOutput.setBounds(output);
         next+=77;

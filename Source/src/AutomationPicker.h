@@ -10,18 +10,18 @@ public:
         setSize(536,435);
         addAndMakeVisible(filter);
         filter.setFont(ui::font(13.f));
-        filter.setTextToShowWhenEmpty("Search plug-in or parameter",Colour(0xff9fa4af));
+        filter.setTextToShowWhenEmpty("Search plug-in or parameter",ui::dim);
         filter.onTextChange=[this]{applyFilter();};
         filter.onReturnKey=[this]{choose(list.getSelectedRow());};
         addAndMakeVisible(list);
         list.setRowHeight(32);
-        list.setColour(ListBox::backgroundColourId,Colour(0xff1d1e21));
+        list.setColour(ListBox::backgroundColourId,ui::panel);
         use.setButtonText("Show envelope");
         use.onClick=[this]{choose(list.getSelectedRow());};
         addAndMakeVisible(use);
         addAndMakeVisible(summary);
         summary.setFont(ui::font(12.f));
-        summary.setColour(Label::textColourId,Colour(0xffb8bdc7));
+        summary.setColour(Label::textColourId,ui::subtle);
         applyFilter();
     }
     ~AutomationPicker() override {list.setModel(nullptr);}
@@ -48,16 +48,16 @@ private:
     void paintListBoxItem(int row,Graphics& g,int w,int h,bool selected) override {
         if(!isPositiveAndBelow(row,int(visible.size())))return;
         const auto& param=parameters[visible[size_t(row)]];
-        if(selected)g.fillAll(Colour(0xff334c42));
-        else if(row%2)g.fillAll(Colour(0xff222327));
+        if(selected)g.fillAll(ui::lightTheme?Colour(0xffa8c8bb):Colour(0xff334c42));
+        else if(row%2)g.fillAll(ui::surface(0xff222327));
         const int split=w*2/5;
         g.setFont(ui::font(12.f));
-        g.setColour(Colour(0xffb9bec8));
+        g.setColour(ui::subtle);
         g.drawText(param.pluginName,10,0,split-17,h,Justification::centredLeft,true);
-        g.setColour(Colour(0xffeff0f2));
+        g.setColour(ui::text);
         g.drawText(param.name,split+12,0,w-split-70,h,Justification::centredLeft,true);
         if(used.contains(param.key)){g.setColour(ui::mint);g.fillEllipse(float(split),h*.5f-3.f,6.f,6.f);}
-        g.setColour(Colour(0xffb9bec8));
+        g.setColour(ui::subtle);
         g.drawText(String(roundToInt(param.value*100./envelopeValueMax))+"%",w-54,0,43,h,Justification::centredRight,true);
     }
     void applyFilter() {

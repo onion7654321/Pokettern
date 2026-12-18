@@ -56,13 +56,12 @@ void openPianoGenerator(PianoTool tool) {
     const auto selected=roll.selectedNotes();
     const auto& pattern=patternData();
     const auto original=pattern.lanes[size_t(track)];
-    const int playhead=engine.pattern()==destination.pattern && engine.tick()>=0?engine.tick():marker;
     pianoGenerator=std::make_unique<PianoGeneratorPanel>(
-        tool,laneTrack().name,pattern.tonic,pattern.mode,!selected.empty(),
-        [this,destination,tool,selected,playhead](const PianoToolOptions& options){
+        tool,laneTrack().name,!selected.empty(),
+        [this,destination,tool,selected](const PianoToolOptions& options){
             if(!generatorMatches(destination))return PianoToolDraft{};
             auto& current=patternData();
-            return makePianoToolDraft(tool,options,{current,selected,destination.lane,playhead,current.tempo(project.bpm)});
+            return makePianoToolDraft(tool,options,{current,selected,destination.lane,current.tempo(project.bpm)});
         });
     const auto self=Component::SafePointer<Workstation>(this);
     const auto panel=Component::SafePointer<PianoGeneratorPanel>(pianoGenerator.get());

@@ -318,7 +318,6 @@ void trackMenu(int target,Point<int> point) {
     layout.addItem(86,"Take note...");
     layout.addItem(87,"Track info");
     menu.addSubMenu("Layout and info",layout);
-    routing.addItem(112,"Routing nodes...");
     routing.addItem(88,"Track input / output...");
     routing.addItem(91,"Record options...");
     menu.addSubMenu("Routing and recording",routing);
@@ -353,7 +352,6 @@ void trackMenu(int target,Point<int> point) {
             else if (id==86) self->trackMemo(target);
             else if (id==87) self->trackInfo(target);
             else if (id==88) self->trackRouting(target);
-            else if (id==112){self->selectTrack(target);self->showRoute();}
             else if (id==113){self->selectTrack(target);self->editDomain=1;self->contextEdit(6);self->refresh();}
             else if (id==89) self->trackList.solo(target);
             else if (id==90) {self->toggleTrackFlag(target,&Track::locked);self->refreshTakes();}
@@ -424,17 +422,11 @@ void initStudio(){
         if(isPositiveAndBelow(t,project.count) && project.channels[t].recordLane)
             startRecording(t,project.channels[t].recordAudio);
     };
-    roll.seek=[this](int tick){
-        int start=0;
-        if(song && !project.chain.empty()){
-            const auto at=transportAddressAt(currentTransportTick());
-            if(at.pattern==pattern)start=at.start;
-            else for(auto id:project.chain){
-                if(id==pattern)break;
-                start+=project.patterns[size_t(id)].length();
-            }
-        }
-        seekTransport(start+tick);
+    roll.seek=[this](int tick){seekFromRoll(tick,false);};
+    roll.pastePosition=[this]{return localPlayhead();};
+    roll.pasteFinished=[this](int tick){seekFromRoll(tick,true);};
+    roll.snapPluginPoint=[this](const EnvelopeTarget& target,int origin,int value,int step){
+        return snapPluginEnvelopePoint(target,origin,value,step);
     };
     roll.automationChanged=[this](const EnvelopeTarget& target,AutomationCurve curve){commitAutomation(target,std::move(curve));};
     roll.formatEnvelopePoint=[this](const EnvelopeTarget& target,int value){return formatParameterPoint(target,value);};
@@ -445,20 +437,19 @@ void initStudio(){
         commitNoteMaterial(std::move(before),copied,at,length);
     };
     button(*this,editMenu,"Edit",[this]{
-        PopupMenu m;
+        PopupMenu m,loop;
         m.addItem(1,"Undo",!history.empty());m.addItem(2,"Redo",!future.empty());m.addSeparator();
         m.addItem(3,"Cut");m.addItem(4,"Copy");m.addItem(5,"Paste");m.addItem(6,"Duplicate");
         m.addItem(16,"Copy notes with parameters",!matrixShown && !roll.selectedNotes().empty());
         m.addItem(7,"Delete");m.addSeparator();
-        m.addItem(11,"Delete loop region",viewLoopRegion().valid());m.addItem(12,"Copy loop region",viewLoopRegion().valid());
-        m.addItem(13,"Cut loop region",viewLoopRegion().valid());m.addItem(14,"Paste loop region",clipboardLoop.has_value());
-        m.addItem(15,"Simplify parameter");
+        loop.addItem(13,"Cut",viewLoopRegion().valid());loop.addItem(12,"Copy",viewLoopRegion().valid());
+        loop.addItem(14,"Paste",clipboardLoop.has_value());loop.addItem(11,"Delete",viewLoopRegion().valid());
+        m.addSubMenu("Loop Region",loop);
         popup(m,editMenu,[this](int id){
             if(id<=2)undo(id==2);
             else if(id<=7)contextEdit(id);
             else if(id==16)roll.copy(true);
             else if(id<=14)loopEdit(id-10);
-            else roll.editEnvelope(Roll::EnvelopeCommand::simplify);
         });
     });
     button(*this,viewMenu,"View",[this]{viewCommands();});
@@ -468,7 +459,7 @@ void initStudio(){
         m.addItem(3,"Open Demo");m.addItem(4,"About Pocket Pattern");
         popup(m,helpMenu,[this](int id){
             if(id==3)openSession(demoProject(),{},true);
-            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.13","OK",this);
+            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.15","OK",this);
         });
     });
     patternMenuButton.setButtonText("Pattern");fileButton.setButtonText("File");
@@ -572,8 +563,8 @@ void editActions(Component& anchor) {
     menu.addItem(3,"Constrain note edits to scale",editable,roll.lockScale);
     menu.addItem(4,"Detect and highlight scale",!patternData().lanes[size_t(currentLane())].empty());
     menu.addSeparator();
-    for(size_t i=0;i<size_t(pianoToolNames.size());++i)
-        menu.addItem(10+int(i),pianoToolNames[int(i)]+"...",editable && generatorAvailable());
+    for(auto tool:{PianoTool::chop,PianoTool::strum,PianoTool::randomVelocity})
+        menu.addItem(10+int(tool),pianoToolNames[int(tool)]+"...",editable && generatorAvailable());
     popup(menu,anchor,[this](int id){
         if(id==2){roll.editNotes(NoteCommand::join);return;}
         if(id==3){roll.lockScale=!roll.lockScale;roll.repaint();return;}
@@ -595,25 +586,6 @@ void editActions(Component& anchor) {
         }));
     });
 }
-void showRoute(){
-    if(track<0){setStatus("Choose a track for routing.");return;}
-    auto graph=std::make_unique<Routing>(laneTrack(),[this]{changed();refreshInspector();},
-        [self=Component::SafePointer<Workstation>(this),lane=track,revision=trackRevision](int slot){
-            if(!self || revision!=self->trackRevision)return;
-            if(self->track!=lane)self->selectTrack(lane);
-            const auto& channel=self->laneTrack();
-            if(slot>=fxCount)self->showPlugin(lane,slot-fxCount);
-            else if(slot>=0)self->effectDialog(Effect(slot));
-            else if(channel.sound==Sound::plug)self->showPlugin(lane);
-            else if(isPocketSynth(channel.sound))self->showPocketSynth(lane);
-            else if(channel.sampleLane || self->patternData().recordings[lane])self->openSampleEditor(lane);
-        });
-    auto view=std::make_unique<Viewport>();
-    view->setScrollBarsShown(true,false);
-    view->setSize(graph->getWidth()+view->getScrollBarThickness(),jmin(480,graph->getHeight()));
-    view->setViewedComponent(graph.release(),true);
-    showDialog("Track routing",std::move(view));
-}
 void modules(){
     const int target=inspectorTarget();
     PopupMenu menu;
@@ -626,31 +598,31 @@ void modules(){
 }
 PopupMenu genreMenu(){PopupMenu m;for(int i=0;i<genres().size();++i)m.addItem(40+i,genres()[i],true,project.genre==i);return m;}
 void options() {
-    PopupMenu menu;
-    menu.addItem(1,"Settings...");menu.addItem(2,"Refresh and close plug-ins");
-    menu.addItem(3,"Reduce latency",true,engine.reduceLatency.load());
-    menu.addItem(4,"Default sample editor...");menu.addItem(5,"Master meter settings...");
-    menu.addItem(6,"Disable key following",true,!keyFollowing);
-    menu.addItem(7,"Keyboard shortcuts...");menu.addItem(8,"MIDI mapping...");
-    menu.addItem(9,"Snap to grid",true,snapEnabled);
-    menu.addItem(10,"MIDI recording overdub",true,recordOverdub);
-    menu.addItem(13,"Record Quantization...");
-    menu.addSeparator();menu.addItem(11,"Check VST3 installations");
-    menu.addItem(12,"Cancel VST3 scan",scanner.busy());
+    PopupMenu menu,record,plugins;
+    menu.addItem(1,"Settings...");
+    menu.addItem(7,"Keyboard Shortcuts...");
+    menu.addItem(8,"MIDI Mapping...");
+    menu.addItem(5,"Master Meter...");
+    record.addItem(10,"MIDI Overdub",true,recordOverdub);
+    record.addItem(13,"Quantize While Recording...");
+    menu.addSubMenu("Recording",record);
+    plugins.addItem(11,scanner.busy()?"Cancel Scan":"Scan VST3...");
+    plugins.addItem(2,"Close Plug-in Editors");
+    plugins.addItem(3,"Reduced Latency",true,engine.reduceLatency.load());
+    menu.addSubMenu("Plug-ins",plugins);
     popup(menu,optionsMenu,[this](int id){
         if(id==1)openSettings();
         if(id==2)refreshInterface();
         if(id==3)engine.reduceLatency=!engine.reduceLatency.load();
-        if(id==4)selectExecutable("Choose a sample editor",sampleEditor);
         if(id==5)meterSettings();
-        if(id==6){keyFollowing=!keyFollowing;roll.highlight=keyFollowing;refreshRoll();}
         if(id==7)shortcutSettings();
         if(id==8)midiLearnMenu();
-        if(id==9)snapButton.onClick();
         if(id==10)recordOverdub=!recordOverdub;
-        if(id==11)scanPlugins();
         if(id==13)gridForRecord();
-        if(id==12){scanner.cancel();setStatus("VST3 scan cancelled.");}
+        if(id==11){
+            if(scanner.busy()){scanner.cancel();setStatus("VST3 scan cancelled.");}
+            else scanPlugins();
+        }
         savePreferences();
     });
 }

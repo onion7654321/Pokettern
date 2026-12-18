@@ -326,7 +326,7 @@ private:
             if(clipTint || (chosen && lane==track)){g.setColour(tint.withAlpha(.85f));g.drawRoundedRectangle(cell.toFloat().reduced(.5f),4.f,1.f);}
             if(ns.empty() && !audio){ui::drawIcon(g,"Add",cell.withSizeKeepingCentre(11,11).toFloat(),ui::dim.withAlpha(.5f));continue;}
             const auto opacity=ch.deactivated || p.deactivated?.40f:.9f;
-            g.setColour(tint.withAlpha(opacity));
+            g.setColour((ui::lightTheme?tint.darker(.9f):tint).withAlpha(opacity));
             for(const auto& n:ns){
                 const float px=x+n.tick*float(w)/p.length();
                 const auto y=cell.getY()+3+(127-n.key)%std::max(1,cell.getHeight()-6);
@@ -353,18 +353,18 @@ private:
                 }
             }
         }
-        auto tabColour=Colour(chosen?0xff3c3848:0xff2b2e32);
+        auto tabColour=ui::surface(chosen?0xff3c3848:0xff2b2e32);
         if(p.tint)tabColour=tabColour.interpolatedWith(Colour(p.tint),chosen?.55f:.38f);
         g.setColour(tabColour);
         g.fillRoundedRectangle(tab.withHeight(titleHeight-3).toFloat(),4.f);
         g.setColour(ui::surface(0xff242629));g.fillRect(x,top+titleHeight,w,header-titleHeight);
         const bool playing=id==active && isPlaying;
-        ui::drawIcon(g,playing?"Pause":"Play",Rectangle<float>(float(x+5),float(top+6),15,15),playing?ui::mint:ui::subtle);
-        g.setColour(ui::text);g.setFont(ui::font(12,true));
+        ui::drawIcon(g,playing?"Pause":"Play",Rectangle<float>(float(x+5),float(top+6),15,15),playing?ui::mint:ui::inkOn(tabColour));
+        g.setColour(ui::inkOn(tabColour));g.setFont(ui::font(12,true));
         const int reserve=w>=134?70:0;
         g.drawText(p.name+(p.deactivated?" (Off)":""),x+24,top+2,std::max(0,w-29-reserve),titleHeight-6,Justification::centredLeft,true);
         if(reserve){
-            g.setFont(ui::font(11));g.setColour(ui::subtle);
+            g.setFont(ui::font(11));g.setColour(ui::inkOn(tabColour));
             g.drawText(String(p.tempo(project->bpm),1)+" BPM",x+w-reserve-8,top+2,reserve,titleHeight-6,Justification::centredRight);
         }
         for(int bar=0;bar<p.bars;++bar){

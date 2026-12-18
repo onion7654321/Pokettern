@@ -29,52 +29,14 @@ class PianoGeneratorPanel final : public Component {
     private:
         String subtext;
     };
-    class Steps final : public Component,public SettableTooltipClient {
-    public:
-        Steps(std::array<int,8>& values,std::function<void()> change)
-            : velocity(values),changed(std::move(change)){
-            setTooltip("Drag a step to set its velocity. Right-click to switch a step on or off.");
-        }
-        void paint(Graphics& g) override {
-            const auto width=getWidth()/8.f;
-            for(size_t i=0;i<velocity.size();++i){
-                const Rectangle<float> cell{float(i)*width+2.f,2.f,width-4.f,float(getHeight()-4)};
-                g.setColour(ui::surface(0xff292b2e));g.fillRoundedRectangle(cell,3.f);
-                const auto height=cell.getHeight()*velocity[i]/127.f;
-                if(height<1.f)continue;
-                g.setColour(Colour(0xffa5e271));
-                g.fillRoundedRectangle(cell.withTop(cell.getBottom()-height),3.f);
-            }
-        }
-        void mouseDown(const MouseEvent& e) override {
-            active=jlimit(0,7,e.x*8/jmax(1,getWidth()));
-            if(e.mods.isPopupMenu())set(velocity[size_t(active)]==0?96:0);
-            else mouseDrag(e);
-        }
-        void mouseDrag(const MouseEvent& e) override {
-            if(active>=0 && e.mods.isLeftButtonDown())
-                set(jlimit(0,127,roundToInt((getHeight()-2-e.y)*127./jmax(1,getHeight()-4))));
-        }
-        void mouseUp(const MouseEvent&) override {active=-1;}
-    private:
-        std::array<int,8>& velocity;
-        std::function<void()> changed;
-        int active=-1;
-        void set(int next){
-            if(velocity[size_t(active)]==next)return;
-            velocity[size_t(active)]=next;
-            repaint();changed();
-        }
-    };
 public:
     static constexpr int panelWidth=306;
     using BuildDraft=std::function<PianoToolDraft(const PianoToolOptions&)>;
-    PianoGeneratorPanel(PianoTool tool,String laneName,int tonic,int scale,
+    PianoGeneratorPanel(PianoTool tool,String laneName,
                         bool selected,BuildDraft build)
         : mode(tool),trackName(std::move(laneName)),
           hasSelection(selected),buildDraft(std::move(build)) {
         initial.selectedOnly=selected;
-        initial.chords.tonic=tonic;initial.chords.scale=scale;
         options=initial;
         setWantsKeyboardFocus(true);
         close.getProperties().set("smallIcon",true);
@@ -120,7 +82,6 @@ public:
         notice.setText(draft.message,dontSendNotification);
         notice.setTooltip(draft.message);
         apply.setEnabled(draft.changed);
-        if(spanInfo)spanInfo->setText(draft.sourceSpan,dontSendNotification);
         if(diagram)diagram->repaint();
         showDraft();
     }
@@ -173,40 +134,13 @@ private:
         explicit Diagram(PianoGeneratorPanel& owner):panel(owner){}
         void paint(Graphics& g) override {
             const auto area=getLocalBounds().reduced(1).toFloat();
-            if(panel.mode==PianoTool::chords){
-                const int count=panel.draft.chordNames.size();
-                if(count==0)return;
-                const float cell=area.getWidth()/count;
-                for(int i=0;i<count;++i){
-                    Rectangle<float> tile{area.getX()+cell*i+1.f,area.getY(),cell-3.f,area.getHeight()};
-                    g.setColour(ui::surface(0xff2b2d30));g.fillRoundedRectangle(tile,4.f);
-                    g.setFont(ui::font(12,true));g.setColour(ui::text);
-                    g.drawText(panel.draft.chordNames[i],tile,Justification::centred,true);
-                }
-            }else if(panel.mode==PianoTool::chop){
-                g.setColour(ui::surface(0xff45474c));g.fillRoundedRectangle(area.withHeight(8.f),2.f);
-                const int count=panel.options.chop.byLength?jlimit(2,8,ppq/panel.options.chop.length):panel.options.chop.parts;
-                const auto width=area.getWidth()/count;
-                for(int i=0;i<count;++i){
-                    g.setColour(Colour(0xffa5e271).withMultipliedBrightness(1.f-i*.045f));
-                    const float gap=jmax(1.f,width*panel.options.chop.gap*.01f);
-                    g.fillRoundedRectangle(area.getX()+i*width,area.getY()+15.f,width-gap,12.f,2.f);
-                }
-            }else{
-                const auto division=panel.options.swing.grid;
-                const auto count=jlimit(4,16,2*ppq/division);
-                const float width=area.getWidth()/float(count);
-                for(int i=0;i<count;++i){
-                    const float x=area.getX()+i*width;
-                    const bool offBeat=i%2!=0;
-                    g.setColour(offBeat?ui::surface(0xff4d5056):ui::text);
-                    g.drawVerticalLine(roundToInt(x),area.getY()+5.f,area.getBottom()-3.f);
-                    if(offBeat){
-                        g.setColour(Colour(0xffa5e271));
-                        g.drawVerticalLine(roundToInt(x+width*(panel.options.swing.amount-50)/50.f),
-                                           area.getY()+10.f,area.getBottom()-3.f);
-                    }
-                }
+            g.setColour(ui::surface(0xff45474c));g.fillRoundedRectangle(area.withHeight(8.f),2.f);
+            const int count=panel.options.chop.byLength?jlimit(2,8,ppq/panel.options.chop.length):panel.options.chop.parts;
+            const auto width=area.getWidth()/count;
+            for(int i=0;i<count;++i){
+                g.setColour(Colour(0xffa5e271).withMultipliedBrightness(1.f-i*.045f));
+                const float gap=jmax(1.f,width*panel.options.chop.gap*.01f);
+                g.fillRoundedRectangle(area.getX()+i*width,area.getY()+15.f,width-gap,12.f,2.f);
             }
         }
     private:
@@ -224,7 +158,6 @@ private:
     Component body;
     Viewport viewport;
     std::vector<std::unique_ptr<Component>> fields;
-    Label* spanInfo=nullptr;
     Diagram* diagram=nullptr;
     int y=10;
     Switch preview{"Preview"};
@@ -334,18 +267,6 @@ private:
             };
         }
     }
-    void pitchRange(int& low,int& high) {
-        auto row=line(31).reduced(0,2);
-        auto last=row.removeFromRight(75);
-        auto dash=row.removeFromRight(17);
-        auto first=row.removeFromRight(75);
-        caption(row,"Range");
-        caption(dash,"-",ui::subtle).setJustificationType(Justification::centred);
-        StringArray pitches;
-        for(int i=0;i<128;++i)pitches.add(noteName(i));
-        choice(first,"Low note",pitches,low,[&low](int next){low=next;});
-        choice(last,"High note",pitches,high,[&high](int next){high=next;});
-    }
     void noteLength(String name,int& length) {
         const StringArray labels{"1/8","1/16","1/32","1/64","1/128"};
         const std::array lengths{ppq/2,ppq/4,ppq/8,ppq/16,ppq/32};
@@ -354,43 +275,6 @@ private:
         caption(row,name);
         const auto selected=std::find(lengths.begin(),lengths.end(),length)-lengths.begin();
         choice(box,name,labels,int(selected),[&length,lengths](int next){length=lengths[size_t(next)];});
-    }
-    void phraseFooter(PhraseOptions& phrase) {
-        number("Seed",phrase.seed,1,99999999,{},true);
-        segments("Insert at",{"Playhead","Bar 1"},phrase.playhead?0:1,[&phrase](int next){phrase.playhead=next==0;});
-        toggle("Replace notes in range",phrase.replace,"Off layers the result over existing notes");
-    }
-    void makeChords() {
-        auto& control=options.chords;
-        diagram=&put<Diagram>(line(45),*this);
-        auto row=line(31).reduced(0,2);
-        auto scale=row.removeFromRight(100);
-        row.removeFromRight(4);
-        auto key=row.removeFromRight(51);
-        caption(row,"Key / scale",ui::text,11.5f);
-        choice(key,"Root note",pitchNames(),control.tonic,[&control](int index){control.tonic=index;});
-        choice(scale,"Scale",scaleNames(),control.scale,[&control](int index){control.scale=index;});
-        choiceRow("Progression",chordProgressions,control.progression);
-        values("Length (bars)",{"2","4","8"},std::array{2,4,8},control.bars);
-        values("Chord type",{"Triads","7ths","9ths"},std::array{3,4,5},control.voices);
-        number("Octave",control.octave,-1,7);
-        number("Variation (%)",control.variation,0,100,"Diatonic passing chords");
-        toggle("Smooth voice leading",control.voiceLeading);
-        phraseFooter(control);
-    }
-    void makeArpeggio() {
-        auto& control=options.arpeggio;
-        section("PATTERN");
-        put<Steps>(line(55),control.steps,[this]{refreshDraft();});
-        choiceRow("Order",{"Up","Down","Up / Down","Random"},control.order);
-        values("Rate",{"1/4","1/8","1/16","1/32"},arpRates,control.rate);
-        toggle("Triplet",control.triplet);
-        values("Octaves",{"1","2","3","4"},std::array{1,2,3,4},control.octaves);
-        section("FEEL");
-        number("Gate (%)",control.gate,1,100);
-        segments("Velocity from",{"Steps","Original"},control.stepVelocity?0:1,
-                 [&control](int next){control.stepVelocity=next==0;});
-        toggle("Replace original notes",control.replace,"Off adds the arpeggio on top");
     }
     void makeChop() {
         auto& control=options.chop;
@@ -415,26 +299,11 @@ private:
     }
     void buildControls() {
         building=true;
-        fields.clear();diagram=nullptr;spanInfo=nullptr;y=12;
-        if(mode!=PianoTool::chords)
-            segments("Apply to",{"Selected notes","All track notes"},options.selectedOnly?0:1,
+        fields.clear();diagram=nullptr;y=12;
+        segments("Apply to",{"Selected notes","All track notes"},options.selectedOnly?0:1,
                      [this](int next){options.selectedOnly=next==0;},!hasSelection);
         switch(mode){
-            case PianoTool::chords: makeChords();break;
-            case PianoTool::arpeggiator: makeArpeggio();break;
             case PianoTool::chop: makeChop();break;
-            case PianoTool::span: {
-                auto& control=options.span;
-                auto row=line(22);
-                spanInfo=&caption(row.removeFromRight(135),{},ui::subtle,11.f);
-                spanInfo->setJustificationType(Justification::centredRight);
-                caption(row,"Notes span");
-                pitchRange(control.low,control.high);
-                segments("Out of range",{"Fold","Clamp","Remove"},control.overflow,[&control](int next){control.overflow=next;});
-                number("Octave shift",control.octaves,-8,8);
-                toggle("Stay in scale",control.stayInScale,"Snap moved notes to the scale");
-                break;
-            }
             case PianoTool::strum: {
                 auto& control=options.strum;
                 segments("Direction",{"Down","Up","Alt","Random"},control.direction,[&control](int next){control.direction=next;});
@@ -446,17 +315,6 @@ private:
                 toggle("Keep original end time",control.keepEnds,"Delayed notes retain their end time");
                 break;
             }
-            case PianoTool::swing: {
-                auto& control=options.swing;
-                diagram=&put<Diagram>(line(32),*this);
-                number("Amount (%)",control.amount,50,75,"50 straight, 75 hard shuffle");
-                values("Grid",{"1/8","1/16","1/32"},swingRates,control.grid);
-                number("Off-beat velocity (%)",control.velocity,-100,100);
-                toggle("Keep note length",control.keepLength,"Off keeps note ends in place");
-                toggle("Only notes on the grid",control.onGrid,"Notes placed freely stay as they are");
-                break;
-            }
-            case PianoTool::tranceGate:
             case PianoTool::randomVelocity: break;
         }
         body.setSize(contentWidth,y);

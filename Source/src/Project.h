@@ -488,7 +488,7 @@ const StringArray& genres();
 String noteName(int);
 bool inScale(int pitch, int root, int scale);
 Notes generateNotes(int bars, int root, int scale, int genre, bool chords, Random&);
-void applyMidiGenerator(Notes&,int generator,Random&,size_t maxPulses);
+void randomiseNoteVelocity(Notes&,Random&);
 std::shared_ptr<Sample> decodeSample(InputStream&, const String& name);
 bool writeProject(const Project&, const File&);
 std::unique_ptr<Project> readProject(const File&, String& warnings);

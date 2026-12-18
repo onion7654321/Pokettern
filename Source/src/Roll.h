@@ -15,19 +15,24 @@ inline Colour surface(uint32 argb){
     if(!lightTheme)return dark;
     const auto luminance=dark.getBrightness();
     return Colour::fromHSV(dark.getHue(),dark.getSaturation()*.35f,
-        jlimit(.58f,.96f,1.02f-luminance*.75f),dark.getFloatAlpha());
+        jlimit(.52f,.89f,.91f-luminance*.43f),dark.getFloatAlpha());
 }
 inline void setLightTheme(bool enabled){
     lightTheme=enabled;
-    bg=Colour(enabled?0xffd9dadd:0xff191a1c);
-    panel=Colour(enabled?0xffe8e9eb:0xff222326);
-    raised=Colour(enabled?0xfff3f3f4:0xff2d2e31);
-    line=Colour(enabled?0xffb5b8bc:0xff3c3e42);
+    bg=Colour(enabled?0xffafb1b3:0xff191a1c);
+    panel=Colour(enabled?0xffc7c9cb:0xff222326);
+    raised=Colour(enabled?0xffd5d7d9:0xff2d2e31);
+    line=Colour(enabled?0xff777b80:0xff3c3e42);
     text=Colour(enabled?0xff202326:0xffeff0f2);
-    subtle=Colour(enabled?0xff484d54:0xffabafb7);
-    dim=Colour(enabled?0xff646970:0xff858991);
+    subtle=Colour(enabled?0xff363b40:0xffabafb7);
+    dim=Colour(enabled?0xff454b51:0xff858991);
     accent=Colour(enabled?0xff21653c:0xff75d998);
-    mint=Colour(enabled?0xff367454:0xff92d4a4);
+    mint=Colour(enabled?0xff225934:0xff92d4a4);
+}
+inline Colour inkOn(Colour fill){
+    const auto linear=[](float c){return c<=.04045f?c/12.92f:std::pow((c+.055f)/1.055f,2.4f);};
+    const auto light=.2126f*linear(fill.getFloatRed())+.7152f*linear(fill.getFloatGreen())+.0722f*linear(fill.getFloatBlue());
+    return light>.179f?Colours::black:Colours::white;
 }
 inline Colour lane(int i) {
     static const std::array<Colour,8> colours {accent,mint,orange,Colour(0xff8eb9ff),Colour(0xfff395c5),
@@ -93,14 +98,16 @@ public:
     std::function<String(const EnvelopeTarget&,int)> formatEnvelopePoint;
     std::function<void(const EnvelopeTarget&,int,std::function<void(int)>)> inputEnvelopePoint;
     std::function<void(Take,const Take&,int,int)> pasteNoteParameters;
-    std::function<void(int)> seek;
+    std::function<void(int)> seek,pasteFinished;
+    std::function<int()> pastePosition;
+    std::function<std::optional<int>(const EnvelopeTarget&,int,int,int)> snapPluginPoint;
     void editNotes(NoteCommand command,NoteEditOptions options={});
 
     int dropTick(Point<int> pos) const { return grid().contains(pos) ? tickAt(pos.x) : -1; }
     void selectAll();
     void deselect();
     void copy(bool withParameters=false);
-    void paste();
+    void paste(int destination=-1);
     void erase();
     void duplicate();
     void quantize();
@@ -204,9 +211,7 @@ private:
     void copyEnvelope();
     void selectAllParameterPoints();
     void pasteEnvelope(int tick);
-    void pasteEnvelopeAtPointer();
-    std::optional<juce::Point<int>> parameterPastePointer;
-    int parameterPasteEnd=0;
+    void advanceAfterPaste(int tick);
     void selectParameterRange(int tick);
     void velocityMenu(const MouseEvent&);
     void showParameterDrag(Point<int>,String);
