@@ -624,18 +624,20 @@ const MouseCursor& zoomCursor(bool out) {
     return out?away:in;
 }
 const MouseCursor& parameterCursor(bool erase) {
-    const auto make=[](bool eraser){
+    const auto make=[](bool eraser,Colour ink){
         Image image(Image::ARGB,18,18,true);
         Graphics g(image);
         const String icon=eraser?"Erase":"Draw";
+        const Rectangle<float> bounds{1,1,16,16};
         if(!eraser)for(const auto offset:{Point<float>{1,0},{-1,0},{0,1},{0,-1}})
-            drawIcon(g,icon,Rectangle<float>(1,1,16,16).translated(offset.x,offset.y),Colours::black);
-        drawIcon(g,icon,{1,1,16,16},Colours::white);
+            drawIcon(g,icon,bounds.translated(offset.x,offset.y),Colours::black);
+        drawIcon(g,icon,bounds,ink,eraser);
         return eraser?MouseCursor(image,7,14):MouseCursor(image,4,15);
     };
-    static const auto pencil=make(false);
-    static const auto eraser=make(true);
-    return erase?eraser:pencil;
+    static const auto pencil=make(false,Colours::white);
+    static const auto lightEraser=make(true,Colour(0xff17221c));
+    static const auto darkEraser=make(true,Colour(0xfff0f4f2));
+    return erase?(ui::lightTheme?lightEraser:darkEraser):pencil;
 }
 }
 void Roll::stopAudition() {

@@ -167,6 +167,7 @@ private:
     }
     int getNumRows() override {return int(matches.size());}
     void paintListBoxItem(int row,Graphics& g,int w,int h,bool selected) override {
+        g.fillAll(ui::panel);
         const auto* type=pluginAt(row);
         if(!type){
             const auto* header=headingAt(row);

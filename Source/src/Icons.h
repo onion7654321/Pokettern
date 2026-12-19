@@ -4,7 +4,7 @@
 namespace pp::ui {
 struct Icon { const char* name; const char* shape; bool filled = false; };
 
-inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, Colour colour) {
+inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, Colour colour, bool cursorOutline=false) {
     static constexpr Icon icons[] {
         {"Refresh samples","m 20 10 q 19 4 12 4 q 4 4 4 12 q 4 20 12 20 q 18 20 20 15 m 20 4 l 20 10 l 14 10"},
         {"Keep take","m 5 12 l 10 17 l 19 7"},
@@ -95,12 +95,21 @@ inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, C
         const float scale=target.getWidth()/24.f;
         const auto transform=AffineTransform::scale(scale).translated(target.getX(),target.getY());
         if(name=="Erase"){
-            g.setColour(Colours::black);
-            g.strokePath(path,PathStrokeType(3.35f*scale,PathStrokeType::curved,PathStrokeType::rounded),transform);
-            g.setColour(Colours::white.withAlpha(colour.getFloatAlpha()));
-        }else g.setColour(colour);
+            if(cursorOutline){
+                g.setColour(ui::inkOn(colour));
+                g.strokePath(path,PathStrokeType(4.5f*scale,PathStrokeType::curved,PathStrokeType::rounded),transform);
+            }
+            static const auto tip=[]{
+                Path shape;
+                shape.startNewSubPath(3,14);shape.lineTo(8,9);shape.lineTo(16,17);
+                shape.lineTo(12,21);shape.lineTo(9,21);shape.closeSubPath();
+                return shape;
+            }();
+            g.setColour(colour.withMultipliedAlpha(.4f));g.fillPath(tip,transform);
+        }
+        g.setColour(colour);
         if (icon.filled) g.fillPath(path,transform);
-        else g.strokePath(path,PathStrokeType(1.65f*scale,PathStrokeType::curved,PathStrokeType::rounded),transform);
+        else g.strokePath(path,PathStrokeType((name=="Erase"?2.f:1.65f)*scale,PathStrokeType::curved,PathStrokeType::rounded),transform);
         return true;
     }
     return false;

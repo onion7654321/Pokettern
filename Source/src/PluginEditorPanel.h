@@ -96,12 +96,16 @@ public:
        #endif
     }
     void moved() override {
-        if(view.getViewedComponent())syncEmbeddedBounds(*editor);
+        if(view.getViewedComponent() && !contentHidden)syncEmbeddedBounds(*editor);
     }
     void paint(Graphics& g) override {
         g.fillAll(ui::panel);
         g.setColour(ui::text);g.setFont(ui::font(12,true));
         g.drawText(title,9,0,jmax(0,getWidth()-129),header,Justification::centredLeft,true);
+        if(contentHidden){
+            g.setColour(ui::dim);g.setFont(ui::font(12));
+            g.drawText("Release to place the editor",getLocalBounds().withTrimmedTop(header),Justification::centred);
+        }
         g.setColour(ui::line);g.drawRect(getLocalBounds());
     }
     void resized() override {
@@ -117,18 +121,12 @@ public:
     }
     void mouseDrag(const MouseEvent& e) override {
         if(!dragOffset || !e.mouseWasDraggedSinceMouseDown())return;
-        dragging=true;
-        const auto destination=parentPoint(e.getScreenPosition())-*dragOffset;
-        const auto at=keepHeaderVisible(destination,workspaceBounds());
-        pendingPosition=at;
-        if(auto* existing=getParentComponent()){
-            if(!dragOutline){
-                dragOutline=std::make_unique<DragOutline>();
-                existing->addAndMakeVisible(*dragOutline);
-            }
-            dragOutline->setBounds(getBounds().withPosition(at));
-            dragOutline->toFront(false);
-        }else setTopLeftPosition(at);
+        if(!dragging){
+            dragging=true;
+            // Docked editors embed a native child window; hide it while the frame follows the cursor.
+            if(!isOnDesktop() && view.isVisible()){view.setVisible(false);contentHidden=true;repaint();}
+        }
+        setTopLeftPosition(keepHeaderVisible(parentPoint(e.getScreenPosition())-*dragOffset,workspaceBounds()));
     }
     void mouseUp(const MouseEvent&) override {finishDrag();}
 private:
@@ -136,16 +134,8 @@ private:
     std::unique_ptr<AudioProcessorEditor> editor;
     String title;
     Viewport view;
-    class DragOutline final : public Component {
-    public:
-        DragOutline(){setInterceptsMouseClicks(false,false);}
-        void paint(Graphics& g) override {
-            g.setColour(ui::accent.withAlpha(.8f));g.drawRect(getLocalBounds(),2);
-        }
-    };
-    std::unique_ptr<DragOutline> dragOutline;
-    std::optional<Point<int>> dragOffset,pendingPosition;
-    bool dragging=false;
+    std::optional<Point<int>> dragOffset;
+    bool dragging=false,contentHidden=false;
     Component::SafePointer<Component> dockParent;
     Point<int> parentPoint(Point<int> screen) const {
         const auto* parent=getParentComponent();
@@ -158,7 +148,7 @@ private:
 
     void componentMovedOrResized(Component&,bool positionChanged,bool sizeChanged) override {
         if(sizeChanged){fitToEditor(false);updateScrollBars();}
-        if(positionChanged && view.getViewedComponent())syncEmbeddedBounds(*editor);
+        if(positionChanged && view.getViewedComponent() && !contentHidden)syncEmbeddedBounds(*editor);
     }
     void updateScrollBars() {
         view.setScrollBarsShown(view.getHeight()<editor->getHeight(),view.getWidth()<editor->getWidth());
@@ -174,9 +164,11 @@ private:
         for(auto* child:item.getChildren())syncEmbeddedBounds(*child);
     }
     void finishDrag() {
-        dragOutline.reset();
-        if(isVisible() && pendingPosition)setTopLeftPosition(*pendingPosition);
-        pendingPosition.reset();dragOffset.reset();dragging=false;
+        dragOffset.reset();dragging=false;
+        if(contentHidden){
+            contentHidden=false;view.setVisible(true);
+            if(view.getViewedComponent())syncEmbeddedBounds(*editor);
+        }
         editor->repaint();
     }
     Rectangle<int> workspaceBounds() const {

@@ -304,6 +304,21 @@ static void label(Component& owner, Label& l, const String& name, float size=12,
     l.setBorderSize({0,0,0,0}); l.setInterceptsMouseClicks(false,false);
     owner.addAndMakeVisible(l);
 }
+
+// Widgets keep colours that were set when they were built; re-apply them after a theme switch.
+static void refreshThemeColours(Component& c) {
+    if(auto* list=dynamic_cast<ListBox*>(&c);list && list->isColourSpecified(ListBox::backgroundColourId))
+        list->setColour(ListBox::backgroundColourId,panel);
+    if(auto* bar=dynamic_cast<ScrollBar*>(&c)){
+        if(bar->isColourSpecified(ScrollBar::thumbColourId))bar->setColour(ScrollBar::thumbColourId,ui::surface(0xff53565c));
+        if(bar->isColourSpecified(ScrollBar::trackColourId))bar->setColour(ScrollBar::trackColourId,panel);
+    }
+    if(auto* slider=dynamic_cast<Slider*>(&c)){
+        if(slider->isColourSpecified(Slider::textBoxTextColourId))slider->setColour(Slider::textBoxTextColourId,text);
+        if(slider->isColourSpecified(Slider::textBoxOutlineColourId))slider->setColour(Slider::textBoxOutlineColourId,ui::surface(0xff424548));
+    }
+    for(auto* child:c.getChildren())refreshThemeColours(*child);
+}
 static void button(Component& owner, TextButton& b, const String& label, std::function<void()> action,
                    const String& help={}) {
     b.setName(label); b.setButtonText(label); b.onClick=std::move(action); b.setTooltip(help);
@@ -1314,6 +1329,9 @@ private:
         if(auto* window=findParentComponentOfClass<DocumentWindow>())
             if(auto* palette=dynamic_cast<Theme*>(&window->getLookAndFeel()))palette->applyPalette();
         sampleList.setColour(ListBox::backgroundColourId,panel);
+        refreshThemeColours(*this);
+        masterButton.setColour(TextButton::buttonColourId,ui::surface(0xff414244));
+        quickExport.setColour(TextButton::buttonColourId,ui::surface(0xff314039));
         sendLookAndFeelChange();
         if(settingsPanel)settingsPanel->sendLookAndFeelChange();
         repaint();
