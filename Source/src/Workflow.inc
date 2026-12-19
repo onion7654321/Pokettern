@@ -410,7 +410,7 @@ void prepareWorkflow() {
     button(*this,quickExport,"Q. Export",[this]{exportSettings(true);},"Export the selected track in the current pattern");
     button(*this,quickImport,"Import MIDI",[this]{chooseMidiForRoll();},"Import a MIDI file at the Piano Roll edit cursor");
     quickExport.getProperties().set("solid",true);
-    quickExport.setColour(TextButton::buttonColourId,Colour(0xff314039));
+    quickExport.setColour(TextButton::buttonColourId,ui::surface(0xff314039));
     addPattern.onClick=[this]{createTake(false);};
     chainLeft.onClick=[this]{runTakeCommand(15);};
     chainRight.onClick=[this]{runTakeCommand(14);};

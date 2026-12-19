@@ -8,7 +8,7 @@ public:
     void getIdealSize(int& width,int& height) override {width=38;height=34;}
     void paint(Graphics& g) override {
         if(isItemHighlighted()){
-            g.setColour(Colour(0xff365143));
+            g.setColour(ui::surface(0xff365143));
             g.fillRoundedRectangle(getLocalBounds().toFloat().reduced(2),3);
         }
         ui::drawIcon(g,icon,getLocalBounds().withSizeKeepingCentre(20,20).toFloat(),selected?ui::mint:ui::text);

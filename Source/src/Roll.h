@@ -14,20 +14,34 @@ inline Colour surface(uint32 argb){
     const Colour dark(argb);
     if(!lightTheme)return dark;
     const auto luminance=dark.getBrightness();
-    return Colour::fromHSV(dark.getHue(),dark.getSaturation()*.35f,
-        jlimit(.52f,.89f,.91f-luminance*.43f),dark.getFloatAlpha());
+    return Colour::fromHSV(dark.getHue(),dark.getSaturation()*.32f,
+        jlimit(.56f,.93f,.97f-luminance),dark.getFloatAlpha());
 }
 inline void setLightTheme(bool enabled){
     lightTheme=enabled;
-    bg=Colour(enabled?0xffafb1b3:0xff191a1c);
-    panel=Colour(enabled?0xffc7c9cb:0xff222326);
-    raised=Colour(enabled?0xffd5d7d9:0xff2d2e31);
-    line=Colour(enabled?0xff777b80:0xff3c3e42);
-    text=Colour(enabled?0xff202326:0xffeff0f2);
-    subtle=Colour(enabled?0xff363b40:0xffabafb7);
-    dim=Colour(enabled?0xff454b51:0xff858991);
-    accent=Colour(enabled?0xff21653c:0xff75d998);
-    mint=Colour(enabled?0xff225934:0xff92d4a4);
+    bg=Colour(enabled?0xffb3b3b3:0xff191a1c);
+    panel=Colour(enabled?0xffcccccc:0xff222326);
+    raised=Colour(enabled?0xffe6e6e6:0xff2d2e31);
+    line=Colour(enabled?0xff6e6e6e:0xff3c3e42);
+    text=Colour(enabled?0xff101010:0xffeff0f2);
+    subtle=Colour(enabled?0xff2e2e2e:0xffabafb7);
+    dim=Colour(enabled?0xff454545:0xff858991);
+    accent=Colour(enabled?0xff0a4a21:0xff75d998);
+    mint=Colour(enabled?0xff0e5228:0xff92d4a4);
+}
+inline float luminance(Colour c){
+    const auto linear=[](float v){return v<=.04045f?v/12.92f:std::pow((v+.055f)/1.055f,2.4f);};
+    return .2126f*linear(c.getFloatRed())+.7152f*linear(c.getFloatGreen())+.0722f*linear(c.getFloatBlue());
+}
+inline float contrast(Colour a,Colour b){
+    const auto x=luminance(a)+.05f,y=luminance(b)+.05f;
+    return x>y?x/y:y/x;
+}
+// Light theme only: darkens a dark-theme accent until it reaches `ratio` against the surface it is drawn on.
+inline Colour tone(Colour c,Colour on=panel,float ratio=4.5f){
+    if(!lightTheme)return c;
+    for(int i=0;i<30 && contrast(c,on)<ratio;++i)c=c.withMultipliedBrightness(.92f);
+    return c;
 }
 inline Colour inkOn(Colour fill){
     const auto linear=[](float c){return c<=.04045f?c/12.92f:std::pow((c+.055f)/1.055f,2.4f);};

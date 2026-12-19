@@ -82,7 +82,7 @@ public:
         const float angle=start+value*(end-start);
         const auto inner=centre.getPointOnCircumference(radius*.24f,angle);
         const auto outer=centre.getPointOnCircumference(radius*.75f,angle);
-        g.setColour(Colour(0xff33c462));
+        g.setColour(ui::lightTheme?accent:Colour(0xff33c462));
         g.drawLine({inner,outer},3.f);
     }
     void drawLinearSlider(Graphics& g,int x,int y,int w,int h,float position,float min,float max,
@@ -100,7 +100,7 @@ public:
             const int at=y+roundToInt((1.-proportion)*h)-7;
             g.drawText(db>0?"+"+String(db):String(db),x,at,std::max(1,int(centre)-15-x),14,Justification::centredRight);
         }
-        g.setColour(Colour(0xfff5f5f6));
+        g.setColour(ui::lightTheme?text:Colour(0xfff5f5f6));
         g.fillRoundedRectangle(centre-9.f,head-7.f,18.f,14.f,3.f);
     }
     Slider::SliderLayout getSliderLayout(Slider& slider) override {
@@ -123,7 +123,7 @@ public:
     }
     void drawTabButton(TabBarButton& button, Graphics& g, bool hover, bool) override {
         const auto bounds=button.getLocalBounds();
-        g.fillAll(button.isFrontTab()?ui::surface(0xff484848):Colour(hover?0xff414141:0xff383838));
+        g.fillAll(button.isFrontTab()?ui::surface(0xff484848):ui::surface(hover?0xff414141:0xff383838));
         g.setFont(lexend(14,button.isFrontTab()?Weight::semibold:Weight::regular));
         g.setColour(text);
         g.drawText(button.getButtonText(),bounds,Justification::centred);
@@ -241,7 +241,7 @@ public:
     void drawButtonBackground(Graphics& g, Button& button, const Colour& c, bool hot, bool pressed) override {
         if(button.getProperties().contains("settingsTab")){
             if(button.getToggleState()) {
-                g.setColour(Colour(0xffa7e466));g.fillRect(button.getLocalBounds().removeFromBottom(2).reduced(8,0));
+                g.setColour(ui::lightTheme?accent:Colour(0xffa7e466));g.fillRect(button.getLocalBounds().removeFromBottom(2).reduced(8,0));
             }
             return;
         }
@@ -254,7 +254,7 @@ public:
         }
         if(button.getProperties().contains("envelopeBadge")){
             const auto bounds=button.getLocalBounds().toFloat().withSizeKeepingCentre(19.f,19.f);
-            g.setColour(Colour(button.getToggleState()?0xff3a4f43:0xff34363a).brighter(hot?.10f:0.f));g.fillEllipse(bounds);
+            g.setColour(ui::surface(button.getToggleState()?0xff3a4f43:0xff34363a).brighter(hot?.10f:0.f));g.fillEllipse(bounds);
             return;
         }
         if(button.getProperties().contains("inspectorButton")){
@@ -267,12 +267,12 @@ public:
         if (!button.isEnabled()) return;
         const bool active=button.getToggleState();
         if (button.getProperties().contains("verticalTab")) {
-            g.fillAll(Colour(active?0xff4d4e50:hot?0xff333436:0xff202123));
+            g.fillAll(ui::surface(active?0xff4d4e50:hot?0xff333436:0xff202123));
             return;
         }
         if (button.getProperties().contains("workspaceTab")) {
             if(active || hot) {
-                g.setColour(Colour(active?0xff199f51:0xff555658));
+                g.setColour(active?Colour(0xff199f51):ui::surface(0xff555658));
                 g.fillRoundedRectangle(button.getLocalBounds().toFloat().reduced(.5f),12.f);
             }
             return;
@@ -382,7 +382,7 @@ public:
             row.removeFromLeft(4+std::min(3,entry.depth)*6);
             row.removeFromRight(3);
             const bool active=(picked&(TrackMask{1}<<i))!=0;
-            Colour card(active?0xff40514a:0xff323438);
+            Colour card=ui::surface(active?0xff40514a:0xff323438);
             if(track.tint)card=card.interpolatedWith(Colour(track.tint),active?.62f:.47f);
             if(track.deactivated)card=card.interpolatedWith(bg,.48f).withMultipliedSaturation(.45f);
             if(hovered==i)card=card.brighter(.09f);
@@ -393,13 +393,13 @@ public:
             }
             g.setColour(track.deactivated?ui::surface(0xff494b50):Colour(0xff91c990));
             g.fillRoundedRectangle(index.toFloat(),2);
-            g.setColour(track.deactivated?subtle:bg);g.setFont(font(10.5f,true));
+            g.setColour(track.deactivated?subtle:ui::lightTheme?ui::inkOn(Colour(0xff91c990)):bg);g.setFont(font(10.5f,true));
             g.drawText(String(i+1),index,Justification::centred);
             auto flags=row.withSizeKeepingCentre(row.getWidth()-6,19);
             auto flag=[&](const String& mark,bool on,Colour hue) {
                 const auto b=flags.removeFromRight(20).withTrimmedLeft(2);
-                g.setColour(on?hue:Colour(0xff121b2e));g.fillRoundedRectangle(b.toFloat(),2);
-                g.setFont(font(9,true));g.setColour(on?bg:text);
+                g.setColour(on?hue:ui::surface(0xff121b2e));g.fillRoundedRectangle(b.toFloat(),2);
+                g.setFont(font(9,true));g.setColour(on?(ui::lightTheme?ui::inkOn(hue):bg):text);
                 g.drawText(mark,b,Justification::centred);
             };
             if(getWidth()>=112){
@@ -417,7 +417,7 @@ public:
                 const auto description=recording==i?String("Recording..."):track.sampleLane ? (track.sample?track.sample->name:String("Sample"))
                     :track.sound==Sound::plug && track.plugin.name.isNotEmpty()?track.plugin.name
                     :track.sound==Sound::empty?(hasTake?String("Audio take"):track.recordAudio?String("Audio input"):String("No source")):soundNames()[(int)track.sound];
-                g.setFont(font(11));g.setColour(track.deactivated?dim:Colour(0xffe3e5e8));
+                g.setFont(font(11));g.setColour(track.deactivated?dim:ui::lightTheme?subtle:Colour(0xffe3e5e8));
                 g.drawText(description,row.getX()+6,row.getY()+22,width,15,Justification::centredLeft,true);
             }
             const auto amount=jlimit(0.f,1.f,(Decibels::gainToDecibels(levels[size_t(i)],-54.f)+54.f)/54.f);

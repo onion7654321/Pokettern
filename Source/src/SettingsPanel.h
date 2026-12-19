@@ -14,10 +14,10 @@ class SettingsForm final : public Component, private Timer {
         void paintButton(Graphics& g,bool over,bool) override {
             const auto b=getLocalBounds().toFloat().withSizeKeepingCentre(36,20);
             const bool on=getToggleState();
-            g.setColour(on?Colour(0xffa7e466):ui::surface(0xff424548));
+            g.setColour(on?(ui::lightTheme?Colour(0xff2a8049):Colour(0xffa7e466)):ui::surface(0xff424548));
             g.fillRoundedRectangle(b,10);
             const float x=on?b.getRight()-17:b.getX()+3;
-            g.setColour(on?Colour(0xff25361c):Colour(0xffb5b8bd));g.fillEllipse(x,b.getY()+3,14,14);
+            g.setColour(ui::lightTheme?Colour(0xfffafafa):on?Colour(0xff25361c):Colour(0xffb5b8bd));g.fillEllipse(x,b.getY()+3,14,14);
             if(over || hasKeyboardFocus(false)) {g.setColour(ui::text.withAlpha(.4f));g.drawRoundedRectangle(b,10,1);}
         }
     };
@@ -109,7 +109,7 @@ public:
     void paint(Graphics& g) override {
         g.fillAll(ui::surface(0xff222325));
         for(auto& heading:headings){
-            g.setColour(Colour(0xffa7e466));g.setFont(ui::lexend(11,ui::Weight::bold).withExtraKerningFactor(.11f));
+            g.setColour(ui::tone(Colour(0xffa7e466),ui::surface(0xff222325)));g.setFont(ui::lexend(11,ui::Weight::bold).withExtraKerningFactor(.11f));
             g.drawText(heading.title,heading.at.x,heading.at.y,380,18,Justification::centredLeft);
         }
         for(auto& fill:fills){g.setColour(ui::surface(0xff191a1b));g.fillRoundedRectangle(fill.toFloat(),6);}

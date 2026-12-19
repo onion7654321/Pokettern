@@ -24,8 +24,8 @@ public:
     }
     void paint(Graphics& g) override {
         auto box=getLocalBounds().toFloat().reduced(.5f);
-        g.setColour(Colour(0xff303236));g.fillRoundedRectangle(box,3.f);
-        g.setColour(Colour(0xff43464a));g.drawRoundedRectangle(box,3.f,1.f);
+        g.setColour(ui::surface(0xff303236));g.fillRoundedRectangle(box,3.f);
+        g.setColour(ui::surface(0xff43464a));g.drawRoundedRectangle(box,3.f,1.f);
         g.setFont(ui::lexend(parts==1?16.f:14.f,ui::Weight::semibold));
         g.setColour(ui::text);
         for(int i=0;i<parts;++i)
@@ -36,7 +36,7 @@ public:
         }
         if(steppers) {
             auto strip=getLocalBounds().removeFromRight(16);
-            g.setColour(Colour(0xff25272a));g.fillRect(strip.reduced(1));
+            g.setColour(ui::surface(0xff25272a));g.fillRect(strip.reduced(1));
             for(int i=0;i<2;++i){
                 auto region=strip.removeFromTop(getHeight()/2);
                 const auto centre=region.getCentre().toFloat();

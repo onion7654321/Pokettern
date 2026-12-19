@@ -8,7 +8,7 @@ public:
     Colour sourceColour{0xff292a2d};
     void paint(Graphics& g) override {
         g.fillAll(ui::panel);
-        g.setColour(sourceColour);g.fillRoundedRectangle(sourceCard.toFloat(),7.f);
+        g.setColour(ui::lightTheme?ui::surface(sourceColour.getARGB()):sourceColour);g.fillRoundedRectangle(sourceCard.toFloat(),7.f);
     }
 };
 
@@ -55,7 +55,7 @@ public:
     }
     void paint(Graphics& g) override {
         const auto bounds=getLocalBounds().toFloat();
-        g.setColour(Colour(isMouseOver()?0xff313236:0xff292a2d));g.fillRoundedRectangle(bounds,5.f);
+        g.setColour(ui::surface(isMouseOver()?0xff313236:0xff292a2d));g.fillRoundedRectangle(bounds,5.f);
         g.setFont(ui::font(11));g.setColour(ui::subtle);
         g.drawText(String(number),bounds.withWidth(27.f),Justification::centred);
         g.setFont(ui::font(12));g.setColour(ui::text);

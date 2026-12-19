@@ -96,7 +96,7 @@ public:
         if(layout)for(const auto& entry:layout->visible()){
             const int y=header+entry.top;
             const auto tint=entry.lane>=0?project->channels[size_t(entry.lane)].tint:0;
-            auto row=Colour(entry.lane<0?0xff303a39:entry.lane%2?0xff222426:0xff282a2d);
+            auto row=ui::surface(entry.lane<0?0xff303a39:entry.lane%2?0xff222426:0xff282a2d);
             if(tint)row=row.interpolatedWith(Colour(tint),.24f);
             g.setColour(row);
             g.fillRect(clip.getX(),y,clip.getWidth(),entry.height-1);
@@ -378,7 +378,7 @@ private:
             for(auto mark:timeMarks(p,-1)){
                 if(dragPattern==id && dragMarker && mark.kind==dragMarker->kind && mark.tick==dragMarker->tick)mark.tick=markerDraftTick;
                 const auto bounds=markerBounds(mark,roundToInt(xAt(id,mark.tick)),top+markerTop,x+w);
-                const auto colour=markerColour(mark.kind);
+                const auto colour=ui::tone(markerColour(mark.kind),ui::panel,5.2f);
                 g.setColour(colour.withAlpha(.38f));g.drawVerticalLine(bounds.getX(),float(bounds.getY()),float(contentBottom()));
                 g.setColour(ui::panel.interpolatedWith(colour,.19f));g.fillRoundedRectangle(bounds.toFloat(),2.f);
                 g.setColour(colour);g.drawText(mark.label,bounds.withTrimmedLeft(4).withTrimmedRight(2),Justification::centredLeft,true);

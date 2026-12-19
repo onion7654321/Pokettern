@@ -138,7 +138,7 @@ private:
             const int count=panel.options.chop.byLength?jlimit(2,8,ppq/panel.options.chop.length):panel.options.chop.parts;
             const auto width=area.getWidth()/count;
             for(int i=0;i<count;++i){
-                g.setColour(Colour(0xffa5e271).withMultipliedBrightness(1.f-i*.045f));
+                g.setColour(ui::tone(Colour(0xffa5e271),ui::panel,3.f).withMultipliedBrightness(1.f-i*.045f));
                 const float gap=jmax(1.f,width*panel.options.chop.gap*.01f);
                 g.fillRoundedRectangle(area.getX()+i*width,area.getY()+15.f,width-gap,12.f,2.f);
             }
@@ -188,7 +188,7 @@ private:
     }
     void section(String name) {
         y+=5;
-        caption(line(15),name,Colour(0xffa5e271),10.5f).setFont(ui::font(10.5f,true));
+        caption(line(15),name,ui::tone(Colour(0xffa5e271)),10.5f).setFont(ui::font(10.5f,true));
     }
     ComboBox& choice(Rectangle<int> bounds,const String& name,const StringArray& values,int selected,std::function<void(int)> set) {
         auto& box=put<ComboBox>(bounds);

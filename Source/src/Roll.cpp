@@ -431,7 +431,7 @@ void Roll::paint(Graphics& g) {
             const int x=roundToInt(xAt(flag.tick));
             if(x>=a.getRight() || x+115<dirty.getX() || x>dirty.getRight())continue;
             const auto mark=markerBounds(flag,x,19,a.getRight());
-            const auto colour=markerColour(flag.kind);
+            const auto colour=ui::tone(markerColour(flag.kind),ui::panel,5.2f);
             g.setColour(colour.withAlpha(.33f));
             g.drawVerticalLine(x,float(mark.getY()),float(a.getBottom()));
             g.setColour(panel.interpolatedWith(colour,.18f));g.fillRoundedRectangle(mark.toFloat(),2.f);
@@ -510,10 +510,11 @@ void Roll::paint(Graphics& g) {
                 if(n.length<=0 || !rect.intersects(noteClip))continue;
                 const bool selected=!generatorPreview && selection.contains(index);
                 auto fill=n.muted?dim:generatorPreview?Colour(0xff80cbaf):selected?Colour(0xffffdf8c):rollColour;
+                if(!selected && !n.muted && !generatorPreview)fill=ui::tone(fill,ui::surface(0xff292a2e),3.f);
                 g.setColour(fill); g.fillRoundedRectangle(rect,3.f);
                 const auto ink=ui::inkOn(fill);
-                g.setColour(ui::lightTheme?fill.darker(.65f):selected?text:rollColour.brighter(.16f));
-                g.drawRoundedRectangle(rect,3.f,selected?1.3f:.65f);
+                g.setColour(ui::lightTheme?(selected?text:fill.darker(.65f)):selected?text:rollColour.brighter(.16f));
+                g.drawRoundedRectangle(rect,3.f,selected?(ui::lightTheme?1.8f:1.3f):.65f);
                 if (rect.getWidth()>27.f && tool!=notePitchTool) {
                     g.setColour(ink);g.setFont(font(10.5f,true));
                     g.drawText(noteName(n.key),rect.reduced(8,0),Justification::centredLeft,false);
@@ -556,7 +557,7 @@ void Roll::paint(Graphics& g) {
                 }
             }
             if(hasEnvelope()){
-                const auto colour=Colour(0xff48cf66);
+                const auto colour=ui::tone(Colour(0xff48cf66),ui::surface(0xff191a1d),3.f);
                 if(envelopeDraft)drawEnvelope(g,envelopeDraft->view(),colour,false);
                 else drawEnvelope(g,pattern->viewEnvelope(lane,target),colour,false);
             }else if(hasVelocityLane())for (size_t i=0;i<notes().size();++i) {

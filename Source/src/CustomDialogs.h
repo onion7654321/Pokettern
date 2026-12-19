@@ -76,7 +76,7 @@ public:
             };
         }
         apply.getProperties().set("solid",true);
-        apply.setColour(TextButton::buttonColourId,Colour(0xff2d6042));
+        apply.setColour(TextButton::buttonColourId,ui::surface(0xff2d6042));
         apply.onClick=[this,split,submit=std::move(submit)]{
             const int index=grid.getSelectedId()-2;
             const int division=isPositiveAndBelow(index,int(fixedGridTicks.size()))?fixedGridTicks[size_t(index)]:0;
@@ -158,7 +158,7 @@ public:
         for(auto* control:std::array<Component*,4>{&rate,&channels,&normalize,&effects})
             control->setEnabled(format!=3);
         save.getProperties().set("solid",true);
-        save.setColour(TextButton::buttonColourId,Colour(0xff2d6042));
+        save.setColour(TextButton::buttonColourId,ui::surface(0xff2d6042));
         save.onClick=[this,submit=std::move(submit)]{
             const bool audio=format!=3;
             submit({format,scope.getSelectedId(),first.getSelectedId(),last.getSelectedId(),
