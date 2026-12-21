@@ -19,12 +19,45 @@ Roll::Roll() {
 int Roll::parameterHeight() const {
     return jlimit(90,jmax(90,jmin(410,getHeight()-ruler-footer-95)),preferredParameterHeight);
 }
+int Roll::keyboardWidth() const {
+    const int limit=jlimit(minDrumLabelWidth,maxDrumLabelWidth,getWidth()/3);
+    return drumPads?jlimit(minDrumLabelWidth,limit,drumLabelWidth)+28:keys;
+}
+Rectangle<int> Roll::drumLabelGrip() const {
+    return drumPads?Rectangle<int>{keyboardWidth()-5,ruler,5,grid().getHeight()}:Rectangle<int>{};
+}
+void Roll::resizeDrumLabels(int width) {
+    const int limit=jlimit(minDrumLabelWidth,maxDrumLabelWidth,getWidth()/3);
+    const int next=jlimit(minDrumLabelWidth,limit,width);
+    if(next==drumLabelWidth)return;
+    drumLabelWidth=next;
+    resized();repaint();
+    if(keyboardWidthChanged)keyboardWidthChanged();
+}
+void Roll::setDrumPads(const std::map<int,std::shared_ptr<Sample>>* pads) {
+    if(pads==drumPads)return;
+    const auto oldWidth=keyboardWidth();
+    drumPads=pads;foldOffset=0;
+    if(compactPitches())rebuildFold();
+    if(keyboardWidth()!=oldWidth){
+        resized();
+        if(keyboardWidthChanged)keyboardWidthChanged();
+    }
+}
+void Roll::drumPadsChanged() {
+    if(!drumPads || !pattern)return;
+    rebuildFold();
+    std::erase_if(selection,[this](size_t i){return i>=notes().size() || !visiblePitch(notes()[i].key);});
+    initialSelection.clear();setGuide(-1);
+    adjustScroll();repaint();
+}
 Rectangle<int> Roll::grid() const {
-    return {keys,ruler,std::max(1,getWidth()-keys-sideGutter),std::max(1,getHeight()-ruler-parameterHeight()-footer)};
+    const int left=keyboardWidth();
+    return {left,ruler,std::max(1,getWidth()-left-sideGutter),std::max(1,getHeight()-ruler-parameterHeight()-footer)};
 }
 Rectangle<int> Roll::velocityArea() const {
     const auto area = grid();
-    return {keys,area.getBottom()+parameterHeader,area.getWidth(),parameterHeight()-parameterHeader};
+    return {keyboardWidth(),area.getBottom()+parameterHeader,area.getWidth(),parameterHeight()-parameterHeader};
 }
 void Roll::view(Pattern* p, int t, int r, int s, bool keepSelection) {
     ++editGesture;
@@ -32,10 +65,10 @@ void Roll::view(Pattern* p, int t, int r, int s, bool keepSelection) {
     if(changed){stopAudition();mode=Mode::idle;cursor=0;foldOffset=0;envelopeDraft.reset();clearEnvelopeSelection();}
     pattern = p; lane = t; root = r; scale = s;
     hoverNote=-1;hoverHint.clear();
-    if(folded)rebuildFold();
+    if(compactPitches())rebuildFold();
     if (changed || !pattern || !keepSelection) { selection.clear(); initialSelection.clear(); }
     else {
-        const auto invalid=[this](size_t index){return index>=notes().size();};
+        const auto invalid=[this](size_t index){return index>=notes().size() || !visiblePitch(notes()[index].key);};
         std::erase_if(selection,invalid);std::erase_if(initialSelection,invalid);
     }
     if (changed) {
@@ -57,7 +90,7 @@ void Roll::centreOnNotes() {
     topKey=jlimit(0,127,(a->key+b->key)/2 + std::max(4,grid().getHeight()/noteHeight/2));
 }
 void Roll::playhead(int tick,bool follow) {
-    if(follow && mode==Mode::idle && tick>=0 && (xAt(tick)>=grid().getRight()-1 || xAt(tick)<keys)) {
+    if(follow && mode==Mode::idle && tick>=0 && (xAt(tick)>=grid().getRight()-1 || xAt(tick)<keyboardWidth())) {
         leftTick=std::max(0.f,tick-grid().getWidth()*.20f/pixelsPerTick);
         adjustScroll();
         head=tick;
@@ -68,14 +101,14 @@ void Roll::playhead(int tick,bool follow) {
     const auto redraw=[this](int at) {
         if (at<0) return;
         const int x=roundToInt(xAt(at));
-        if(x>=keys && x<grid().getRight()) repaint(x-4,0,9,velocityArea().getBottom());
+        if(x>=keyboardWidth() && x<grid().getRight()) repaint(x-4,0,9,velocityArea().getBottom());
     };
     redraw(head);
     head=tick;
     redraw(head);
 }
 void Roll::fitHeight() {
-    if(folded) {
+    if(compactPitches()) {
         noteHeight=jlimit(7,40,grid().getHeight()/std::max(1,int(foldedPitches.size())));
         foldOffset=0;adjustScroll();repaint();return;
     }
@@ -133,7 +166,7 @@ Rectangle<int> Roll::zoomGrip(bool vertical) const {
 void Roll::zoom(float ratio) {zoomAt(ratio,grid().getCentreX());}
 void Roll::zoomHeight(float ratio) {zoomHeightAt(ratio,grid().getCentreY());}
 void Roll::zoomAt(float ratio,int x) {
-    const int pivot=jlimit(0,grid().getWidth(),x-keys);
+    const int pivot=jlimit(0,grid().getWidth(),x-keyboardWidth());
     const float time=leftTick+pivot/pixelsPerTick;
     const float minimum=std::max(.01f,grid().getWidth()/float(length()));
     pixelsPerTick=jlimit(minimum,std::max(minimum,12.f),pixelsPerTick*ratio);
@@ -146,7 +179,7 @@ void Roll::zoomHeightAt(float ratio,int y) {
     const int previous=noteHeight;
     noteHeight=jlimit(7,65,roundToInt(noteHeight*ratio));
     const auto delta=roundToInt(pixel/previous-pixel/noteHeight);
-    if(folded)foldOffset+=delta;else topKey-=delta;
+    if(compactPitches())foldOffset+=delta;else topKey-=delta;
     adjustScroll();repaint();
 }
 void Roll::finishZoom() {
@@ -156,7 +189,7 @@ void Roll::finishZoom() {
         return;
     }
     if(area.getWidth()>=8){
-        const float time=leftTick+(area.getX()-keys)/pixelsPerTick;
+        const float time=leftTick+(area.getX()-keyboardWidth())/pixelsPerTick;
         const float ratio=float(grid().getWidth())/area.getWidth();
         if(zoomOut)zoomAt(1.f/ratio,area.getCentreX());
         else{
@@ -171,7 +204,7 @@ void Roll::finishZoom() {
         if(zoomOut)zoomHeightAt(1.f/ratio,area.getCentreY());
         else{
             zoomHeightAt(ratio,area.getY());
-            if(folded)foldOffset=selectedFold;else topKey=key;
+            if(compactPitches())foldOffset=selectedFold;else topKey=key;
         }
     }
     adjustScroll();repaint();
@@ -186,7 +219,7 @@ void Roll::adjustScroll() {
     leftTick = jlimit(0.f,std::max(0.f,length()-grid().getWidth()/pixelsPerTick),leftTick);
     const int visible = jlimit(1,128,1+grid().getHeight()/noteHeight);
     topKey = jlimit(visible-1,127,topKey);
-    if(folded){
+    if(compactPitches()){
         const int rows=std::max(1,int(foldedPitches.size()));
         foldOffset=jlimit(0,std::max(0,rows-visible),foldOffset);
         vertical.setRangeLimits(0,rows,dontSendNotification);
@@ -200,7 +233,7 @@ void Roll::adjustScroll() {
 }
 void Roll::scrollBarMoved(ScrollBar* bar, double offset) {
     if(bar==&vertical){
-        if(folded)foldOffset=roundToInt(offset);else topKey=127-roundToInt(offset);
+        if(compactPitches())foldOffset=roundToInt(offset);else topKey=127-roundToInt(offset);
     }
     else { leftTick = (float)offset; autoFit = false; }
     repaint();
@@ -209,12 +242,12 @@ void Roll::resized() {
     centreOnNotes();
     const auto a=grid();
     vertical.setBounds(a.getRight(),a.getY(),sideGutter-14,a.getHeight());
-    horizontal.setBounds(keys,getHeight()-footer,a.getWidth(),footer);
+    horizontal.setBounds(keyboardWidth(),getHeight()-footer,a.getWidth(),footer);
     if (autoFit) fit();
     adjustScroll();
 }
 int Roll::rowForPitch(int key) const {
-    if(!folded)return topKey-key;
+    if(!compactPitches())return topKey-key;
     const int row=foldedRows[size_t(key)];
     return row<0?-1000:row-foldOffset;
 }
@@ -232,12 +265,12 @@ int Roll::snappedMarker(int tick) const {
     return jlimit(0,length()-1,alignGrid(tick,origin,step,true));
 }
 int Roll::tickAt(int x,bool free) const {
-    const float t=leftTick+(x-keys)/pixelsPerTick;
+    const float t=leftTick+(x-keyboardWidth())/pixelsPerTick;
     const auto [origin,step]=gridAt(jlimit(0,length()-1,int(t)));
     return jlimit(0,length()-1,alignGrid(t,origin,free || !snapEnabled?1:step,false));
 }
 int Roll::loopTickAt(float x,bool onGrid) const {
-    const float raw=leftTick+(x-keys)/pixelsPerTick;
+    const float raw=leftTick+(x-keyboardWidth())/pixelsPerTick;
     const auto [origin,step]=gridAt(jlimit(0,length()-1,roundToInt(raw)));
     return jlimit(0,length(),alignGrid(raw,origin,onGrid?step:1,true));
 }
@@ -245,10 +278,14 @@ void Roll::rebuildFold() {
     foldedRows.fill(-1);
     foldedPitches.clear();
     std::array<bool,128> present{};
-    if(pattern)for(const auto& note:notes())present[size_t(note.key)]=true;
-    if(generatorPreview)for(const auto& note:*generatorPreview)present[size_t(note.key)]=true;
+    if(drumPads){
+        for(const auto& [key,sample]:*drumPads)if(sample && isPositiveAndBelow(key,128))present[size_t(key)]=true;
+    }else{
+        if(pattern)for(const auto& note:notes())present[size_t(note.key)]=true;
+        if(generatorPreview)for(const auto& note:*generatorPreview)present[size_t(note.key)]=true;
+    }
     for(int key=127;key>=0;--key)if(present[size_t(key)])foldedPitches.push_back(key);
-    if(foldedPitches.empty())
+    if(!drumPads && foldedPitches.empty())
         for(int key=72;key>=48;--key)if(inScale(key,root,scale))foldedPitches.push_back(key);
     for(int row=0;row<int(foldedPitches.size());++row)foldedRows[size_t(foldedPitches[size_t(row)])]=row;
 }
@@ -260,8 +297,8 @@ void Roll::showGeneratorPreview(const Notes* preview) {
         topKey=previewView->top;noteHeight=previewView->height;foldOffset=previewView->foldOffset;
         previewView.reset();
     }
-    if(folded)rebuildFold();
-    if(preview && !preview->empty() && !folded){
+    if(compactPitches())rebuildFold();
+    if(preview && !preview->empty() && !compactPitches()){
         const auto [low,high]=std::minmax_element(preview->begin(),preview->end(),[](const Note& a,const Note& b){return a.key<b.key;});
         if(high->key>topKey || low->key<topKey-grid().getHeight()/noteHeight+1){
             noteHeight=jlimit(7,previewView->height,grid().getHeight()/jmax(3,high->key-low->key+3));
@@ -273,14 +310,24 @@ void Roll::showGeneratorPreview(const Notes* preview) {
 }
 void Roll::setFolded(bool enabled) {
     folded=enabled;foldOffset=0;
-    if(folded)rebuildFold();
+    if(compactPitches())rebuildFold();
     adjustScroll();repaint();
 }
 int Roll::keyAt(int y) const {
     const int row=std::max(0,y-ruler)/noteHeight;
-    if(folded && !foldedPitches.empty())
+    if(compactPitches() && !foldedPitches.empty())
         return foldedPitches[size_t(jlimit(0,int(foldedPitches.size())-1,foldOffset+row))];
     return jlimit(0,127,topKey-row);
+}
+bool Roll::hasPitchAt(int y) const {
+    return !drumPads || (y>=ruler && foldOffset+(y-ruler)/noteHeight<int(foldedPitches.size()));
+}
+int Roll::draggedPitch(int key,int fromY,int toY) const {
+    if(!drumPads)return key+keyAt(toY)-keyAt(fromY);
+    const int row=foldedRows[size_t(key)];
+    if(row<0 || foldedPitches.empty())return -1;
+    const int next=row+foldedRows[size_t(keyAt(toY))]-foldedRows[size_t(keyAt(fromY))];
+    return isPositiveAndBelow(next,int(foldedPitches.size()))?foldedPitches[size_t(next)]:-1;
 }
 void Roll::setGuide(int key) {
     if(guide==key)return;
@@ -322,6 +369,7 @@ int Roll::velocityPointAt(Point<int> pos) const {
     float distance=8.f;
     for(size_t i=0;i<notes().size();++i){
         const auto& note=notes()[i];
+        if(!visiblePitch(note.key))continue;
         const auto startX=xAt(noteParameterTick(note));
         if(startX<laneArea.getX()-6 || startX>laneArea.getRight())continue;
         const auto x=jmin(float(laneArea.getRight()-3),startX+3);
@@ -337,7 +385,7 @@ void Roll::paint(Graphics& g) {
     const auto a=grid(), v=velocityArea();
     const auto rollColour=noteTint;
     g.setColour(panel); g.fillRect(0,0,getWidth(),ruler);
-    g.setColour(ui::surface(0xff191a1d));g.fillRect(0,ruler,keys,a.getHeight());
+    g.setColour(ui::surface(0xff191a1d));g.fillRect(0,ruler,keyboardWidth(),a.getHeight());
     const auto visibleScale=scaleFor(int(leftTick),true);
     const auto dirty=g.getClipBounds();
     std::vector<std::pair<int,MusicalScale>> regions{{0,scaleFor(0,true)}};
@@ -347,29 +395,29 @@ void Roll::paint(Graphics& g) {
     for(int y=ruler+std::max(0,(dirty.getY()-ruler)/noteHeight)*noteHeight;
         y<std::min(a.getBottom(),dirty.getBottom());y+=noteHeight){
         const int row=(y-ruler)/noteHeight;
-        if(folded && foldOffset+row>=int(foldedPitches.size()))break;
-        if(!folded && row>topKey)break;
+        if(compactPitches() && foldOffset+row>=int(foldedPitches.size()))break;
+        if(!compactPitches() && row>topKey)break;
         const int key=keyAt(y);
         const bool black=(0b010101001010 & (1 << (key%12))) != 0;
         const int h=std::min(noteHeight,a.getBottom()-y);
         g.setColour(ui::surface(black?(highContrast?0xff202124:0xff25262a):(highContrast?0xff333439:0xff292a2e)));
-        g.fillRect(keys,y,a.getWidth(),h);
+        g.fillRect(keyboardWidth(),y,a.getWidth(),h);
         if(highlight)for(size_t i=0;i<regions.size();++i) {
             const auto [left,scale]=regions[i];
             if(!inScale(key,scale.tonic,scale.mode))continue;
             const int right=i+1==regions.size()?length():regions[i+1].first;
-            const float x0=std::max(float(keys),xAt(left)),x1=std::min(float(a.getRight()),xAt(right));
+            const float x0=std::max(float(keyboardWidth()),xAt(left)),x1=std::min(float(a.getRight()),xAt(right));
             if(x1<=x0)continue;
             g.setColour(ui::lightTheme?Colour(0xffc1b6d5):Colour(highContrast?0xff403c53:0xff353142));
             g.fillRect(x0,float(y),x1-x0,float(h));
         }
         if(showGrid) {
             const auto base=highlight?ui::surface(0xff3c3847):ui::surface(0xff323337);
-            const bool adjacentWhite=!folded && (key%12==11 || key%12==4);
+            const bool adjacentWhite=!compactPitches() && (key%12==11 || key%12==4);
             g.setColour(ui::lightTheme?line.withAlpha(highlight && adjacentWhite?.9f:.55f):highlight && adjacentWhite?base.interpolatedWith(Colour(0xff686374),.38f):base);
-            g.drawHorizontalLine(y,float(keys),float(a.getRight()));
+            g.drawHorizontalLine(y,float(keyboardWidth()),float(a.getRight()));
         }
-        if(dirty.getX()>=keys)continue;
+        if(dirty.getX()>=keyboardWidth())continue;
         const bool rootRow=highlight && visibleScale.tonic==key%12;
         const bool preview=std::find(previewKeys.begin(),previewKeys.end(),key)!=previewKeys.end();
         const auto keyColour=preview?rollColour:Colour(rootRow?(black?0xff7256a9:0xffcbb7f5)
@@ -377,29 +425,36 @@ void Roll::paint(Graphics& g) {
         const auto colour=guide==key?keyColour.contrasting(.09f):keyColour;
         if(drumPads){
             const auto pad=drumPads->find(key);
-            g.setColour(colour);g.fillRoundedRectangle(float(keys-23),float(y),20.f,float(std::max(1,h-1)),2.f);
+            g.setColour(colour);g.fillRoundedRectangle(float(keyboardWidth()-23),float(y),20.f,float(std::max(1,h-1)),2.f);
             if(pad!=drumPads->end()){
-                g.setColour(panel);g.fillRect(0,y,keys-26,std::max(1,h-1));
+                g.setColour(panel);g.fillRect(0,y,keyboardWidth()-26,std::max(1,h-1));
                 g.setColour(text);g.setFont(font(10.5f,true));
-                g.drawText(pad->second->name,3,y,keys-29,h,Justification::centredLeft,true);
+                g.drawText(pad->second->name,3,y,keyboardWidth()-29,h,Justification::centredLeft,true);
             }
         }else{
-            g.setColour(colour);g.fillRoundedRectangle(8.f,float(y),float(keys-11),float(std::max(1,h-1)),2.f);
+            g.setColour(colour);g.fillRoundedRectangle(8.f,float(y),float(keyboardWidth()-11),float(std::max(1,h-1)),2.f);
             if(showNames || folded || key%12==0 || rootRow || guide==key){
                 g.setFont(font(11.f,true));
                 g.setColour(black && !preview?Colours::white:Colour(0xff27272c));
-                g.drawText(noteName(key),10,y,keys-16,h,Justification::centredRight,true);
+                g.drawText(noteName(key),10,y,keyboardWidth()-16,h,Justification::centredRight,true);
             }
         }
     }
     g.setColour(ui::surface(0xff24262a));g.fillRect(parameterBounds());
-    g.setColour(panel);g.fillRect(0,a.getBottom(),keys,getHeight()-a.getBottom());
+    if(drumPads){
+        const auto grip=drumLabelGrip();
+        g.setColour(line);
+        g.fillRect(grip);
+        g.setColour(subtle.withAlpha(.7f));
+        g.fillRoundedRectangle(grip.withSizeKeepingCentre(2,std::min(24,grip.getHeight())).toFloat(),1.f);
+    }
+    g.setColour(panel);g.fillRect(0,a.getBottom(),keyboardWidth(),getHeight()-a.getBottom());
     g.setColour(line);g.drawHorizontalLine(a.getBottom(),0.f,float(getWidth()));
     {
         Graphics::ScopedSaveState clip(g);
-        g.reduceClipRegion(keys,0,a.getWidth(),v.getBottom());
-        const int firstTick=jmax(0,int(leftTick+(dirty.getX()-keys-36)/pixelsPerTick));
-        const int lastTick=std::min(length(),roundToInt(leftTick+(std::min(dirty.getRight(),a.getRight())-keys+1)/pixelsPerTick)+1);
+        g.reduceClipRegion(keyboardWidth(),0,a.getWidth(),v.getBottom());
+        const int firstTick=jmax(0,int(leftTick+(dirty.getX()-keyboardWidth()-36)/pixelsPerTick));
+        const int lastTick=std::min(length(),roundToInt(leftTick+(std::min(dirty.getRight(),a.getRight())-keyboardWidth()+1)/pixelsPerTick)+1);
         int pos=0,bar=1;
         const auto nextGridLines=[&](int until,Meter meter) {
             const int full=meter.measure(),beat=meter.beat(),minor=gridDivision(gridMode,meter);
@@ -433,7 +488,7 @@ void Roll::paint(Graphics& g) {
     }
     if (pattern && showMarkers) {
         Graphics::ScopedSaveState state(g);
-        g.reduceClipRegion(keys,0,a.getWidth(),a.getBottom());
+        g.reduceClipRegion(keyboardWidth(),0,a.getWidth(),a.getBottom());
         g.setFont(font(10.5f));
         for(auto flag:timeMarks(*pattern,lane)){
             if(dragMarker && flag.kind==dragMarker->kind && flag.tick==dragMarker->tick && flag.lane==dragMarker->lane)
@@ -450,7 +505,7 @@ void Roll::paint(Graphics& g) {
     }
     if(pattern && pattern->rollLoopEnabled && pattern->loop.valid()){
         Graphics::ScopedSaveState state(g);
-        g.reduceClipRegion(keys,0,a.getWidth(),a.getBottom());
+        g.reduceClipRegion(keyboardWidth(),0,a.getWidth(),a.getBottom());
         const float from=xAt(pattern->loop.start),to=xAt(pattern->loop.end);
         g.setColour(accent.withAlpha(.07f));g.fillRect(from,0.f,to-from,float(a.getBottom()));
         g.setColour(accent);g.fillRect(from,0.f,to-from,5.f);
@@ -459,13 +514,13 @@ void Roll::paint(Graphics& g) {
     // Draw the playhead and the keyboard edge before the notes.
     if(head>=0){
         const int x=roundToInt(xAt(head));
-        if(x>=keys && x<a.getRight()){
+        if(x>=keyboardWidth() && x<a.getRight()){
             g.setColour(Colour(0xffeff6ff));
             g.fillRect(float(x),5.f,1.5f,float(v.getBottom()-5));
-            g.fillRect(std::max(keys,x-3),3,std::min(7,x+4-keys),5);
+            g.fillRect(std::max(keyboardWidth(),x-3),3,std::min(7,x+4-keyboardWidth()),5);
         }
     }
-    g.setColour(line);g.drawVerticalLine(keys-1,0.f,float(v.getBottom()));
+    g.setColour(line);g.drawVerticalLine(keyboardWidth()-1,0.f,float(v.getBottom()));
     g.setColour(ui::surface(0xff26282d));
     g.fillRect(0,a.getBottom(),getWidth(),parameterHeader-1);
     const auto labels=[&]{
@@ -482,9 +537,9 @@ void Roll::paint(Graphics& g) {
     g.setFont(font(12.f));
     for(int i=0;i<labels.size();++i){
         const int y=roundToInt(envelopeY(i*double(envelopeValueMax)/jmax(1,labels.size()-1)));
-        g.setColour(ui::surface(0xff3b3d44));g.drawHorizontalLine(y,float(keys),float(v.getRight()));
+        g.setColour(ui::surface(0xff3b3d44));g.drawHorizontalLine(y,float(keyboardWidth()),float(v.getRight()));
         g.setColour(subtle);
-        g.drawText(labels[i].replaceCharacter(0x2212,'-'),5,y-7,keys-12,14,Justification::centredRight,true);
+        g.drawText(labels[i].replaceCharacter(0x2212,'-'),5,y-7,keyboardWidth()-12,14,Justification::centredRight,true);
     }
     if(target.builtin<0){
         g.setColour(subtle);
@@ -560,6 +615,7 @@ void Roll::paint(Graphics& g) {
                 if(hasEnvelope()){
                     if(!ghostEnvelope.points.empty())drawEnvelope(g,ghostEnvelope.view(),Colour(0xffa58acb).withAlpha(.55f),true);
                 }else if(hasVelocityLane())for(const auto& n:ghostTake){
+                    if(!visiblePitch(n.key))continue;
                     const auto x=xAt(noteParameterTick(n));
                     if(x<dirty.getX()-2 || x>dirty.getRight())continue;
                     const auto h=noteVelocity(n)/127.f*(v.getHeight()-17);
@@ -572,6 +628,7 @@ void Roll::paint(Graphics& g) {
                 else drawEnvelope(g,pattern->viewEnvelope(lane,target),colour,false);
             }else if(hasVelocityLane())for (size_t i=0;i<notes().size();++i) {
                 const auto& n=notes()[i];
+                if(!visiblePitch(n.key))continue;
                 const auto x=jmin(float(v.getRight()-3),xAt(noteParameterTick(n))+3.f);
                 if(noteParameterTick(n)>leftTick+v.getWidth()/pixelsPerTick)continue;
                 if(x<jmax(v.getX(),dirty.getX())-4 || x>jmin(v.getRight(),dirty.getRight())+4)continue;
@@ -685,11 +742,11 @@ Roll::Mode Roll::noteEdge(const Note& note,int x) const {
     return Mode::move;
 }
 std::optional<TimeMark> Roll::markerAt(Point<int> pos) const {
-    if(!pattern || !showMarkers || pos.y<19 || pos.y>=ruler || pos.x<keys || pos.x>=grid().getRight())return {};
+    if(!pattern || !showMarkers || pos.y<19 || pos.y>=ruler || pos.x<keyboardWidth() || pos.x>=grid().getRight())return {};
     return hitTimeMark(*pattern,lane,pos,19,grid().getRight(),[this](int at){return xAt(at);});
 }
 LoopHandle Roll::loopHandleFor(Point<int> pos) const {
-    if(!pattern || !pattern->rollLoopEnabled || !pattern->loop.valid() || pos.x<keys || pos.x>=grid().getRight())
+    if(!pattern || !pattern->rollLoopEnabled || !pattern->loop.valid() || pos.x<keyboardWidth() || pos.x>=grid().getRight())
         return LoopHandle::none;
     return loopHandleAt(pos,0,xAt(pattern->loop.start),xAt(pattern->loop.end));
 }
@@ -710,11 +767,12 @@ void Roll::updateCursor(Point<int> pos,const ModifierKeys& mods,int activeNote) 
         else setMouseCursor(parameterCursor(parameterTool==ParameterTool::erase));
         return;
     }
+    if(drumLabelGrip().contains(pos)){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
     if(zoomGrip(true).contains(pos)){setMouseCursor(MouseCursor::UpDownResizeCursor);return;}
     if(zoomGrip(false).contains(pos)){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
     const auto loopGrip=loopHandleFor(pos);
     if(loopGrip==LoopHandle::left || loopGrip==LoopHandle::right){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
-    if(pos.y<ruler && pos.x>=keys && pos.x<grid().getRight()){setMouseCursor(MouseCursor::DraggingHandCursor);return;}
+    if(pos.y<ruler && pos.x>=keyboardWidth() && pos.x<grid().getRight()){setMouseCursor(MouseCursor::DraggingHandCursor);return;}
     if(tool==notePitchTool && pattern && grid().contains(pos)){
         const int note=readOnly?-1:pitchNoteAt(pos);
         setMouseCursor(note<0?MouseCursor::NormalCursor:pitchPointAt(notes()[size_t(note)],pos)>=0?
@@ -736,7 +794,7 @@ void Roll::mouseMove(const MouseEvent& e) {
     const auto pos=e.getPosition();
     const auto area=grid();
     const bool onKeys=pos.y>=ruler && pos.y<area.getBottom() && pos.x<area.getRight();
-    setGuide(onKeys?keyAt(pos.y):-1);
+    setGuide(onKeys && hasPitchAt(pos.y)?keyAt(pos.y):-1);
     const int hit=find(pos);
     String hint;
     if(zoomGrip(true).contains(pos))hint="Drag to zoom pitch. Double-click to fit height.";
@@ -749,7 +807,7 @@ void Roll::mouseMove(const MouseEvent& e) {
         const auto& note=notes()[size_t(hit)];
         hint=noteName(note.key)+"  /  Velocity "+String(note.velocity);
     }
-    if(drumPads && pos.x<keys && pos.y>=ruler && pos.y<grid().getBottom())
+    if(drumPads && hasPitchAt(pos.y) && pos.x<keyboardWidth() && pos.y>=ruler && pos.y<grid().getBottom())
         if(auto it=drumPads->find(keyAt(pos.y));it!=drumPads->end())hint=it->second->name;
     if(hint.isNotEmpty() && hint!=hoverHint && onHint){hoverHint=hint;onHint(hint);}
     else if(hint.isEmpty() && hit<0)hoverHint.clear();
@@ -785,11 +843,16 @@ void Roll::mouseDown(const MouseEvent& e) {
         dragPixels=pixelsPerTick;dragLeft=leftTick;dragTop=topKey;dragHeight=noteHeight;dragFold=foldOffset;
         return;
     }
-    if(e.y>=ruler && e.y<grid().getBottom() && e.x<keys){
-        if(e.mods.isLeftButtonDown()){mode=Mode::key;listen(keyAt(e.y));}
+    if(e.mods.isLeftButtonDown() && drumLabelGrip().contains(pos)){
+        mode=Mode::resizeDrumLabels;drumLabelDragStart=keyboardWidth()-28;
+        setMouseCursor(MouseCursor::LeftRightResizeCursor);
         return;
     }
-    if(e.x>=keys && e.x<grid().getRight() && e.y<ruler){
+    if(e.y>=ruler && e.y<grid().getBottom() && e.x<keyboardWidth()){
+        if(e.mods.isLeftButtonDown() && hasPitchAt(e.y)){mode=Mode::key;listen(keyAt(e.y));}
+        return;
+    }
+    if(e.x>=keyboardWidth() && e.x<grid().getRight() && e.y<ruler){
         clearEnvelopeSelection();
         if(rulerFocused)rulerFocused();
         const int tick=std::min(length()-1,loopTickAt(e.x,snapEnabled && !e.mods.isAltDown()));
@@ -922,7 +985,8 @@ void Roll::mouseDown(const MouseEvent& e) {
         }
         return;
     }
-    const int key=lockScale?scaleKey(keyAt(e.y),anchor):keyAt(e.y);
+    if(!hasPitchAt(e.y))return;
+    const int key=lockScale && !drumPads?scaleKey(keyAt(e.y),anchor):keyAt(e.y);
     if(tool==1 && !ctrl && !e.mods.isAltDown() && e.getNumberOfClicks()==2){
         if(index>=0){notes().erase(notes().begin()+index);selection.clear();}
         else if(addRollNote(notes(),{anchor,std::min(gridAt(anchor).second,length()-anchor),key,96})){
@@ -981,6 +1045,7 @@ void Roll::applyVelocity(Point<int> from,Point<int> to,const ModifierKeys& mods,
         const int radius=erasing?13:6;
         bool changed=false;
         for(auto& note:notes()){
+            if(!visiblePitch(note.key))continue;
             const auto x=xAt(noteParameterTick(note))+3;
             if(x<lo-radius || x>hi+radius)continue;
             auto& value=valueOf(note);
@@ -1002,10 +1067,11 @@ void Roll::mouseDrag(const MouseEvent& e) {
     if(!pattern)return;
     endDrag=e.getPosition();
     const auto delta=e.getOffsetFromDragStart();
+    if(mode==Mode::resizeDrumLabels){resizeDrumLabels(drumLabelDragStart+delta.x);return;}
     if(mode==Mode::hand){
         leftTick=dragLeft-delta.x/pixelsPerTick;
         const int pitches=roundToInt(float(delta.y)/noteHeight);
-        if(folded)foldOffset=dragFold-pitches;else topKey=dragTop+pitches;
+        if(compactPitches())foldOffset=dragFold-pitches;else topKey=dragTop+pitches;
         adjustScroll();repaint();return;
     }
     if(mode==Mode::zoomBox){zoomOut=zoomOutTool!=e.mods.isCommandDown();setMouseCursor(zoomCursor(zoomOut));repaint();return;}
@@ -1026,15 +1092,17 @@ void Roll::mouseDrag(const MouseEvent& e) {
         if(loopEdited && range.valid() && range!=pattern->loop)loopEdited(range);
         return;
     }
-    if(mode==Mode::marker && dragMarker){
+    if(mode==Mode::resizeDrumLabels){
+        if(keyboardResizeFinished)keyboardResizeFinished();
+    }else if(mode==Mode::marker && dragMarker){
         const float x=xAt(dragMarker->tick)+e.x-start.x;
         markerDraftTick=std::min(length()-1,loopTickAt(x,snapEnabled && !e.mods.isAltDown()));
         repaint();
         return;
     }
     if(mode==Mode::paint){
-        if(!grid().contains(endDrag))return;
-        const int tick=tickAt(e.x),key=lockScale?scaleKey(keyAt(e.y),tick):keyAt(e.y);
+        if(!grid().contains(endDrag) || !hasPitchAt(e.y))return;
+        const int tick=tickAt(e.x),key=lockScale && !drumPads?scaleKey(keyAt(e.y),tick):keyAt(e.y);
         if(tick!=previousPaintTick || key!=previousPaintKey){
             const int step=snapEnabled?gridAt(tick).second:1;
             const int previous=previousPaintTick;
@@ -1047,7 +1115,7 @@ void Roll::mouseDrag(const MouseEvent& e) {
         return;
     }
     if(mode==Mode::key){
-        if(grid().withX(0).withWidth(keys).contains(endDrag))listen(keyAt(e.y));else listen(-1);
+        if(grid().withX(0).withWidth(keyboardWidth()).contains(endDrag) && hasPitchAt(e.y))listen(keyAt(e.y));else listen(-1);
         return;
     }
     if(mode==Mode::audition){
@@ -1097,9 +1165,9 @@ void Roll::mouseDrag(const MouseEvent& e) {
         bool valid=(shift!=0 || keyShift!=0) && candidate.size()+initialSelection.size()<=maxRollNotes;
         if(valid)for(auto index:initialSelection){
             auto n=pressedNotes[index];
-            n.tick+=shift;n.key+=keyShift;
+            n.tick+=shift;n.key=draggedPitch(n.key,start.y,e.y);
             if(n.tick<0 || n.tick+n.length>length() || n.key<0 || n.key>127){valid=false;break;}
-            if(lockScale)n.key=scaleKey(n.key,n.tick);
+            if(lockScale && !drumPads)n.key=scaleKey(n.key,n.tick);
             candidate.push_back(n);
         }
         if(valid){
@@ -1142,8 +1210,13 @@ void Roll::mouseDrag(const MouseEvent& e) {
                 }
             }
             else{
-                n.tick+=shift;n.key+=keyDelta;
-                if(lockScale)n.key=scaleKey(n.key,n.tick);
+                n.tick+=shift;
+                if(drumPads){
+                    const int next=draggedPitch(n.key,start.y,e.y);
+                    if(next<0)return;
+                    n.key=next;
+                }else n.key+=keyDelta;
+                if(lockScale && !drumPads)n.key=scaleKey(n.key,n.tick);
             }
         }
         if(shift!=0 || (mode!=Mode::length && mode!=Mode::lengthLeft && keyDelta!=0))overwriteNotes(candidate,selection);
@@ -1170,13 +1243,15 @@ void Roll::edited(Notes old) {
     if(readOnly){notes()=std::move(old);repaint();return;}
     compactNotes();
     if(old!=notes() && onCommit)onCommit(std::move(old));
-    if(folded){rebuildFold();adjustScroll();}
+    if(compactPitches()){rebuildFold();adjustScroll();}
     hoverNote=-1;
     repaint();
 }
 void Roll::mouseUp(const MouseEvent& e) {
     stopAudition();
-    if(mode==Mode::marker && dragMarker){
+    if(mode==Mode::resizeDrumLabels){
+        if(keyboardResizeFinished)keyboardResizeFinished();
+    }else if(mode==Mode::marker && dragMarker){
         auto flag=std::move(*dragMarker);dragMarker.reset();
         if(markerMoved && markerDraftTick!=flag.tick)markerMoved(flag,markerDraftTick);
     }else if(mode==Mode::slice && pattern && !readOnly){
@@ -1246,13 +1321,13 @@ void Roll::mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w) {
     }else{
         const float travel=w.deltaY*11;
         const int steps=std::abs(travel)<1?(travel<0?-1:1):roundToInt(travel);
-        if(folded)foldOffset-=steps;else topKey+=steps;
+        if(compactPitches())foldOffset-=steps;else topKey+=steps;
     }
     adjustScroll();repaint();
 }
 void Roll::selectAll() {
     if (!pattern) return;
-    for (size_t i=0;i<notes().size();++i) selection.insert(i);
+    for (size_t i=0;i<notes().size();++i)if(visiblePitch(notes()[i].key))selection.insert(i);
     repaint();
 }
 void Roll::deselect() { selection.clear(); clearEnvelopeSelection(); repaint(); }
@@ -1293,7 +1368,7 @@ void Roll::paste(int destination) {
         auto n=src; n.tick+=at;
         if (n.tick>=length() || notes().size()>=8000) continue;
         if(n.tick+n.length>length())n=sliceNote(n,n.tick,length());
-        if(lockScale)n.key=scaleKey(n.key,n.tick);
+        if(lockScale && !drumPads)n.key=scaleKey(n.key,n.tick);
         end=std::max(end,n.tick+n.length);
         selection.insert(notes().size());
         notes().push_back(std::move(n));
@@ -1366,7 +1441,7 @@ void Roll::nudge(int direction,bool resize) {
         else {
             auto& n=notes()[i];
             n.tick+=shift;
-            if(lockScale)n.key=scaleKey(n.key,n.tick);
+            if(lockScale && !drumPads)n.key=scaleKey(n.key,n.tick);
         }
     }
     if(old!=notes())overwriteNotes(notes(),selection);

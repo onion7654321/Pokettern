@@ -849,41 +849,79 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
     return result;
 }
 
-bool writeMidi(const Project& p, const Plan& plan, const File& path) {
-    MidiFile midi; midi.setTicksPerQuarterNote(ppq);
+static MidiMessageSequence midiConductor(const Plan& plan) {
     MidiMessageSequence conductor;
     for(size_t i=0;i<plan.spans.size();++i){
         const auto& span=plan.spans[i];
-        if(i==0 || plan.spans[i-1].bpm!=span.bpm)conductor.addEvent(MidiMessage::tempoMetaEvent(roundToInt(60000000./span.bpm)),span.start);
+        if(i==0 || plan.spans[i-1].bpm!=span.bpm)
+            conductor.addEvent(MidiMessage::tempoMetaEvent(roundToInt(60000000./span.bpm)),span.start);
     }
-    for(auto [tick,m]:plan.meters)conductor.addEvent(MidiMessage::timeSignatureMetaEvent(m.numerator,m.denominator),tick);
-    conductor.addEvent(MidiMessage::endOfTrack(), plan.length);
-    midi.addTrack(conductor);
-    for (int i = 0; i < tracks; ++i) {
-        MidiMessageSequence seq;
-        const int channel = (p.channels[size_t(i)].sound == Sound::drums || p.channels[size_t(i)].sound == Sound::drumRack) ? 10 : 1 + (i % 15) + (i % 15 >= 9);
-        bool populated = false;
-        for (const auto& e : plan.events) if (e.track == i) {
-            seq.addEvent(e.message(plan.mpe[i]?1:channel),e.tick);
-            populated = true;
-        }
-        if (!populated) continue;
-        const auto name = p.channels[size_t(i)].name.toUTF8();
-        const auto bytes = (int)strlen(name.getAddress());
-        MemoryOutputStream message;
-        message.writeByte((char)0xff); message.writeByte(3);
-        if (bytes < 128) { message.writeByte((char)bytes); message.write(name.getAddress(),size_t(bytes)); }
-        else { message.writeByte(0); }
-        seq.addEvent(MidiMessage(message.getData(),int(message.getDataSize()),0));
-        seq.addEvent(MidiMessage::endOfTrack(),plan.length);
-        midi.addTrack(seq);
+    for(auto [tick,m]:plan.meters)
+        conductor.addEvent(MidiMessage::timeSignatureMetaEvent(m.numerator,m.denominator),tick);
+    conductor.addEvent(MidiMessage::endOfTrack(),plan.length);
+    return conductor;
+}
+
+static std::array<MidiMessageSequence,tracks> midiTracks(const Project& project,const Plan& plan) {
+    std::array<MidiMessageSequence,tracks> sequences;
+    std::array<int,tracks> channels{};
+    for(int i=0;i<project.count;++i){
+        const auto sound=project.channels[size_t(i)].sound;
+        channels[size_t(i)]=plan.mpe[i]?1:(sound==Sound::drums || sound==Sound::drumRack)?10:1+(i%15)+(i%15>=9);
     }
+    for(const auto& e:plan.events)
+        if(isPositiveAndBelow(e.track,project.count))sequences[size_t(e.track)].addEvent(e.message(channels[size_t(e.track)]),e.tick);
+    return sequences;
+}
+
+static void addMidiTrack(MidiFile& midi,MidiMessageSequence& notes,const Track& track,int length) {
+    notes.addEvent(MidiMessage::textMetaEvent(3,track.name));
+    notes.addEvent(MidiMessage::endOfTrack(),length);
+    midi.addTrack(notes);
+}
+
+static bool saveMidi(const MidiFile& midi,const File& path) {
     TemporaryFile temp(path);
     {
         FileOutputStream output(temp.getFile());
-        if (!output.openedOk() || !midi.writeTo(output,1)) return false;
+        if(!output.openedOk() || !midi.writeTo(output,1))return false;
     }
     return temp.overwriteTargetFileWithTemporary();
+}
+
+bool writeMidi(const Project& project,const Plan& plan,const File& path) {
+    MidiFile midi;midi.setTicksPerQuarterNote(ppq);
+    midi.addTrack(midiConductor(plan));
+    auto sequences=midiTracks(project,plan);
+    for(int i=0;i<project.count;++i)
+        if(sequences[size_t(i)].getNumEvents()>0)addMidiTrack(midi,sequences[size_t(i)],project.channels[size_t(i)],plan.length);
+    return saveMidi(midi,path);
+}
+
+int writeMidiTracks(const Project& project,const Plan& plan,const File& folder,TrackMask mask,
+                    const std::function<void(int)>& trackFinished) {
+    if(!folder.isDirectory())return 0;
+    const auto conductor=midiConductor(plan);
+    auto sequences=midiTracks(project,plan);
+    int written=0;
+    for(int i=0;i<project.count;++i){
+        if(!(mask&(TrackMask{1}<<i)))continue;
+        const auto& track=project.channels[size_t(i)];
+        auto name=File::createLegalFileName(track.name.removeCharacters("\r\n\t"))
+                      .trim().trimCharactersAtEnd(". ");
+        while(name.getNumBytesAsUTF8()>180)name=name.dropLastCharacters(1);
+        const auto device=name.upToFirstOccurrenceOf(".",false,false).trimEnd().toUpperCase();
+        const bool serial=(device.startsWith("COM") || device.startsWith("LPT")) &&
+                          device.length()==4 && String("0123456789¹²³").containsChar(device[3]);
+        if(serial || StringArray{"CON","PRN","AUX","NUL","CONIN$","CONOUT$"}.contains(device))name="_"+name;
+        if(name.isEmpty())name="Track "+String(i+1);
+        const auto target=folder.getNonexistentChildFile(name,".mid",true);
+        MidiFile midi;midi.setTicksPerQuarterNote(ppq);midi.addTrack(conductor);
+        addMidiTrack(midi,sequences[size_t(i)],track,plan.length);
+        if(saveMidi(midi,target))++written;
+        if(trackFinished)trackFinished(i);
+    }
+    return written;
 }
 
 Project demoProject() {

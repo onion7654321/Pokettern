@@ -138,6 +138,7 @@ void savePreferences() {
     xml.setAttribute("inputMonitoring",engine.inputMonitoring.load());
     xml.setAttribute("computerKeys",computerKeys);xml.setAttribute("displayZoom",displayZoom);
     xml.setAttribute("parameterHeight",roll.preferredParameterHeight);
+    xml.setAttribute("drumLabelWidth",roll.drumLabelWidth);
     xml.setAttribute("trackWidth",preferredTrackWidth);xml.setAttribute("inspectorWidth",preferredInspectorWidth);
     xml.setAttribute("noteColour",String::toHexString(int64(roll.noteTint.getARGB())));
     writeWorkspacePrefs(xml);
@@ -195,6 +196,8 @@ void loadPreferences() {
     keyboardBtn.setToggleState(computerKeys,dontSendNotification);
     displayZoom=jlimit(80,150,xml->getIntAttribute("displayZoom",100));
     roll.preferredParameterHeight=jlimit(90,410,xml->getIntAttribute("parameterHeight",Roll::defaultParameterHeight));
+    roll.drumLabelWidth=jlimit(Roll::minDrumLabelWidth,Roll::maxDrumLabelWidth,
+                               xml->getIntAttribute("drumLabelWidth",Roll::defaultDrumLabelWidth));
     preferredTrackWidth=jlimit(0,480,xml->getIntAttribute("trackWidth"));
     preferredInspectorWidth=jlimit(0,560,xml->getIntAttribute("inspectorWidth"));
     if(auto colour=xml->getStringAttribute("noteColour").getHexValue64())roll.noteTint=Colour(uint32(colour));
@@ -271,9 +274,14 @@ void exportSettings(bool quick=false) {
         if(data.format==4 && !ffmpegTool.existsAsFile()){setStatus("Choose FFmpeg in Settings > File to encode MP3.");return;}
         if(quick && track<0){setStatus("Choose a track first.");return;}
         const String ext=StringArray{"wav","ogg","mid","mp3"}[data.format-1];
-        if(data.scope==3 && data.format!=3){
-            choose("Export individual tracks",workingDirectory(),"*",FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,
-                [this,data,quick](File folder){customExport(data,quick,folder.getNonexistentChildFile("PocketPattern-Stems",""));});
+        const bool batchMidi=data.format==3 && (data.scope==3 || (!quick && data.scope==2));
+        if(data.scope==2 && track<0){setStatus("Choose a track first.");return;}
+        if(batchMidi || data.scope==3){
+            choose(batchMidi?"Choose folder for MIDI tracks":"Export individual tracks",workingDirectory(),"*",
+                FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,
+                [this,data,quick,batchMidi](File folder){
+                    customExport(data,quick,batchMidi?folder:folder.getNonexistentChildFile("PocketPattern-Stems",""));
+                });
         }else choose("Export "+ext.toUpperCase(),workingDirectory().getChildFile(baseName()+"."+ext),"*."+ext,
             FileBrowserComponent::saveMode|FileBrowserComponent::canSelectFiles|FileBrowserComponent::warnAboutOverwriting,
             [this,data,quick,ext](File file){customExport(data,quick,file.withFileExtension(ext));});
@@ -359,12 +367,15 @@ void customExport(ExportSettingsData spec,bool quick,const File& target) {
     if(song && !quick && spec.format!=3 && !allowSongRacks())return;
     if(exportTask)return;
     if(recLane>=0)finishRecording();
-    engine.snapshotPlugins(project);
+    const bool midi=spec.format==3;
+    const bool batchMidi=midi && (spec.scope==3 || (!quick && spec.scope==2));
+    if(!midi)engine.snapshotPlugins(project);
     auto copy=project;
-    TrackMask mask=~TrackMask{};
+    TrackMask mask=(TrackMask{1}<<copy.count)-1;
     if(spec.scope==2) {
-        if(track<0){setStatus("Choose a track first.");return;}mask=TrackMask{1}<<track;
-        for(int i=0;i<copy.count;++i){copy.channels[i].mute=i!=track;copy.channels[i].solo=false;}
+        if(track<0){setStatus("Choose a track first.");return;}
+        mask=batchMidi?trackMask(track):(TrackMask{1}<<track);
+        if(!midi)for(int i=0;i<copy.count;++i){copy.channels[i].mute=i!=track;copy.channels[i].solo=false;}
     }
     if(!spec.effects) {
         for(auto& t:copy.channels){
@@ -415,9 +426,18 @@ void customExport(ExportSettingsData spec,bool quick,const File& target) {
         if(meter!=plan.meters.begin())slice.meters[0]=std::prev(meter)->second;
         for(auto [tick,m]:plan.meters)if(tick>from && tick<to)slice.meters[tick-from]=m;
         slice.updateTimes();
-        beginExport([copy=std::move(copy),slice=std::move(slice),target](ExportProgress& task){
+        beginExport([copy=std::move(copy),slice=std::move(slice),target,batchMidi,mask](ExportProgress& task){
             task.setStatusMessage("Writing MIDI...");
-            return writeMidi(copy,slice,target)?String("MIDI exported."):String("MIDI export failed.");
+            if(!batchMidi)return writeMidi(copy,slice,target)?String("MIDI exported."):String("MIDI export failed.");
+            const int total=std::popcount(mask);
+            int done=0;
+            const int written=writeMidiTracks(copy,slice,target,mask,[&](int){
+                ++done;
+                task.setProgress(double(done)/total);
+                task.setStatusMessage("MIDI tracks processed: "+String(done)+" / "+String(total));
+            });
+            if(written!=total)return String(written)+" / "+String(total)+" MIDI files written. Check the destination folder.";
+            return String(written)+" MIDI "+(written==1?"track exported.":"tracks exported.");
         });
         return;
     }

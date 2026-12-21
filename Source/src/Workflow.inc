@@ -354,17 +354,20 @@ void collectProject() {
         });
 }
 
-class ScaleMenuChoice final : public PopupMenu::CustomComponent {
+class StickyMenuChoice final : public PopupMenu::CustomComponent {
 public:
-    ScaleMenuChoice(String title,std::function<bool()> checked,std::function<void()> choose)
-        :PopupMenu::CustomComponent(false),name(std::move(title)),active(std::move(checked)),select(std::move(choose)) {
+    StickyMenuChoice(String title,std::function<bool()> checked,std::function<void()> choose,
+                     std::function<bool()> available={})
+        :PopupMenu::CustomComponent(false),name(std::move(title)),active(std::move(checked)),
+         select(std::move(choose)),enabled(std::move(available)) {
         setTitle(name);
     }
     void getIdealSize(int& width,int& height) override {
         width=GlyphArrangement::getStringWidthInt(ui::font(13),name)+48;height=26;
     }
     void paint(Graphics& g) override {
-        if(isItemHighlighted()){g.setColour(ui::accent.withAlpha(.23f));g.fillAll();}
+        const bool available=!enabled || enabled();
+        if(available && isItemHighlighted()){g.setColour(ui::accent.withAlpha(.23f));g.fillAll();}
         auto area=getLocalBounds().reduced(6,0);
         auto tick=area.removeFromLeft(19).withSizeKeepingCentre(13,13).toFloat();
         if(active()){
@@ -375,12 +378,12 @@ public:
             check.lineTo(tick.getRight()-1,tick.getY()+2);
             g.strokePath(check,PathStrokeType(1.5f));
         }
-        g.setColour(ui::text);g.setFont(ui::font(13));
+        g.setColour(available?ui::text:ui::subtle);g.setFont(ui::font(13));
         g.drawText(name,area,Justification::centredLeft,true);
     }
     void mouseDown(const MouseEvent& event) override {keepOpen=event.mods.isPopupMenu();}
     void mouseUp(const MouseEvent& event) override {
-        if(!getLocalBounds().contains(event.getPosition()) || event.mouseWasDraggedSinceMouseDown())return;
+        if((enabled && !enabled()) || !getLocalBounds().contains(event.getPosition()) || event.mouseWasDraggedSinceMouseDown())return;
         if(keepOpen){
             select();
             if(auto* row=getParentComponent())if(auto* menu=row->getParentComponent())menu->repaint();
@@ -390,6 +393,7 @@ private:
     String name;
     std::function<bool()> active;
     std::function<void()> select;
+    std::function<bool()> enabled;
     bool keepOpen=false;
 };
 void applyScaleChoice(int id) {
@@ -405,7 +409,7 @@ void openRollShowMenu() {
     PopupMenu m,highlights,keys,modes;
     m.addItem(1,"Full key names",true,roll.showNames);m.addItem(2,"Grid",true,roll.showGrid);
     const auto add=[self=Component::SafePointer<Workstation>(this)](PopupMenu& menu,int id,const String& label){
-        menu.addCustomItem(id,std::make_unique<ScaleMenuChoice>(label,[self,id]{
+        menu.addCustomItem(id,std::make_unique<StickyMenuChoice>(label,[self,id]{
             if(!self)return false;
             if(id==3)return !self->roll.highlight;
             const auto key=self->highlightRoot<0?self->patternData().tonic:self->highlightRoot;

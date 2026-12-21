@@ -589,5 +589,6 @@ std::shared_ptr<Sample> decodeSample(InputStream&, const String& name);
 bool writeProject(const Project&, const File&);
 std::unique_ptr<Project> readProject(const File&, String& warnings);
 bool writeMidi(const Project&, const Plan&, const File&);
+int writeMidiTracks(const Project&,const Plan&,const File&,TrackMask,const std::function<void(int)>& trackFinished={});
 Project demoProject();
 }

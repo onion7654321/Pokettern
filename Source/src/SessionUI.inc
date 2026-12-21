@@ -908,42 +908,51 @@ void snapMenu() {
 }
 
 void selectNotesMenu(int,Point<int> point) {
+    const auto self=Component::SafePointer<Workstation>(this);
+    const auto hasNotes=[self]{return self && !self->roll.readOnly && !self->roll.selectedNotes().empty();};
+    const auto perform=[self,hasNotes,p=pattern,l=currentLane(),revision=trackRevision](int id){
+        if(!self || p!=self->pattern || l!=self->currentLane() || revision!=self->trackRevision)return;
+        if(id>=2 && id<=4 && !hasNotes())return;
+        if(id==2)self->roll.toggleNotes();
+        if(id==3){
+            PianoToolOptions options;
+            options.selectedOnly=true;options.chop.byLength=true;options.chop.gap=0;
+            options.chop.velocity=0;options.chop.minimum=1;
+            options.chop.length=gridDivision(self->gridChoice,self->patternData().meterAt(l,self->localPlayhead()).second);
+            auto draft=makePianoToolDraft(PianoTool::chop,options,
+                {self->patternData(),self->roll.selectedNotes(),l,self->patternData().tempo(self->project.bpm)});
+            if(draft.changed){
+                auto& notes=self->patternData().lanes[l];
+                auto before=std::exchange(notes,std::move(draft.notes));
+                self->roll.deselect();self->commitNotes(std::move(before));self->roll.repaint();
+            }
+        }
+        if(id==4)self->roll.quantize();
+        if(id==5)self->setGridChoice(self->gridChoice,!self->snapEnabled);
+        if(id==6 || id==7)self->roll.zoom(id==6?1.25f:.8f);
+        if(id==8)self->roll.fit();
+        if(id>=20)self->setGridChoice(Grid(id-20),true);
+    };
+    const auto add=[self,perform](PopupMenu& target,int id,const String& label,std::function<bool()> enabled={}){
+        target.addCustomItem(id,std::make_unique<StickyMenuChoice>(label,[self,id]{
+            if(!self)return false;
+            if(id==5)return self->snapEnabled;
+            return id>=20 && self->gridChoice==Grid(id-20);
+        },[perform,id]{perform(id);},std::move(enabled)),nullptr,label);
+    };
     PopupMenu menu,fixed,triplets,zoom;
-    const bool picked=!roll.selectedNotes().empty() && !roll.readOnly;
-    menu.addItem(2,"Mute / unmute",picked);
-    menu.addItem(3,"Quick chop",picked);
-    menu.addItem(4,"Quantize",picked);
+    add(menu,2,"Mute / unmute",hasNotes);
+    add(menu,3,"Quick chop",hasNotes);
+    add(menu,4,"Quantize",hasNotes);
     menu.addSeparator();
-    menu.addItem(5,"Snap to grid",true,snapEnabled);
-    for(auto grid:straightGrids)fixed.addItem(20+int(grid),gridLabels[size_t(grid)],true,gridChoice==grid);
-    for(auto grid:tripletGrids)triplets.addItem(20+int(grid),gridLabels[size_t(grid)],true,gridChoice==grid);
+    add(menu,5,"Snap to grid");
+    for(auto grid:straightGrids)add(fixed,20+int(grid),gridLabels[size_t(grid)]);
+    for(auto grid:tripletGrids)add(triplets,20+int(grid),gridLabels[size_t(grid)]);
     menu.addSubMenu("Grid",fixed);menu.addSubMenu("Triplets",triplets);
-    zoom.addItem(6,"Zoom in");zoom.addItem(7,"Zoom out");zoom.addItem(8,"Fit");
+    add(zoom,6,"Zoom in");add(zoom,7,"Zoom out");add(zoom,8,"Fit");
     menu.addSubMenu("Zoom",zoom);
     menu.setLookAndFeel(&theme);
-    menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea({point.x,point.y,1,1}),
-        [self=Component::SafePointer<Workstation>(this),p=pattern,l=currentLane(),revision=trackRevision](int id){
-            if(!self || p!=self->pattern || l!=self->currentLane() || revision!=self->trackRevision)return;
-            if(id==2)self->roll.toggleNotes();
-            if(id==3){
-                PianoToolOptions options;
-                options.selectedOnly=true;options.chop.byLength=true;options.chop.gap=0;
-                options.chop.velocity=0;options.chop.minimum=1;
-                options.chop.length=gridDivision(self->gridChoice,self->patternData().meterAt(l,self->localPlayhead()).second);
-                auto draft=makePianoToolDraft(PianoTool::chop,options,
-                    {self->patternData(),self->roll.selectedNotes(),l,self->patternData().tempo(self->project.bpm)});
-                if(draft.changed){
-                    auto& notes=self->patternData().lanes[l];
-                    auto before=std::exchange(notes,std::move(draft.notes));
-                    self->roll.deselect();self->commitNotes(std::move(before));self->roll.repaint();
-                }
-            }
-            if(id==4)self->roll.quantize();
-            if(id==5)self->setGridChoice(self->gridChoice,!self->snapEnabled);
-            if(id==6 || id==7)self->roll.zoom(id==6?1.25f:.8f);
-            if(id==8)self->roll.fit();
-            if(id>=20)self->setGridChoice(Grid(id-20),true);
-        });
+    menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea({point.x,point.y,1,1}),perform);
 }
 
 void comparison() {

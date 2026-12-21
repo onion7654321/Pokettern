@@ -18,10 +18,11 @@ public:
         control(pitch,"Pitch",-24,24," st",&SampleEdit::tune);
         addAndMakeVisible(channels);
         channels.getProperties().set("solid",true);
+        channels.setClickingTogglesState(true);
         channels.onClick=[this]{
-            if(auto config=current()) {config->mono=!config->mono;apply(*config);}
+            if(auto config=current()) {config->mono=channels.getToggleState();apply(*config);}
         };
-        setSize(445,394);
+        setSize(445,447);
         select(36);
     }
     std::function<void()> dismiss;
@@ -36,7 +37,7 @@ public:
         const bool active=config.has_value() && (!editable || editable());
         const auto sample=name?name(selected):String{};
         selection.setText(noteName(selected)+"   "+(sample.isEmpty()?String("Empty pad"):sample),dontSendNotification);
-        channels.setButtonText(config && config->mono?"Mono":"Stereo");
+        channels.setToggleState(config && config->mono,dontSendNotification);
         channels.setEnabled(active);
         for(auto* slider:{&gain,&pan,&pitch})slider->setEnabled(active);
         gain.setValue(config?config->gain:0.,dontSendNotification);
@@ -48,10 +49,11 @@ public:
         auto top=getLocalBounds().removeFromTop(31).reduced(6,2);
         close.setBounds(top.removeFromRight(27));
         bank.setBounds(top.removeFromRight(115));
-        auto footer=getLocalBounds().removeFromBottom(77).reduced(9,3);
+        auto footer=getLocalBounds().removeFromBottom(controlHeight).reduced(9,3);
         selection.setBounds(footer.removeFromTop(23));
-        auto row=footer.removeFromTop(29);
-        channels.setBounds(row.removeFromRight(67).reduced(2,0));
+        footer.removeFromTop(18);
+        auto row=footer.removeFromTop(65);
+        channels.setBounds(row.removeFromRight(67).withSizeKeepingCentre(63,27));
         int left=3;
         for(auto* option:{&gain,&pan,&pitch})
             option->setBounds(row.removeFromLeft(row.getWidth()/left--).reduced(2,1));
@@ -71,6 +73,9 @@ public:
             g.setColour(ui::text);g.setFont(ui::font(11));
             g.drawText(title.isEmpty()?"Drop sample":title,cell.reduced(5,0),Justification::centredLeft,true);
         }
+        g.setColour(ui::text);g.setFont(ui::font(11));
+        for(const auto* knob:{&gain,&pan,&pitch})
+            g.drawText(knob->getName(),knob->getBounds().translated(0,-16).withHeight(16),Justification::centred);
         g.setColour(ui::subtle);g.setFont(ui::font(10));
         g.drawText("Click to preview · Double-click to load · Right-click to remove",getLocalBounds().removeFromBottom(26),Justification::centred);
     }
@@ -120,7 +125,8 @@ private:
     TextButton close{"Close"};
     ComboBox bank;
     Label selection;
-    TextButton channels;
+    static constexpr int controlHeight=136;
+    TextButton channels{"Mono"};
     Slider gain,pan,pitch;
     bool dragging=false;
     Point<int> dragOrigin;
@@ -130,21 +136,20 @@ private:
     void apply(SampleEdit config){if(change)change(selected,config);refresh();}
     void control(Slider& slider,String title,double min,double max,String unit,float SampleEdit::*member){
         addAndMakeVisible(slider);slider.setName(title);
-        slider.setSliderStyle(Slider::LinearBar);slider.setRange(min,max,.1);
+        slider.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);slider.setRange(min,max,.1);
+        slider.setTextBoxStyle(Slider::TextBoxBelow,false,72,19);
+        slider.getProperties().set("mixKnob",true);
         slider.setDoubleClickReturnValue(true,0);
         slider.setChangeNotificationOnlyOnRelease(true);
         slider.setTooltip(title);
-        slider.textFromValueFunction=[title,unit](double value){return title+" "+String(value,1)+unit;};
-        slider.valueFromTextFunction=[title](const String& label){
-            return (label.startsWith(title+" ")?label.substring(title.length()+1):label).getDoubleValue();
-        };
+        slider.setTextValueSuffix(unit);
         slider.onValueChange=[this,&slider,member]{
             if(auto config=current()){(*config).*member=float(slider.getValue());apply(*config);}
         };
     }
     int base() const {return jlimit(0,7,bank.getSelectedId()-1)*16;}
     Rectangle<int> cellBounds(int pad) const {
-        const auto area=getLocalBounds().reduced(7).withTrimmedTop(29).withTrimmedBottom(78);
+        const auto area=getLocalBounds().reduced(7).withTrimmedTop(29).withTrimmedBottom(controlHeight);
         const int w=area.getWidth()/4,h=area.getHeight()/4;
         return {area.getX()+pad%4*w,area.getY()+(3-pad/4)*h,w,h};
     }

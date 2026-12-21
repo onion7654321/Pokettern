@@ -177,7 +177,7 @@ int Roll::pointAt(Point<int> p,EnvelopeView curve,float radius) const {
 }
 
 bool Roll::onEnvelopeLine(Point<int> point,EnvelopeView curve) const {
-    const double tick=leftTick+(point.x-keys)/pixelsPerTick;
+    const double tick=leftTick+(point.x-keyboardWidth())/pixelsPerTick;
     return std::abs(envelopeY(envelopeValue(curve.points,curve.shapes,tick,envelopeBaseline))-point.y)<=6.f;
 }
 
@@ -192,10 +192,10 @@ void Roll::drawEnvelope(Graphics& g,EnvelopeView curve,Colour colour,bool ghost)
     const auto v=velocityArea();
     const auto clip=g.getClipBounds().expanded(6,0).getIntersection(v);
     if(clip.isEmpty())return;
-    const double left=leftTick+(clip.getX()-keys)/pixelsPerTick;
-    const double right=leftTick+(clip.getRight()-keys)/pixelsPerTick;
+    const double left=leftTick+(clip.getX()-keyboardWidth())/pixelsPerTick;
+    const double right=leftTick+(clip.getRight()-keyboardWidth())/pixelsPerTick;
     const auto yAt=[&](double t){return envelopeY(envelopeValue(curve.points,curve.shapes,t,envelopeBaseline));};
-    const auto xPos=[&](double t){return float(keys)+float(t-leftTick)*pixelsPerTick;};
+    const auto xPos=[&](double t){return float(keyboardWidth())+float(t-leftTick)*pixelsPerTick;};
     Path path;
     path.startNewSubPath(xPos(left),yAt(left));
     auto next=curve.points.upper_bound(int(left));

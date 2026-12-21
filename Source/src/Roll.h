@@ -85,7 +85,13 @@ public:
     std::function<void()> editStarted;
     std::function<void(LoopRegion)> loopEdited;
     static constexpr int notePitchTool=6, noteEraserTool=7;
-    const std::map<int,std::shared_ptr<Sample>>* drumPads=nullptr;
+    static constexpr int defaultDrumLabelWidth=110;
+    static constexpr int minDrumLabelWidth=42,maxDrumLabelWidth=260;
+    int drumLabelWidth=defaultDrumLabelWidth;
+    int keyboardWidth() const;
+    void setDrumPads(const std::map<int,std::shared_ptr<Sample>>*);
+    void drumPadsChanged();
+    std::function<void()> keyboardWidthChanged,keyboardResizeFinished;
     bool notePreviewEnabled=true,lockScale=false,frozen=false;
     bool zoomOutTool=false;
     std::optional<MusicalScale> detectScale() const;
@@ -147,7 +153,7 @@ public:
     void mouseWheelMove(const MouseEvent&, const MouseWheelDetails&) override;
     bool keyPressed(const KeyPress&) override;
 private:
-    enum class Mode { slice, scrub, duplicateDrag, hand, idle, paint, add, drawLength, move, length, lengthLeft, select, velocity, point, segment, bend, stroke, pointErase, marquee, area, notePitch, loop, marker, erase, key, audition, zoomBox, zoomWidth, zoomHeight };
+    enum class Mode { resizeDrumLabels, slice, scrub, duplicateDrag, hand, idle, paint, add, drawLength, move, length, lengthLeft, select, velocity, point, segment, bend, stroke, pointErase, marquee, area, notePitch, loop, marker, erase, key, audition, zoomBox, zoomWidth, zoomHeight };
     Pattern* pattern = nullptr;
     const Notes* generatorPreview=nullptr;
     struct PreviewView {int top,height,foldOffset;};
@@ -161,6 +167,14 @@ private:
     String hoverHint;
     std::vector<int> foldedPitches;
     std::array<int,128> foldedRows{};
+    const std::map<int,std::shared_ptr<Sample>>* drumPads=nullptr;
+    int drumLabelDragStart=defaultDrumLabelWidth;
+    bool compactPitches() const {return drumPads!=nullptr || folded;}
+    bool visiblePitch(int key) const {return !drumPads || foldedRows[size_t(key)]>=0;}
+    bool hasPitchAt(int y) const;
+    int draggedPitch(int key,int fromY,int toY) const;
+    Rectangle<int> drumLabelGrip() const;
+    void resizeDrumLabels(int width);
     std::vector<int> previewKeys;
     float leftTick = 0, pixelsPerTick = .9f;
     bool ghost = true, autoFit = true, justAdded = false;
@@ -266,7 +280,7 @@ private:
     int rowForPitch(int key) const;
     void rebuildFold();
     void setGuide(int key);
-    float xAt(int tick) const { return keys + (tick - leftTick) * pixelsPerTick; }
+    float xAt(int tick) const { return keyboardWidth() + (tick - leftTick) * pixelsPerTick; }
     int tickAt(int x, bool unsnapped = false) const;
     int loopTickAt(float x,bool onGrid) const;
     int keyAt(int y) const;

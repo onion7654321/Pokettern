@@ -132,8 +132,6 @@ public:
         source.setTooltip(sourceName);
         for(auto* c:std::array<Component*,9>{&source,&scope,&first,&last,&rate,&channels,&normalize,&effects,&save})
             addAndMakeVisible(*c);
-        scope.addItemList({"Master","Selected track","All tracks as stems"},1);
-        scope.setSelectedId(quick?2:1,dontSendNotification);
         for(int i=1;i<=bars;++i){first.addItem(String(i),i);last.addItem(String(i),i);}
         first.setSelectedId(1,dontSendNotification);last.setSelectedId(bars,dontSendNotification);
         first.onChange=[this]{if(first.getSelectedId()>last.getSelectedId())last.setSelectedId(first.getSelectedId(),dontSendNotification);};
@@ -147,16 +145,15 @@ public:
             auto& option=formats[size_t(i)];
             option.setButtonText(names[i]);
             option.setRadioGroupId(1,dontSendNotification);
-            option.onClick=[this,i]{
+            option.onClick=[this,i,quick]{
                 format=std::array{1,4,3,2}[size_t(i)];
-                for(auto* c:std::array<Component*,4>{&rate,&channels,&normalize,&effects})c->setEnabled(format!=3);
+                updateFormat(quick,scope.getSelectedId());
             };
             addAndMakeVisible(option);
         }
         format=quick?3:1;
         formats[quick?2:0].setToggleState(true,dontSendNotification);
-        for(auto* control:std::array<Component*,4>{&rate,&channels,&normalize,&effects})
-            control->setEnabled(format!=3);
+        updateFormat(quick,quick?2:1);
         save.getProperties().set("solid",true);
         save.setColour(TextButton::buttonColourId,ui::surface(0xff2d6042));
         save.onClick=[this,submit=std::move(submit)]{
@@ -190,6 +187,15 @@ public:
         save.setBounds(rows.removeFromBottom(33).removeFromRight(112));
     }
 private:
+    void updateFormat(bool quick,int selectedScope) {
+        const bool midi=format==3;
+        scope.clear(dontSendNotification);
+        scope.addItem(midi?"All tracks in one MIDI file":"Master",1);
+        scope.addItem(midi?(quick?"Current track":"Selected tracks (one MIDI file each)"):"Selected track",2);
+        scope.addItem(midi?"All tracks (one MIDI file each)":"All tracks as stems",3);
+        scope.setSelectedId(selectedScope,dontSendNotification);
+        for(auto* c:std::array<Component*,4>{&rate,&channels,&normalize,&effects})c->setEnabled(!midi);
+    }
     int format=1;
     std::array<Label,7> labels;
     Label source;

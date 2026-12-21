@@ -5,9 +5,44 @@ ComboBox signature;
 Label keyLabel;
 int highlightRoot=-1,highlightScale=0,recLane=-1,recPattern=0,marker=0;
 File scanPathFile() const {return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("PocketPattern").getChildFile("vst-path.txt");}
-void popup(PopupMenu m,Component& c,std::function<void(int)> action){
-    m.setLookAndFeel(&theme);
-    m.showMenuAsync(PopupMenu::Options().withTargetComponent(c),[self=Component::SafePointer<Workstation>(this),action](int i){if(self && i)action(i);});
+#if JUCE_MAC
+static PopupMenu nativeCommands(const PopupMenu& menu,const std::function<void(int)>& action){
+    PopupMenu result;
+    for(PopupMenu::MenuItemIterator item(menu);item.next();){
+        auto entry=item.getItem();
+        if(entry.subMenu)entry.subMenu=std::make_unique<PopupMenu>(nativeCommands(*entry.subMenu,action));
+        else if(entry.itemID>0 && !entry.action)
+            entry.action=[action,id=entry.itemID]{action(id);};
+        result.addItem(std::move(entry));
+    }
+    return result;
+}
+#endif
+void showCommandMenu(PopupMenu menu,PopupMenu::Options options,std::function<void(int)> action){
+    const auto invoke=[self=Component::SafePointer<Workstation>(this),action=std::move(action)](int id){
+        if(self && id)action(id);
+    };
+   #if JUCE_MAC
+    if(nativeMenuDestination){
+        *nativeMenuDestination=nativeCommands(menu,invoke);
+        return;
+    }
+   #endif
+    menu.setLookAndFeel(&theme);
+    menu.showMenuAsync(options,invoke);
+}
+void popup(PopupMenu menu,Component& component,std::function<void(int)> action){
+    auto options=PopupMenu::Options();
+    if(component.isShowing())options=options.withTargetComponent(component);
+    else{
+        const auto at=getScreenBounds().getConstrainedPoint(Desktop::getMousePosition());
+        options=options.withTargetScreenArea({at.x,at.y,1,1});
+    }
+    showCommandMenu(std::move(menu),options,std::move(action));
+}
+void showAbout(){
+    const auto version=JUCEApplication::getInstance()->getApplicationVersion();
+    AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version "+version,"OK",this);
 }
 void addTrack() {
     if(project.count>=tracks){setStatus("The project already has "+String(tracks)+" tracks.");return;}
@@ -289,10 +324,12 @@ void groupMenu(int id,Point<int> point) {
         });
 }
 
-void trackMenu(int target,Point<int> point) {
-    selectTrack(target);
-    if(!(trackList.picked&(TrackMask{1}<<target)))trackList.resetSelection(target);
-    trackList.repaint();
+void trackMenu(int target,Point<int> point,bool selectTarget=true) {
+    if(selectTarget){
+        selectTrack(target);
+        if(!(trackList.picked&(TrackMask{1}<<target)))trackList.resetSelection(target);
+        trackList.repaint();
+    }
     const auto revision=trackRevision;
     const auto& channel=project.channels[target];
     const bool sample=channel.sampleLane;
@@ -344,8 +381,7 @@ void trackMenu(int target,Point<int> point) {
     }else takeCommands(media);
     media.addItem(94,"Show automation");
     menu.addSubMenu("Clips and automation",media);
-    menu.setLookAndFeel(&theme);
-    menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea(Rectangle<int>(point.x,point.y,1,1))
+    showCommandMenu(menu,PopupMenu::Options().withTargetScreenArea(Rectangle<int>(point.x,point.y,1,1))
                            .withParentComponent(this),
         [self=Component::SafePointer<Workstation>(this),target,revision,point,batch](int id){
             if (!self || !id || self->trackRevision!=revision) return;
@@ -462,10 +498,13 @@ void initStudio(){
     button(*this,optionsMenu,"Options",[this]{options();});
     button(*this,helpMenu,"Help",[this]{
         PopupMenu m;
-        m.addItem(3,"Open Demo");m.addItem(4,"About Pocket Pattern");
+        m.addItem(3,"Open Demo");
+       #if !JUCE_MAC
+        m.addItem(4,"About Pocket Pattern");
+       #endif
         popup(m,helpMenu,[this](int id){
             if(id==3)openSession(demoProject(),{},true);
-            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.17","OK",this);
+            if(id==4)showAbout();
         });
     });
     patternMenuButton.setButtonText("Pattern");fileButton.setButtonText("File");

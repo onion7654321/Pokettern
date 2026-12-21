@@ -634,8 +634,21 @@ private:
     }
 };
 
-class Workstation final : public Component, public FileDragAndDropTarget, public DragAndDropContainer, public DragAndDropTarget, private Timer, private KeyListener {
+class Workstation final : public Component, public FileDragAndDropTarget, public DragAndDropContainer, public DragAndDropTarget, private Timer, private KeyListener
+#if JUCE_MAC
+    , private MenuBarModel
+#endif
+{
 public:
+#if JUCE_MAC
+    void installNativeMenus(){
+        PopupMenu applicationMenu;
+        applicationMenu.addItem("About Pocket Pattern",[self=Component::SafePointer<Workstation>(this)]{
+            if(self)self->showAbout();
+        });
+        setMacMainMenu(this,&applicationMenu);
+    }
+#endif
     Workstation() {
         setLookAndFeel(&theme);
         setWantsKeyboardFocus(true);
@@ -645,6 +658,8 @@ public:
         inspectorControls();
         initStudio();
         prepareWorkflow();
+        roll.keyboardWidthChanged=[this]{layoutRollTools();};
+        roll.keyboardResizeFinished=[this]{savePreferences();};
         initPanels();
 
         loadPreferences();
@@ -744,6 +759,7 @@ public:
     }
     ~Workstation() override {
        #if JUCE_MAC
+        if(getMacMainMenu()==this)setMacMainMenu(nullptr);
         removeMacKeys(macKeyMonitor);
        #elif JUCE_WINDOWS
         removeWinKeys(this);
@@ -763,7 +779,7 @@ public:
         g.setColour(ui::surface(0xff383838));g.fillRect(0,0,getWidth(),menuHeight);
         g.setColour(ui::surface(0xff2a2b2e));g.fillRect(0,menuHeight,getWidth(),47);
         g.setColour(line); g.drawHorizontalLine(headerHeight,0,(float)getWidth());
-        paintLogo(g);
+        if constexpr(menuHeight>0)paintLogo(g);
         g.setColour(panel);g.fillRoundedRectangle(left.toFloat(),5.f);
         g.setColour(sidebarPage!=0?panel:ui::surface(0xff141414));g.fillRect(right);
         g.setColour(line);g.drawRoundedRectangle(left.toFloat().reduced(.5f),5,1);
@@ -810,12 +826,18 @@ public:
         if(getWidth()<900 || getHeight()<500)return;
         auto all=getLocalBounds();
         all.removeFromTop(headerHeight);
+       #if !JUCE_MAC
         int menuX=46;
+       #endif
         for(auto* item:{&fileButton,&editMenu,&playbackMenu,&patternMenuButton,&trackMenuButton,&viewMenu,&optionsMenu,&helpMenu}){
+           #if JUCE_MAC
+            item->setVisible(false);
+           #else
             item->getProperties().set("menuBar",true);
             const int width=GlyphArrangement::getStringWidthInt(lexend(14,Weight::medium),item->getButtonText())+22;
             item->setBounds(menuX,0,width,menuHeight);
             menuX+=width;
+           #endif
         }
         auto tempo=Rectangle<int>(12,menuHeight+4,348,38);
         rowPlace(tempo,documentBox,148);
@@ -923,34 +945,7 @@ public:
         matrixView.setBounds(centre);
         matrix.updateSize(centre.getWidth()-matrixView.getScrollBarThickness(),centre.getHeight()-matrixView.getScrollBarThickness());
 
-        auto showArea=roll.getBounds();
-        auto keyHead=showArea.removeFromTop(Roll::ruler).removeFromLeft(Roll::keys);
-        auto keyTools=keyHead.withSizeKeepingCentre(66,27);
-        notePreview.setBounds(keyTools.removeFromLeft(33));
-        showRollMenu.setBounds(keyTools);
-        auto parameterLane=roll.parameterBounds().translated(roll.getX(),roll.getY());
-        parameterGrip.setBounds(parameterLane.getX(),parameterLane.getY()-3,parameterLane.getWidth()-Roll::sideGutter,7);
-        parameterGrip.setVisible(!matrixShown);
-        auto parameterTools=parameterLane.removeFromTop(Roll::parameterHeader).reduced(5,3);
-        parameterTools.removeFromTop(1);
-        auto parameterKeys=parameterTools.removeFromLeft(Roll::keys-4);
-        rowPlace(parameterKeys,parameterOptions,24);
-        rowPlace(parameterTools,envelopeSnap,27);
-        for(auto* tool:{&parameterSelect,&parameterPencil,&parameterErase})rowPlace(parameterTools,*tool,28);
-        parameterTools.removeFromLeft(6);
-        const int parameterWidth=jlimit(94,156,(parameterTools.getWidth()-69)/2);
-        if(parameterFxMode)rowPlace(parameterTools,parameterSource,parameterWidth);
-        rowPlace(parameterTools,parameterBox,parameterFxMode?parameterWidth+11:145);
-        rowPlace(parameterTools,lastTweak,28);
-        parameterValue.setBounds(parameterTools.reduced(4,0));
-        parameterSource.setVisible(!matrixShown && parameterFxMode);
-        for(auto* control:std::array<Component*,3>{&parameterBox,&lastTweak,&parameterValue})control->setVisible(!matrixShown);
-        sampleDock.setBounds(roll.parameterBounds().translated(roll.getX(),roll.getY()).withTrimmedTop(3).withTrimmedBottom(Roll::footer));
-        sampleDock.setVisible(!matrixShown && (sampleDockWanted));
-        if(sampleDock.isVisible()){
-            for(Component* item:std::array<Component*,9>{&parameterSource,&parameterBox,&lastTweak,&parameterValue,
-                &parameterOptions,&envelopeSnap,&parameterSelect,&parameterPencil,&parameterErase})item->setVisible(false);
-        }
+        layoutRollTools();
         takeBox.setVisible(!matrixShown);
         auto chainRow=bottomCentre.reduced(5,6);
         chainTitle.setText("IDEAS",dontSendNotification);
@@ -1081,7 +1076,36 @@ public:
         });
     }
 private:
-    static constexpr int menuHeight=32,headerHeight=menuHeight+47;
+   #if JUCE_MAC
+    static constexpr int menuHeight=0;
+    PopupMenu* nativeMenuDestination=nullptr;
+    StringArray getMenuBarNames() override {
+        return {"File","Edit","Playback","Pattern","Track","View","Options","Help"};
+    }
+    PopupMenu getMenuForIndex(int index,const String&) override {
+        PopupMenu result;
+        const ScopedValueSetter<PopupMenu*> capture(nativeMenuDestination,&result);
+        switch(index){
+            case 0: projectMenu(); break;
+            case 1: editMenu.onClick(); break;
+            case 2: playbackCommands(); break;
+            case 3: patternsMenu(); break;
+            case 4:
+                if(track>=0)trackMenu(track,getScreenBounds().getCentre(),false);
+                else result.addItem(1,"Select a track first",false);
+                break;
+            case 5: viewCommands(); break;
+            case 6: options(); break;
+            case 7: helpMenu.onClick(); break;
+            default: break;
+        }
+        return result;
+    }
+    void menuItemSelected(int,int) override {}
+   #else
+    static constexpr int menuHeight=32;
+   #endif
+    static constexpr int headerHeight=menuHeight+47;
     Theme theme;
     ComponentDragger titleDragger;
     bool titleDragging=false;
@@ -1186,6 +1210,36 @@ private:
         if(t<=-11)if(auto* group=project.groupById(-10-t))return group->mix;
         if(t<=-2 && isPositiveAndBelow(-2-t,int(project.returns.size())))return project.returns[size_t(-2-t)].mix;
         return project.master;
+    }
+    void layoutRollTools() {
+        auto showArea=roll.getBounds();
+        auto keyHead=showArea.removeFromTop(Roll::ruler).removeFromLeft(roll.keyboardWidth());
+        auto keyTools=keyHead.withSizeKeepingCentre(66,27);
+        notePreview.setBounds(keyTools.removeFromLeft(33));
+        showRollMenu.setBounds(keyTools);
+        auto parameterLane=roll.parameterBounds().translated(roll.getX(),roll.getY());
+        parameterGrip.setBounds(parameterLane.getX(),parameterLane.getY()-3,parameterLane.getWidth()-Roll::sideGutter,7);
+        parameterGrip.setVisible(!matrixShown);
+        auto parameterTools=parameterLane.removeFromTop(Roll::parameterHeader).reduced(5,3);
+        parameterTools.removeFromTop(1);
+        auto parameterKeys=parameterTools.removeFromLeft(roll.keyboardWidth()-4);
+        rowPlace(parameterKeys,parameterOptions,24);
+        rowPlace(parameterTools,envelopeSnap,27);
+        for(auto* tool:{&parameterSelect,&parameterPencil,&parameterErase})rowPlace(parameterTools,*tool,28);
+        parameterTools.removeFromLeft(6);
+        const int parameterWidth=jlimit(94,156,(parameterTools.getWidth()-69)/2);
+        if(parameterFxMode)rowPlace(parameterTools,parameterSource,parameterWidth);
+        rowPlace(parameterTools,parameterBox,parameterFxMode?parameterWidth+11:145);
+        rowPlace(parameterTools,lastTweak,28);
+        parameterValue.setBounds(parameterTools.reduced(4,0));
+        parameterSource.setVisible(!matrixShown && parameterFxMode);
+        for(auto* control:std::array<Component*,3>{&parameterBox,&lastTweak,&parameterValue})control->setVisible(!matrixShown);
+        sampleDock.setBounds(roll.parameterBounds().translated(roll.getX(),roll.getY()).withTrimmedTop(3).withTrimmedBottom(Roll::footer));
+        sampleDock.setVisible(!matrixShown && (sampleDockWanted));
+        if(sampleDock.isVisible()){
+            for(Component* item:std::array<Component*,9>{&parameterSource,&parameterBox,&lastTweak,&parameterValue,
+                &parameterOptions,&envelopeSnap,&parameterSelect,&parameterPencil,&parameterErase})item->setVisible(false);
+        }
     }
     void paintLogo(Graphics& g) {
         static const Image brand=ImageCache::getFromMemory(brandPng,sizeof(brandPng));
@@ -1429,7 +1483,7 @@ private:
         trackList.patternIndex=pattern;trackList.selected=track; trackList.repaint();
         matrix.selected=pattern; matrix.track=currentLane(); matrix.repaint();
         if(!keyFollowing && highlightRoot<0)roll.highlight=false;
-        roll.drumPads=laneTrack().sound==Sound::drumRack?&laneTrack().drumPads:nullptr;
+        roll.setDrumPads(laneTrack().sound==Sound::drumRack?&laneTrack().drumPads:nullptr);
         roll.view(&patternData(),currentLane(),highlightRoot<0?patternData().tonic:highlightRoot,highlightRoot<0?patternData().mode:highlightScale,preserve);
         validateFxEnvelope();
         editorTitle.setText(matrixShown?"PATTERNS":laneTrack().name+"  /  "+String(patternData().bars)+" BAR",
@@ -1733,10 +1787,9 @@ private:
         for(int i=0;i<int(project.chain.size());++i)
             chain.addItem(100+i,"Remove slot "+String(i+1)+" / "+project.patterns[size_t(project.chain[i])].name);
         menu.addSubMenu("Song chain",chain);
-        menu.setLookAndFeel(&theme);
-        const auto anchor=at.value_or(patternMenuButton.getScreenBounds().getCentre());
+        const auto anchor=at.value_or(patternMenuButton.isVisible()?patternMenuButton.getScreenBounds().getCentre():getScreenBounds().getCentre());
         auto opts=at?PopupMenu::Options().withTargetScreenArea({anchor.x,anchor.y,1,1}):PopupMenu::Options().withTargetComponent(patternMenuButton);
-        menu.showMenuAsync(opts,[self=Component::SafePointer<Workstation>(this),anchor,bar,playhead,signatures,p=pattern,revision=trackRevision](int id){
+        showCommandMenu(menu,opts,[self=Component::SafePointer<Workstation>(this),anchor,bar,playhead,signatures,p=pattern,revision=trackRevision](int id){
             if(!self || revision!=self->trackRevision || p!=self->pattern || id<=0)return;
             auto& data=self->patternData();
             if(id==1 || id==2){self->newPattern(id==2);return;}
@@ -2353,7 +2406,7 @@ private:
             auto asset=input?decodeSample(*input,f.getFileName()):nullptr;
             if(!asset){safe->setStatus("Unable to read "+f.getFileName());return;}
             safe->project.channels[lane].drumPads[key]=std::move(asset);
-            safe->changed();safe->roll.repaint();if(safe->drumRackPanel)safe->drumRackPanel->refresh();
+            safe->changed();safe->roll.drumPadsChanged();if(safe->drumRackPanel)safe->drumRackPanel->refresh();
         };
         window->dismiss=[safe]{MessageManager::callAsync([safe]{if(safe)safe->closeDrumRack();});};
         window->name=[safe,lane,valid](int key)->String{
@@ -2384,7 +2437,7 @@ private:
         };
         window->clear=[safe,lane,valid](int key){
             if(!valid() || safe->recLane>=0 || safe->trackIsLocked())return;
-            safe->project.channels[lane].drumPads.erase(key);safe->changed();safe->roll.repaint();safe->drumRackPanel->refresh();
+            safe->project.channels[lane].drumPads.erase(key);safe->changed();safe->roll.drumPadsChanged();safe->drumRackPanel->refresh();
         };
         drumRackPanel=std::move(window);
         addAndMakeVisible(*drumRackPanel);drumRackPanel->refresh();
@@ -2397,7 +2450,7 @@ private:
         if(channel.sound!=Sound::drumRack){
             if(channel.sound==Sound::plug)detachPlug(lane);
             channel.sound=Sound::drumRack;channel.sampleLane=false;channel.sample.reset();
-            changed();refreshInspector();refreshTakes();
+            changed();refreshRoll();refreshInspector();refreshTakes();
         }
         showDrumRack(lane);
     }
@@ -2615,7 +2668,9 @@ private:
         menu.addSubMenu("Import",imports);
         menu.addItem(11,"Export...");
         menu.addItem(15,"Collect Project...");
+       #if !JUCE_MAC
         menu.addSeparator();menu.addItem(8,"Quit");
+       #endif
         popup(menu,fileButton,[this,templates](int id){
             if(id>=100 && id-100<templates.size()){
                 String warnings;
@@ -2720,9 +2775,15 @@ private:
 class MainWindow final : public DocumentWindow {
 public:
     MainWindow() : DocumentWindow("Pocket Pattern",bg,allButtons) {
+       #if JUCE_MAC
+        setUsingNativeTitleBar(true);
+       #else
         setUsingNativeTitleBar(false);
+       #endif
         setLookAndFeel(&windowTheme);
+       #if !JUCE_MAC
         setTitleBarHeight(27);
+       #endif
         setColour(DocumentWindow::textColourId,text);
         auto* content=new Workstation;
         setContentOwned(content,false);
@@ -2732,7 +2793,9 @@ public:
         const auto area=screen ? screen->userArea : Rectangle<int>(0,0,1400,850);
         centreWithSize(jlimit(1160,1500,area.getWidth()-22),jlimit(675,855,area.getHeight()-45));
         setVisible(true);
-       #if JUCE_WINDOWS
+       #if JUCE_MAC
+        content->installNativeMenus();
+       #elif JUCE_WINDOWS
         if (auto* peer=getPeer()) {
             const auto engines=peer->getAvailableRenderingEngines();
             for (int i=0;i<engines.size();++i)
@@ -2756,7 +2819,7 @@ private:
 class PocketPatternApp final : public JUCEApplication {
 public:
     const String getApplicationName() override { return "Pocket Pattern"; }
-    const String getApplicationVersion() override { return "0.9.13"; }
+    const String getApplicationVersion() override { return "0.9.18"; }
     void initialise(const String& args) override {
         StringArray tokens;
         tokens.addTokens(args,true);
