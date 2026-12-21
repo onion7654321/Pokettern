@@ -313,6 +313,13 @@ void Roll::setFolded(bool enabled) {
     if(compactPitches())rebuildFold();
     adjustScroll();repaint();
 }
+void Roll::setDisplayScale(MusicalScale display,bool enabled) {
+    root=display.tonic;scale=display.mode;highlight=enabled;
+    if(folded && !drumPads && pattern && notes().empty()){
+        rebuildFold();adjustScroll();
+    }
+    repaint(grid().withLeft(0));
+}
 int Roll::keyAt(int y) const {
     const int row=std::max(0,y-ruler)/noteHeight;
     if(compactPitches() && !foldedPitches.empty())
@@ -889,6 +896,10 @@ void Roll::mouseDown(const MouseEvent& e) {
     if(tool==3 && grid().contains(pos) && e.mods.isLeftButtonDown()){
         mode=Mode::audition;auditionAt(index,raw);return;
     }
+    if(tool==1 && grid().contains(pos) && e.mods.isPopupMenu()){
+        mode=Mode::selectMenu;
+        return;
+    }
     if (readOnly) {
         if(index>=0 && e.mods.isLeftButtonDown() && tool<=1) {
             selection={size_t(index)};mode=Mode::key;listen(notes()[size_t(index)].key);
@@ -940,11 +951,6 @@ void Roll::mouseDown(const MouseEvent& e) {
         return;
     }
     if(e.mods.isPopupMenu()) {
-        if(tool==1 && grid().contains(pos)){
-            if(index>=0 && !selection.contains(size_t(index)))selection={size_t(index)};
-            if(selectMenu)selectMenu(raw,e.getScreenPosition());
-            return;
-        }
         if(index>=0 && e.getNumberOfClicks()==2){
             const auto i=size_t(index);
             selection={i};
@@ -1247,6 +1253,16 @@ void Roll::edited(Notes old) {
 }
 void Roll::mouseUp(const MouseEvent& e) {
     stopAudition();
+    if(mode==Mode::selectMenu){
+        mode=Mode::idle;
+        if(e.getDistanceFromDragStart()>12 || !pattern || !selectMenu)return;
+        if(!readOnly && editStarted)editStarted();
+        const int hit=find(start);
+        if(hit>=0 && !selection.contains(size_t(hit)))selection={size_t(hit)};
+        repaint();
+        selectMenu(cursor,e.getScreenPosition());
+        return;
+    }
     if(mode==Mode::resizeDrumLabels){
         if(keyboardResizeFinished)keyboardResizeFinished();
     }else if(mode==Mode::marker && dragMarker){

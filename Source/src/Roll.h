@@ -69,6 +69,7 @@ public:
     void setGrid(Grid choice,bool enabled) { gridMode=choice;snapEnabled=enabled;repaint(); }
     void setGhost(bool b) { ghost = b; repaint(); }
     void setFolded(bool enabled);
+    void setDisplayScale(MusicalScale, bool enabled);
     void fit();
     void zoom(float ratio);
     void zoomHeight(float ratio);
@@ -153,7 +154,7 @@ public:
     void mouseWheelMove(const MouseEvent&, const MouseWheelDetails&) override;
     bool keyPressed(const KeyPress&) override;
 private:
-    enum class Mode { resizeDrumLabels, slice, scrub, duplicateDrag, hand, idle, paint, add, drawLength, move, length, lengthLeft, select, velocity, point, segment, bend, stroke, pointErase, marquee, area, notePitch, loop, marker, erase, key, audition, zoomBox, zoomWidth, zoomHeight };
+    enum class Mode { selectMenu, resizeDrumLabels, slice, scrub, duplicateDrag, hand, idle, paint, add, drawLength, move, length, lengthLeft, select, velocity, point, segment, bend, stroke, pointErase, marquee, area, notePitch, loop, marker, erase, key, audition, zoomBox, zoomWidth, zoomHeight };
     Pattern* pattern = nullptr;
     const Notes* generatorPreview=nullptr;
     struct PreviewView {int top,height,foldOffset;};

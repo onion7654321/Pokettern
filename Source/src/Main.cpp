@@ -2658,6 +2658,7 @@ private:
         for(int i=0;i<templates.size();++i)templateList.addItem(100+i,templates[i].getFileNameWithoutExtension());
         if(!templates.isEmpty())menu.addSubMenu("New from Template",templateList);
         menu.addItem(2,"Open...");
+        menu.addSubMenu("Open Recent",recentProjectsMenu(),!recent.isEmpty());
         close.addItem(13,"This Tab");close.addItem(14,"All Tabs",!documents.empty());
         menu.addSubMenu("Close",close);
         menu.addSeparator();
@@ -2686,6 +2687,32 @@ private:
             else if(id==15)collectProject();
             else if(id==13 || id==14)closeTab(id==14);
         });
+    }
+    PopupMenu recentProjectsMenu() {
+        PopupMenu menu;
+        std::map<String,int> nameCounts;
+        for(const auto& path:recent)++nameCounts[File(path).getFileName().toLowerCase()];
+        const auto self=Component::SafePointer<Workstation>(this);
+        for(const auto& path:recent){
+            const File file(path);
+            const auto name=file.getFileName();
+            const auto label=nameCounts[name.toLowerCase()]>1?name+"  ·  "+file.getParentDirectory().getFullPathName():name;
+            menu.addItem(label,[self,file]{if(self)self->openProject(file,true);});
+        }
+        if(!recent.isEmpty()){
+            menu.addSeparator();
+            menu.addItem("Clear Recent Projects",[self]{
+                if(self){self->recent.clear();self->savePreferences();}
+            });
+        }
+        return menu;
+    }
+    void rememberProject(const File& file) {
+        if(!recent.isEmpty() && File(recent[0])==file)return;
+        for(int i=recent.size()-1;i>=0;--i)if(File(recent[i])==file)recent.remove(i);
+        recent.insert(0,file.getFullPathName());
+        if(recent.size()>30)recent.removeRange(30,recent.size()-30);
+        savePreferences();
     }
     void chooseOpen() {
         choose("Open Pocket Pattern project",workingDirectory(),"*.pocket",
@@ -2726,18 +2753,20 @@ private:
         projectPath=f;dirty=false;hasNewRecordings=false;
         if(recoveredFrom.existsAsFile())forgetRecoveryLink(recoveredFrom);
         recoveredFrom=File{};
+        rememberProject(f);
         updateTitle(); setStatus("Saved "+f.getFileName());
         if(after) after();
     }
     void openProject(const File& f,bool tab=false) {
+        if(tab && f==projectPath){rememberProject(f);setStatus(f.getFileName()+" is already open.");return;}
+        if(tab)for(int i=0;i<int(documents.size());++i)if(documents[size_t(i)].path==f){
+            rememberProject(f);selectDocument(i);return;
+        }
+        if(!f.existsAsFile()){setStatus("Project file is missing: "+f.getFullPathName());return;}
         String warnings;
         auto loaded=readProject(f,warnings);
-        if(!loaded) {setStatus("Could not open "+f.getFileName()); return;}
-        recent.removeString(f.getFullPathName());recent.insert(0,f.getFullPathName());
-        if(recent.size()>30)recent.removeRange(30,recent.size()-30);
-        savePreferences();
-        if(tab && f==projectPath){setStatus(f.getFileName()+" is already open.");return;}
-        if(tab)for(int i=0;i<int(documents.size());++i)if(documents[size_t(i)].path==f){selectDocument(i);return;}
+        if(!loaded) {setStatus("Could not open "+f.getFileName());return;}
+        rememberProject(f);
         if(tab)openSession(std::move(*loaded),f,false,warnings);
         else installProject(std::move(*loaded),f,false,warnings);
     }
@@ -2819,7 +2848,7 @@ private:
 class PocketPatternApp final : public JUCEApplication {
 public:
     const String getApplicationName() override { return "Pocket Pattern"; }
-    const String getApplicationVersion() override { return "0.9.18"; }
+    const String getApplicationVersion() override { return "0.9.19"; }
     void initialise(const String& args) override {
         StringArray tokens;
         tokens.addTokens(args,true);

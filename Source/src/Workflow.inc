@@ -381,20 +381,26 @@ public:
         g.setColour(available?ui::text:ui::subtle);g.setFont(ui::font(13));
         g.drawText(name,area,Justification::centredLeft,true);
     }
-    void mouseDown(const MouseEvent& event) override {keepOpen=event.mods.isPopupMenu();}
+    void mouseDown(const MouseEvent& event) override {
+        press=event.mods.isPopupMenu()?Press::sticky:event.mods.isLeftButtonDown()?Press::regular:Press::none;
+    }
     void mouseUp(const MouseEvent& event) override {
-        if((enabled && !enabled()) || !getLocalBounds().contains(event.getPosition()) || event.mouseWasDraggedSinceMouseDown())return;
-        if(keepOpen){
-            select();
-            if(auto* row=getParentComponent())if(auto* menu=row->getParentComponent())menu->repaint();
-        }else triggerMenuItem();
+        const auto click=std::exchange(press,Press::none);
+        if(click==Press::none || (enabled && !enabled()) || !getLocalBounds().contains(event.getPosition())
+           || event.getDistanceFromDragStart()>12)return;
+        if(click==Press::regular){triggerMenuItem();return;}
+        MessageManager::callAsync([row=SafePointer<StickyMenuChoice>(this),choose=select]{
+            choose();
+            if(row)if(auto* item=row->getParentComponent())if(auto* menu=item->getParentComponent())menu->repaint();
+        });
     }
 private:
     String name;
     std::function<bool()> active;
     std::function<void()> select;
     std::function<bool()> enabled;
-    bool keepOpen=false;
+    enum class Press { none, regular, sticky };
+    Press press=Press::none;
 };
 void applyScaleChoice(int id) {
     if(id==3)roll.highlight=false;
@@ -403,7 +409,9 @@ void applyScaleChoice(int id) {
         if(id>=80)highlightScale=id-80;else highlightRoot=id-40;
         roll.highlight=true;
     }
-    refreshRoll();refreshTakes();
+    const auto display=highlightRoot<0?MusicalScale{patternData().tonic,patternData().mode}
+                                       :MusicalScale{highlightRoot,highlightScale};
+    roll.setDisplayScale(display,roll.highlight);
 }
 void openRollShowMenu() {
     PopupMenu m,highlights,keys,modes;
