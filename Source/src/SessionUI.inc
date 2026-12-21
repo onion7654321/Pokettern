@@ -927,7 +927,19 @@ void selectNotesMenu(int,Point<int> point) {
             if(!self || p!=self->pattern || l!=self->currentLane() || revision!=self->trackRevision)return;
             if(id==1)self->setRollTool(0);
             if(id==2)self->roll.toggleNotes();
-            if(id==3)self->openPianoGenerator(PianoTool::chop);
+            if(id==3){
+                PianoToolOptions options;
+                options.selectedOnly=true;options.chop.byLength=true;options.chop.gap=0;
+                options.chop.velocity=0;options.chop.minimum=1;
+                options.chop.length=gridDivision(self->gridChoice,self->patternData().meterAt(l,self->localPlayhead()).second);
+                auto draft=makePianoToolDraft(PianoTool::chop,options,
+                    {self->patternData(),self->roll.selectedNotes(),l,self->patternData().tempo(self->project.bpm)});
+                if(draft.changed){
+                    auto& notes=self->patternData().lanes[l];
+                    auto before=std::exchange(notes,std::move(draft.notes));
+                    self->roll.deselect();self->commitNotes(std::move(before));self->roll.repaint();
+                }
+            }
             if(id==4)self->roll.quantize();
             if(id==5)self->setGridChoice(self->gridChoice,!self->snapEnabled);
             if(id==6 || id==7)self->roll.zoom(id==6?1.25f:.8f);
@@ -966,6 +978,9 @@ void comparison() {
         panel->action("Preview slot "+String(slot+1),[this,choices,selected,slot]{
             int index=(*selected)[slot];if(index<0){setStatus("Choose that comparison slot first.");return;}
             const auto item=(*choices)[index];
+            const int home=playbackComparison?comparisonReturnPattern:pattern;
+            selectPattern(item.pattern);
+            comparisonReturnPattern=home;comparisonAuditionPattern=item.pattern;
             auto cloned=project;
             if(item.track>=0){
                 auto& idea=cloned.patterns[item.pattern];
@@ -980,8 +995,12 @@ void comparison() {
     showDialog("Comparison view",std::move(panel));
 }
 bool playbackComparison=false;
+int comparisonReturnPattern=0,comparisonAuditionPattern=0;
 void endComparison(){
-    if(playbackComparison && !engine.playing()){playbackComparison=false;engine.sync(project,pattern,song,true);applyLoop();}
+    if(!playbackComparison || engine.playing())return;
+    playbackComparison=false;
+    if(pattern==comparisonAuditionPattern)selectPattern(comparisonReturnPattern);
+    engine.sync(project,pattern,song,true);applyLoop();
 }
 
 static const StringArray& commandTitles() {

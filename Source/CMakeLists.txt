@@ -61,6 +61,8 @@ if(APPLE)
     target_sources(PocketPattern PRIVATE assets/PocketPattern.icns src/MacKeys.mm)
     set_source_files_properties(assets/PocketPattern.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(PocketPattern PROPERTIES
+        OBJCXX_STANDARD 20
+        OBJCXX_STANDARD_REQUIRED ON
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/assets/macos-Info.plist.in"
         MACOSX_BUNDLE_GUI_IDENTIFIER "org.pocketpattern.PocketPattern"

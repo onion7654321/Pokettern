@@ -466,7 +466,7 @@ struct Project {
         if(rackPattern<0)return true;
         for(int p:chain)if(!patterns[p].deactivated)
             for(int lane=0;lane<count;++lane)
-                if(!patterns[p].frozenAudio[lane] && !patterns[p].lanes[lane].empty() &&
+                if(!patterns[p].frozenAudio[lane] && (!patterns[p].lanes[lane].empty() || patterns[p].recordings[lane]) &&
                    !sameRack(channels[lane],rackAt(p,lane)))return false;
         return true;
     }
