@@ -85,6 +85,7 @@ public:
     std::function<void()> editStarted;
     std::function<void(LoopRegion)> loopEdited;
     static constexpr int notePitchTool=6, noteEraserTool=7;
+    const std::map<int,std::shared_ptr<Sample>>* drumPads=nullptr;
     bool notePreviewEnabled=true,lockScale=false,frozen=false;
     bool zoomOutTool=false;
     std::optional<MusicalScale> detectScale() const;
@@ -113,6 +114,7 @@ public:
     std::function<void(const EnvelopeTarget&,int,std::function<void(int)>)> inputEnvelopePoint;
     std::function<void(Take,const Take&,int,int)> pasteNoteParameters;
     std::function<void(int)> seek,pasteFinished;
+    std::function<void(int,Point<int>)> selectMenu;
     std::function<int()> pastePosition;
     std::function<std::optional<int>(const EnvelopeTarget&,int,int,int)> snapPluginPoint;
     void editNotes(NoteCommand command,NoteEditOptions options={});
@@ -121,6 +123,8 @@ public:
     void selectAll();
     void deselect();
     void copy(bool withParameters=false);
+    std::function<void()> onMidiCopied;
+    bool noteClipboardReady() const {return clipboardKind==1 && !clipboard.empty();}
     void paste(int destination=-1);
     void erase();
     void duplicate();

@@ -2,7 +2,7 @@
 #include "Roll.h"
 
 namespace pp {
-class PluginEditorPanel final : public Component, private ComponentListener {
+class PluginEditorPanel final : public Component, private ComponentListener, private KeyListener {
 public:
     PluginEditorPanel(String name,std::unique_ptr<AudioProcessorEditor> plugin,bool initiallyPinned)
         : editor(std::move(plugin)), title(std::move(name)) {
@@ -27,12 +27,22 @@ public:
         view.setScrollBarThickness(9);
         view.setViewedComponent(editor.get(),false);
         editor->addComponentListener(this);
+        addKeyListener(this);
     }
     ~PluginEditorPanel() override {
         if(isOnDesktop())removeFromDesktop();
         setLookAndFeel(nullptr);
+        removeKeyListener(this);
         editor->removeComponentListener(this);
         view.setViewedComponent(nullptr,false);
+    }
+    std::function<void(bool,bool)> transportSpace;
+    bool keyPressed(const KeyPress& key,Component* from) override {
+        if(!transportSpace || key.getKeyCode()!=KeyPress::spaceKey || key.getModifiers().isAltDown() ||
+           dynamic_cast<TextEditor*>(from) || dynamic_cast<TextEditor*>(Component::getCurrentlyFocusedComponent()))return false;
+        const auto mods=key.getModifiers();
+        transportSpace(mods.isCtrlDown() || mods.isCommandDown(),mods.isShiftDown());
+        return true;
     }
     std::function<void()> togglePower,pinChanged;
     void showEditor(){

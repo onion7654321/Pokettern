@@ -112,6 +112,7 @@ std::map<int,KeyPress> shortcuts;
 int editDomain=0;
 std::optional<Take> clipboardTake;
 std::optional<Track> clipboardTrack;
+bool trackClipboardNewest=false;
 LaneTimeline clipboardTimeline;
 std::shared_ptr<Sample> clipboardRecording;
 std::vector<std::shared_ptr<Sample>> clipboardAudioTakes;
@@ -138,6 +139,18 @@ ComboBox documentBox;
 StringArray recent;
 bool changingDocuments=false,sessionOpened=false;
 
+bool sidebarShortcut(const KeyPress& key) const {
+    const auto mods=key.getModifiers();
+    const auto code=key.getKeyCode();
+    const auto ch=key.getTextCharacter();
+    if(!mods.isAltDown() || mods.isCommandDown() || mods.isCtrlDown() || mods.isShiftDown())return false;
+    return code=='E' || code=='e' || code==0xb4 || ch==0xb4 || ch==0x301;
+}
+void cycleSidebar(){
+    if(!inspectorVisible){inspectorVisible=true;resized();}
+    const std::array<TextButton*,3> tabs{&inspectorTab,&samplePoolTab,&fxTab};
+    tabs[size_t((sidebarPage+1)%3)]->onClick();
+}
 void initPanels() {
     button(*this,inspectorTab,"Track Inspector",[this]{sidebarPage=0;resized();repaint();});
     button(*this,samplePoolTab,"Sample Pool",[this]{
@@ -202,7 +215,7 @@ void initPanels() {
     sampleList.setColour(ListBox::backgroundColourId,panel);
     sampleFiles.selected=[this](int i){
         const auto ticket=++*decodeGeneration;
-        poolQueued=false;
+        poolQueued=sampleOverlay.isShowing() && i>=0;
         if(!engine.editorPreview)engine.previewSample({});
         poolWaveform.audio.reset();poolWaveform.clearRange();
         sampleFiles.durationRow=-1;sampleFiles.seconds=0;
@@ -451,7 +464,7 @@ void previewPoolSelection() {
     poolQueued=false;engine.previewSample(poolWaveform.audio,poolWaveform.first,poolWaveform.last);
     setStatus("Preview "+poolWaveform.audio->name);
 }
-void placePoolSample(std::shared_ptr<Sample> sample,int dest,int tick) {
+void placePoolSample(std::shared_ptr<Sample> sample,int dest,int) {
     if(!sample || recLane>=0)return;
     if(isPositiveAndBelow(dest,project.count) && project.channels[dest].sound==Sound::plug){
         setStatus("Use an empty track or a sample track to keep your instrument intact.");return;
@@ -465,14 +478,7 @@ void placePoolSample(std::shared_ptr<Sample> sample,int dest,int tick) {
         setStatus("Choose an unlocked and unfrozen track.");return;
     }
     const auto name=sample->name;
-    const SamplePlayback playback(*sample);
-    const auto duration=roundToInt(playback.length/(sample->rate*playback.ratio) * patternData().tempo(project.bpm)*ppq/60.);
     if(!assignSample(std::move(sample),name,dest))return;
-    auto& lane=patternData().lanes[size_t(dest)];
-    auto before=lane;
-    tick=jlimit(0,patternData().length()-1,tick);
-    const int length=jlimit(1,patternData().length()-tick,std::max(1,duration));
-    if(addRollNote(lane,{tick,length,60,100,false}))commitNotes(std::move(before));
     setStatus(name+" placed on "+project.channels[size_t(dest)].name);
 }
 
@@ -901,6 +907,35 @@ void snapMenu() {
     });
 }
 
+void selectNotesMenu(int,Point<int> point) {
+    PopupMenu menu,fixed,triplets,zoom;
+    const bool picked=!roll.selectedNotes().empty() && !roll.readOnly;
+    menu.addItem(1,"Draw");
+    menu.addItem(2,"Mute / unmute",picked);
+    menu.addItem(3,"Quick chop",picked);
+    menu.addItem(4,"Quantize",picked);
+    menu.addSeparator();
+    menu.addItem(5,"Snap to grid",true,snapEnabled);
+    for(auto grid:straightGrids)fixed.addItem(20+int(grid),gridLabels[size_t(grid)],true,gridChoice==grid);
+    for(auto grid:tripletGrids)triplets.addItem(20+int(grid),gridLabels[size_t(grid)],true,gridChoice==grid);
+    menu.addSubMenu("Grid",fixed);menu.addSubMenu("Triplets",triplets);
+    zoom.addItem(6,"Zoom in");zoom.addItem(7,"Zoom out");zoom.addItem(8,"Fit");
+    menu.addSubMenu("Zoom",zoom);
+    menu.setLookAndFeel(&theme);
+    menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea({point.x,point.y,1,1}),
+        [self=Component::SafePointer<Workstation>(this),p=pattern,l=currentLane(),revision=trackRevision](int id){
+            if(!self || p!=self->pattern || l!=self->currentLane() || revision!=self->trackRevision)return;
+            if(id==1)self->setRollTool(0);
+            if(id==2)self->roll.toggleNotes();
+            if(id==3)self->openPianoGenerator(PianoTool::chop);
+            if(id==4)self->roll.quantize();
+            if(id==5)self->setGridChoice(self->gridChoice,!self->snapEnabled);
+            if(id==6 || id==7)self->roll.zoom(id==6?1.25f:.8f);
+            if(id==8)self->roll.fit();
+            if(id>=20)self->setGridChoice(Grid(id-20),true);
+        });
+}
+
 void comparison() {
     auto panel=std::make_unique<ActionPage>();
     panel->text("Choose up to three ideas, tracks or takes. Click a slot to audition.");
@@ -1022,6 +1057,7 @@ void shortcutSettings() {
     showDialog("Keyboard shortcuts",std::move(panel));
 }
 bool userShortcut(const KeyPress& key,bool tools=false) {
+    if(tools && sidebarShortcut(key)){cycleSidebar();return true;}
     if(tools && computerKeys && !key.getModifiers().isAnyModifierKeyDown())return false;
     for(int id=tools?8:1;id<=(tools?commandTitles().size():7);++id) {
         if(commandTitles()[id-1].isEmpty() || (shortcuts.contains(id)?shortcuts[id]:defaultShortcut(id))!=key)continue;
@@ -1033,12 +1069,7 @@ bool userShortcut(const KeyPress& key,bool tools=false) {
         if(id==6)keyboardBtn.onClick();
         if(id==7)metroBtn.onClick();
         if(tools){
-            if(id==26){
-                if(!inspectorVisible){inspectorVisible=true;resized();}
-                const std::array<TextButton*,3> tabs{&inspectorTab,&samplePoolTab,&fxTab};
-                tabs[size_t((sidebarPage+1)%3)]->onClick();
-                return true;
-            }
+            if(id==26){cycleSidebar();return true;}
             const bool parameterFocused=roll.hasKeyboardFocus(true) && roll.parameterHasFocus() && !matrixShown;
             if(matrixShown)showMatrix(false);
             switch(id){
@@ -1159,7 +1190,7 @@ void contextEdit(int id) {
             setStatus(warnings.isEmpty()?"Track duplicated in all patterns.":warnings);return;
         }
         if(id==3 || id==4) {
-            engine.snapshotPlugins(project);clipboardTrack=project.channels[track];clipboardTake=patternData().currentTake(track);clipboardTimeline=patternData().editorTimelines[size_t(track)];
+            engine.snapshotPlugins(project);trackClipboardNewest=true;clipboardTrack=project.channels[track];clipboardTake=patternData().currentTake(track);clipboardTimeline=patternData().editorTimelines[size_t(track)];
             clipboardRecording=patternData().recordings[track];clipboardAudioTakes=patternData().audioTakes[track];clipboardIdeas=patternData().takes[track];clipboardTint=patternData().clipTints[track];
         }
         if(id==3 || id==7){removeTrack(track,id==7);return;}

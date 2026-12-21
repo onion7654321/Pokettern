@@ -356,6 +356,7 @@ void beginExport(ExportProgress::Task task) {
     exportTask->launchThread();
 }
 void customExport(ExportSettingsData spec,bool quick,const File& target) {
+    if(song && !quick && spec.format!=3 && !allowSongRacks())return;
     if(exportTask)return;
     if(recLane>=0)finishRecording();
     engine.snapshotPlugins(project);

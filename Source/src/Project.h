@@ -49,7 +49,7 @@ inline Note sliceNote(Note note,int start,int end) {
     return note;
 }
 #include "Sample.h"
-enum class Sound { piano, synth, bass, drums, sample, plug, empty, supersaw };
+enum class Sound { piano, synth, bass, drums, sample, plug, empty, supersaw, drumRack };
 enum Effect { comp, equalizer, echo, verb, limit, fxCount };
 inline bool isPocketSynth(Sound type) {return (type>=Sound::piano && type<=Sound::bass) || type==Sound::supersaw;}
 struct SynthPatch {
@@ -94,6 +94,7 @@ struct Track {
     Mix mix;
     bool mute = false, solo = false, gate = false;
     std::shared_ptr<Sample> sample;
+    std::map<int,std::shared_ptr<Sample>> drumPads;
     PluginDescription plugin;
     MemoryBlock state;
     std::vector<ExternalEffect> externalEffects;
@@ -106,6 +107,33 @@ struct Track {
     std::array<float,maxSends> sends{};
     SynthPatch synth;
 };
+inline void copyRack(Track& to,const Track& from){
+    to.sound=from.sound;to.sampleLane=from.sampleLane;to.sample=from.sample;
+    to.drumPads=from.drumPads;to.gate=from.gate;to.synth=from.synth;to.mix=from.mix;
+    to.plugin=from.plugin;to.state=from.state;to.externalEffects=from.externalEffects;to.insertOrder=from.insertOrder;
+    to.instrumentAutomationId=from.instrumentAutomationId;to.instrumentBypassed=from.instrumentBypassed;
+    to.sends=from.sends;to.generators=from.generators;
+}
+inline bool sameRack(const Track& a,const Track& b){
+    const auto sameSample=[](const auto& x,const auto& y){
+        return x==y || (x && y && x->edit==y->edit && x->source==y->source);
+    };
+    if(a.sound!=b.sound || !sameSample(a.sample,b.sample) || a.drumPads.size()!=b.drumPads.size() || a.gate!=b.gate ||
+       a.synth!=b.synth || a.mix!=b.mix || a.sends!=b.sends || a.generators!=b.generators ||
+       a.instrumentBypassed!=b.instrumentBypassed || a.instrumentAutomationId!=b.instrumentAutomationId ||
+       a.plugin.createIdentifierString()!=b.plugin.createIdentifierString() || a.state!=b.state ||
+       a.insertOrder!=b.insertOrder || a.externalEffects.size()!=b.externalEffects.size())return false;
+    for(const auto& [key,asset]:a.drumPads){
+        const auto it=b.drumPads.find(key);
+        if(it==b.drumPads.end() || !sameSample(asset,it->second))return false;
+    }
+    for(size_t i=0;i<a.externalEffects.size();++i){
+        const auto& x=a.externalEffects[i];const auto& y=b.externalEffects[i];
+        if(x.description.createIdentifierString()!=y.description.createIdentifierString() ||
+           x.automationId!=y.automationId || x.state!=y.state || x.bypassed!=y.bypassed)return false;
+    }
+    return true;
+}
 inline std::vector<int> orderedInserts(const Track& track) {
     std::vector<int> result;
     result.reserve(fxCount+track.externalEffects.size());
@@ -334,6 +362,7 @@ struct Pattern {
     LoopRegion loop, overviewLoop;
     bool rollLoopEnabled=false,overviewLoopEnabled=false;
     std::array<LaneTimeline,tracks> editorTimelines;
+    std::map<int,Track> racks;
     std::pair<int,Meter> meterAt(int lane,int tick) const {
         int origin=0;
         auto current=meter();
@@ -405,6 +434,42 @@ struct Project {
     std::vector<int> chain;
     Mix master;
     LoopRegion playlistLoop;
+    int rackPattern=-1;
+    static const Track& emptyRack(){
+        static const Track empty=[] {Track t;t.sound=Sound::empty;return t;}();
+        return empty;
+    }
+    const Track& rackAt(int pattern,int lane) const {
+        if(rackPattern<0 || pattern==rackPattern)return channels[size_t(lane)];
+        return storedRack(pattern,lane);
+    }
+    const Track& storedRack(int pattern,int lane) const {
+        const auto& racks=patterns[size_t(pattern)].racks;
+        const auto it=racks.find(lane);
+        return it==racks.end()?emptyRack():it->second;
+    }
+    void enablePatternRacks(int active){
+        if(rackPattern>=0)return;
+        rackPattern=active;
+        for(int p=0;p<int(patterns.size());++p)if(p!=active)
+            for(int lane=0;lane<count;++lane)copyRack(patterns[p].racks[lane],channels[lane]);
+    }
+    void activatePatternRack(int active){
+        if(rackPattern==active)return;
+        if(rackPattern>=0)
+            for(int lane=0;lane<count;++lane)copyRack(patterns[rackPattern].racks[lane],channels[lane]);
+        for(int lane=0;lane<count;++lane)copyRack(channels[lane],storedRack(active,lane));
+        patterns[active].racks.clear();
+        rackPattern=active;
+    }
+    bool chainRackCompatible() const {
+        if(rackPattern<0)return true;
+        for(int p:chain)if(!patterns[p].deactivated)
+            for(int lane=0;lane<count;++lane)
+                if(!patterns[p].frozenAudio[lane] && !patterns[p].lanes[lane].empty() &&
+                   !sameRack(channels[lane],rackAt(p,lane)))return false;
+        return true;
+    }
     TrackGroup* groupById(int id) {
         return const_cast<TrackGroup*>(std::as_const(*this).groupById(id));
     }

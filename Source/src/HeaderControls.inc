@@ -224,6 +224,7 @@ void playbackCommands() {
         if(id==3){if(recLane>=0)finishRecording();seekTransport(0,true);}
         if(id==4)loopBtn.onClick();
         if(id==9){
+            if(!song && !allowSongRacks())return;
             if(recLane>=0)finishRecording();
             engine.stop();song=!song;marker=0;
             engine.sync(project,pattern,song,true);applyLoop();updatePositionDisplay();

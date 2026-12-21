@@ -23,6 +23,7 @@ public:
     AudioPluginFormatManager formats;
     String init();
     void sync(const Project&, int pattern, bool song, bool restart = false);
+    void syncNotes(const Project&,int pattern,bool song);
     void updateMix(int track, const Mix&);
     void updateBusMix(int group,int returnIndex,const Mix&);
     std::optional<std::array<float,2>> busMeter(int group,int returnIndex) const;

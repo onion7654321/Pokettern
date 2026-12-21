@@ -376,10 +376,12 @@ void Roll::paint(Graphics& g) {
             :black?0xff272a34:0xffe4e6eb);
         g.setColour(guide==key?keyColour.contrasting(.09f):keyColour);
         g.fillRoundedRectangle(8.f,float(y),float(keys-11),float(std::max(1,h-1)),2.f);
-        if(showNames || folded || key%12==0 || rootRow || guide==key) {
+        const auto pad=drumPads?drumPads->find(key):std::map<int,std::shared_ptr<Sample>>::const_iterator{};
+        const bool hasPad=drumPads && pad!=drumPads->end();
+        if(hasPad || showNames || folded || key%12==0 || rootRow || guide==key) {
             g.setFont(font(11.f,true));
             g.setColour(black && !preview?Colours::white:Colour(0xff27272c));
-            g.drawText(noteName(key),4,y,keys-14,h,Justification::centredRight);
+            g.drawText(hasPad?pad->second->name:noteName(key),10,y,keys-16,h,Justification::centredRight,true);
         }
     }
     g.setColour(ui::surface(0xff24262a));g.fillRect(parameterBounds());
@@ -865,6 +867,11 @@ void Roll::mouseDown(const MouseEvent& e) {
         return;
     }
     if(e.mods.isPopupMenu()) {
+        if(tool==1 && grid().contains(pos)){
+            if(index>=0 && !selection.contains(size_t(index)))selection={size_t(index)};
+            if(selectMenu)selectMenu(raw,e.getScreenPosition());
+            return;
+        }
         if(index>=0 && e.getNumberOfClicks()==2){
             const auto i=size_t(index);
             selection={i};
@@ -906,9 +913,9 @@ void Roll::mouseDown(const MouseEvent& e) {
         return;
     }
     const int key=lockScale?scaleKey(keyAt(e.y),anchor):keyAt(e.y);
-    if(tool==1 && !ctrl && e.getNumberOfClicks()==2){
+    if(tool==1 && !ctrl && !e.mods.isAltDown() && e.getNumberOfClicks()==2){
         if(index>=0){notes().erase(notes().begin()+index);selection.clear();}
-        else if(addRollNote(notes(),{anchor,std::min(lastLength,length()-anchor),key,96})){
+        else if(addRollNote(notes(),{anchor,std::min(gridAt(anchor).second,length()-anchor),key,96})){
             selection={notes().size()-1};listen(key);
         }
         edited(std::move(before));return;
@@ -923,7 +930,7 @@ void Roll::mouseDown(const MouseEvent& e) {
             if(!e.mods.isShiftDown() || ctrl)selection.clear();
             selection.insert(i);
         }
-        mode=ctrl?Mode::duplicateDrag:noteEdge(notes()[i],e.x);
+        mode=e.mods.isAltDown()?Mode::duplicateDrag:noteEdge(notes()[i],e.x);
         initialSelection=selection;
         pressedNotes=notes();listen(notes()[i].key);
     }else if(ctrl || tool==1){
@@ -1070,7 +1077,7 @@ void Roll::mouseDrag(const MouseEvent& e) {
             lastLength=candidate.length;
         }
     }else if(mode==Mode::duplicateDrag && !initialSelection.empty()){
-        const int step=e.mods.isAltDown() || !snapEnabled?1:gridAt(anchor).second;
+        const int step=!snapEnabled?1:gridAt(anchor).second;
         const int shift=roundToInt(delta.x/(pixelsPerTick*step))*step;
         const int keyShift=keyAt(e.y)-keyAt(start.y);
         const auto at=std::pair{shift,keyShift};
@@ -1186,6 +1193,7 @@ void Roll::mouseUp(const MouseEvent& e) {
         endDrag=e.getPosition();finishZoom();
     }else if(pattern && (mode==Mode::notePitch || mode==Mode::paint || mode==Mode::erase || mode==Mode::move || mode==Mode::length
                           || mode==Mode::lengthLeft || mode==Mode::add || mode==Mode::drawLength || mode==Mode::velocity || mode==Mode::duplicateDrag)){
+        stopAudition();
         if(justAdded && onHint)onHint("Note added");
         edited(std::move(before));
     }
@@ -1242,6 +1250,7 @@ void Roll::copy(bool withParameters) {
     if (!pattern || selection.empty()) return;
     clipboard.clear();
     clipboardKind=1;
+    if(onMidiCopied)onMidiCopied();
     noteParameterClipboard.reset();
     int first=length(),last=0;
     for (size_t i : selection) {

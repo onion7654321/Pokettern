@@ -12,7 +12,8 @@ public:
     bool showLoop=false,showMarkers=true;
     Grid gridMode=Grid::sixteenth;
     std::function<void(int,int,bool,const ModifierKeys&)> onCell;
-    std::function<void(int)> audition;
+    std::function<void(int)> audition,choosePattern;
+    std::function<void(int,int)> reorderPattern,resizePattern;
     std::function<void()> addPattern;
     std::function<void(int,Point<int>)> onPatternMenu;
     std::function<void(int,int,Point<int>)> onClipMenu;
@@ -21,7 +22,7 @@ public:
     std::function<void(int,int,std::optional<TimeMark>,Point<int>,bool)> timelineMenu;
     std::function<void(int,const TimeMark&,int)> markerMoved;
     std::function<void(int)> foldGroup;
-    std::function<void(int)> compactTrack;
+    std::function<void(int)> compactTrack,inspectTrack;
     static constexpr int titleHeight=31,markerTop=titleHeight+25,header=markerTop+3*markerHeight;
     const TrackLayout* layout=nullptr;
     int laneAt(int y) const {return layout?layout->laneAt(y-header):-1;}
@@ -29,7 +30,7 @@ public:
     bool snapEnabled=true;
 
     PatternMatrix() {
-        setTooltip("Click a pattern name to play. Double-click to fit. Ctrl+wheel zooms, Ctrl+Shift+wheel zooms out.");
+        setTooltip("Click Play to start. Drag the title to reorder, or drag the right edge to resize.");
     }
     void resetZoom() { fitted=-1; zoomFactor=1.f; restoreX=0; }
     void updateSize(int width,int height) {
@@ -133,6 +134,11 @@ public:
                 }
             }
         }
+        if(titleDrag>=0 && valid(titleDrag) && (draggedTitle || lengthDrag)){
+            const int x=lengthDrag?dragGuide:dropPattern<0?-1:
+                dropPattern>=int(project->patterns.size())?addBounds().getX():patternX(dropPattern);
+            if(x>=side+labelWidth){g.setColour(ui::accent);g.fillRect(x-1,top,3,header);}
+        }
         g.setColour(ui::panel);g.fillRect(side,top,labelWidth,header);
         g.setColour(ui::subtle);g.setFont(ui::font(11,true));
         g.drawText("TRACK",side+8,top+titleHeight,labelWidth-14,header-titleHeight,Justification::centredLeft);
@@ -140,7 +146,11 @@ public:
     void mouseMove(const MouseEvent& e) override {
         if(std::abs(e.x-visibleX()-labelWidth)<=4){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
         const auto handle=currentLoopHandle(e.getPosition());
-        const bool onTitle=e.y-visibleY()<titleHeight && patternAtX(e.x)>=0;
+        const int id=patternAtX(e.x);
+        const bool onTitle=e.y-visibleY()<titleHeight && valid(id);
+        if(onTitle && e.x>=patternX(id)+patternWidth(id)-7){
+            setMouseCursor(MouseCursor::LeftRightResizeCursor);return;
+        }
         setMouseCursor(handle==LoopHandle::left || handle==LoopHandle::right?MouseCursor::LeftRightResizeCursor
             : handle==LoopHandle::body || markerAt(e.getPosition())?MouseCursor::DraggingHandCursor
             : onTitle || addBounds().contains(e.getPosition())?MouseCursor::PointingHandCursor:MouseCursor::NormalCursor);
@@ -148,7 +158,7 @@ public:
     void mouseDown(const MouseEvent& e) override {
         if(!project)return;
         grabKeyboardFocus();
-        dragPattern=-1;scrubbing=false;dragMarker.reset();
+        dragPattern=-1;titleDrag=-1;dropPattern=-1;dragGuide=-1;lengthDrag=draggedTitle=false;scrubbing=false;dragMarker.reset();
         if(e.mods.isMiddleButtonDown()) {
             if(auto* v=viewport()){
                 panning=true;panFrom=e.getScreenPosition();panPosition=v->getViewPosition();
@@ -160,7 +170,10 @@ public:
         if(layout && e.x<visibleX()+labelWidth && e.y>=visibleY()+header && e.mods.isLeftButtonDown()){
             const auto* row=layout->at(e.y-header);
             if(row && row->lane<0 && foldGroup)foldGroup(row->group);
-            if(row && row->lane>=0 && e.getNumberOfClicks()==2 && compactTrack)compactTrack(row->lane);
+            if(row && row->lane>=0 && e.getNumberOfClicks()==2){
+                if(e.y-header>=row->top+row->height-5){if(compactTrack)compactTrack(row->lane);}
+                else if(inspectTrack)inspectTrack(row->lane);
+            }
             return;
         }
         if(addBounds().contains(e.getPosition()) && e.x>=visibleX()+labelWidth){
@@ -180,9 +193,14 @@ public:
             return;
         }
         if(!e.mods.isLeftButtonDown())return;
-        if(atY<titleHeight) {
-            if(e.getNumberOfClicks()%2==0)toggleFit(id);
-            else if(audition)audition(id);
+        if(atY<titleHeight){
+            const int x=e.x-patternX(id);
+            if(x<24){if(audition)audition(id);return;}
+            if(e.getNumberOfClicks()==2){toggleFit(id);return;}
+            titleDrag=id;
+            lengthDrag=x>=patternWidth(id)-7;
+            startBars=nextBars=project->patterns[size_t(id)].bars;
+            dragGuide=patternX(id)+patternWidth(id);
             return;
         }
         if(atY<header) {
@@ -212,6 +230,22 @@ public:
             labelWidth=jlimit(65,std::max(100,viewWidth/2),labelDragWidth+e.getDistanceFromDragStartX());
             updateSize(viewWidth,viewHeight);return;
         }
+        if(valid(titleDrag) && e.mouseWasDraggedSinceMouseDown()){
+            draggedTitle=true;
+            if(lengthDrag){
+                const auto perBar=std::max(8.,double(patternWidth(titleDrag))/startBars);
+                nextBars=jlimit(1,maxPatternBars,startBars+roundToInt(e.getDistanceFromDragStartX()/perBar));
+                dragGuide=patternX(titleDrag)+roundToInt(nextBars*perBar);
+                setMouseCursor(MouseCursor::LeftRightResizeCursor);
+            }else{
+                dropPattern=0;
+                while(dropPattern<int(project->patterns.size()) &&
+                      e.x>=patternX(dropPattern)+patternWidth(dropPattern)/2)++dropPattern;
+                setMouseCursor(MouseCursor::DraggingHandCursor);
+            }
+            repaint();
+            return;
+        }
         if(!valid(dragPattern))return;
         if(dragMarker){
             const float x=xAt(dragPattern,dragMarker->tick)+e.x-markerGrabX;
@@ -226,6 +260,15 @@ public:
         if(loop.valid() && loopEdited)loopEdited(loop);
     }
     void mouseUp(const MouseEvent& e) override {
+        if(valid(titleDrag)){
+            const int from=std::exchange(titleDrag,-1);
+            if(lengthDrag){if(nextBars!=startBars && resizePattern)resizePattern(from,nextBars);}
+            else if(draggedTitle && dropPattern>=0){
+                const int to=dropPattern-(dropPattern>from?1:0);
+                if(to!=from && reorderPattern)reorderPattern(from,to);
+            }else if(!lengthDrag && choosePattern)choosePattern(from);
+            repaint();return;
+        }
         if(dragMarker && markerMoved && valid(dragPattern) && markerDraftTick!=dragMarker->tick){
             auto mark=std::move(*dragMarker);dragMarker.reset();
             markerMoved(dragPattern,mark,markerDraftTick);
@@ -246,7 +289,8 @@ private:
     float zoomFactor=1.f;
     bool isPlaying=false,scrubbing=false,panning=false;
     Point<int> panFrom,panPosition;
-    int labelDragWidth=0;
+    int labelDragWidth=0,titleDrag=-1,dropPattern=-1,dragGuide=-1,startBars=1,nextBars=1;
+    bool lengthDrag=false,draggedTitle=false;
     int dragPattern=-1,dragAnchor=0;
     LoopHandle loopHandle=LoopHandle::none;
     LoopRegion initial;

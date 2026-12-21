@@ -41,6 +41,25 @@ int smokeTest(const File& folder, const File& plugin) {
     check(empty.count==2 && empty.channels[0].sound==Sound::empty && empty.channels[1].sampleLane && !empty.channels[1].sample,"Blank MIDI and sample lanes");
     check(empty.channels.size()==60,"60 channel capacity");
     {
+        auto session=std::make_unique<Project>();
+        session->enablePatternRacks(0);
+        session->channels[0].sound=Sound::supersaw;
+        session->channels[0].mix.fx[0]=true;
+        session->patterns.push_back({"Different rack",2,{}});
+        session->activatePatternRack(1);
+        check(session->channels[0].sound==Sound::empty && !session->channels[0].mix.fx[0],
+              "New patterns start without the previous instrument or effects");
+        session->channels[0].sound=Sound::drumRack;
+        session->activatePatternRack(0);
+        check(session->channels[0].sound==Sound::supersaw && session->channels[0].mix.fx[0] &&
+              session->rackAt(1,0).sound==Sound::drumRack,"Switching patterns restores independent track racks");
+        const auto file=folder.getChildFile("pattern-racks.pocket");
+        String warning;
+        const auto reopened=writeProject(*session,file)?readProject(file,warning):nullptr;
+        check(reopened && reopened->rackPattern==0 && reopened->rackAt(1,0).sound==Sound::drumRack,
+              "Saving and loading keeps the active and inactive pattern racks");
+    }
+    {
         Pattern idea{"Piano tools",4,{}};
         idea.timeSignatures[1]={3,4};
         idea.lanes[0]={{0,ppq,60,96},{0,ppq,64,94},{0,ppq,67,100},{ppq/4,ppq/4,69,88},{790,14,72,80}};

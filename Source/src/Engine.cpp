@@ -302,6 +302,7 @@ struct Slot {
     std::array<float,maxSends> sends{};
     SynthPatch patch;
     std::shared_ptr<Sample> sample;
+    std::map<int,std::shared_ptr<Sample>> drumPads;
     SamplePlayback sampler;
     std::unique_ptr<AudioPluginInstance> plugin;
     std::unique_ptr<ParameterWatch> watch;
@@ -370,13 +371,17 @@ struct Slot {
                 if (v.pitch < 0) { next = &v; break; }
                 if (v.age > next->age) next = &v;
             }
+            if(sound==Sound::drumRack && !drumPads.contains(message.getNoteNumber()))return;
             *next = {};
             next->pitch = message.getNoteNumber();
             next->channel=message.getChannel();
             next->velocity = message.getFloatVelocity();
             next->increment = twoPi * MidiMessage::getMidiNoteInHertz(next->pitch) / rate;
             next->seed = 13571u + (uint32)next->pitch * 97u;
-            if (sample) next->step = sample->rate / rate * sampler.ratio * std::exp2((next->pitch - 60) / 12.);
+            if(sound==Sound::drumRack){
+                const auto& asset=*drumPads.at(next->pitch);
+                next->step=asset.rate/rate*std::exp2(asset.edit.tune/12.);
+            }else if(sample)next->step=sample->rate/rate*sampler.ratio*std::exp2((next->pitch-sample->edit.rootNote)/12.);
         } else if (message.isNoteOff() || message.isAllNotesOff()) {
             for (auto& v : voices) {
                 if((message.isAllNotesOff() && (message.getChannel()==1 || v.channel==message.getChannel()))
@@ -427,17 +432,25 @@ struct Slot {
             if (v.pitch < 0) continue;
             const double bend=bendRatio[0]*(v.channel==1?1.:bendRatio[size_t(v.channel-1)]);
             const float tone=patch.tone*.01f;
+            const auto pad=type==Sound::drumRack?drumPads.find(v.pitch):drumPads.end();
+            const Sample* asset=pad==drumPads.end()?sample.get():pad->second.get();
+            const SamplePlayback player=pad==drumPads.end()?sampler:SamplePlayback(*asset);
+            const bool gated=type==Sound::sample && gate;
             for (int i = start; i < end; ++i) {
                 float left = 0, right = 0;
-                if (type == Sound::sample) {
-                    if (!sample || sampler.length<=0) {v.pitch=-1;break;}
-                    if (v.cursor>=sampler.length) {
-                        if(!sampler.loop){v.pitch=-1;break;}
-                        v.cursor=std::fmod(v.cursor,double(sampler.length));
+                if(type==Sound::sample || type==Sound::drumRack){
+                    if (!asset || (type==Sound::drumRack && pad==drumPads.end()) || player.length<=0) {v.pitch=-1;break;}
+                    if (v.cursor>=player.length) {
+                        if(!player.loop || type==Sound::drumRack){v.pitch=-1;break;}
+                        v.cursor=std::fmod(v.cursor,double(player.length));
                     }
-                    if (!gate || !v.released) v.level += (.999f - v.level) * std::min(1.f,attack*7);
+                    if (!gated || !v.released) v.level += (.999f - v.level) * std::min(1.f,attack*7);
                     else v.level *= fade;
-                    left=sampler.read(*sample,0,v.cursor);right=sampler.read(*sample,1,v.cursor);
+                    left=player.read(*asset,0,v.cursor);right=player.read(*asset,1,v.cursor);
+                    if(type==Sound::drumRack){
+                        const float edge=float(jlimit(0.,1.,(player.length-v.cursor)/std::max(1.,asset->rate*.002)));
+                        left*=edge;right*=edge;
+                    }
                     v.cursor += v.step*bend;
                 } else if (type == Sound::drums) {
                     v.level=patch.attack==5.f?1.f:float(std::min(1.,v.age/(rate*patch.attack*.001)));
@@ -500,7 +513,7 @@ struct Slot {
                 const float gain = v.level * v.velocity;
                 l[i] += left * gain; r[i] += right * gain;
                 ++v.age;
-                if (v.released && type != Sound::drums && (type != Sound::sample || gate) && v.level < silence) {
+                if (v.released && type != Sound::drums && ((type!=Sound::sample && type!=Sound::drumRack) || gated) && v.level < silence) {
                     v.pitch = -1;
                     break;
                 }
@@ -551,25 +564,45 @@ struct Engine::Runtime : AudioPlayHead {
         nextEvent=(size_t)std::distance(plan.events.begin(),std::lower_bound(plan.events.begin(),plan.events.end(),frame,
                                         [this](const Event& e,int sampleFrame){return frameAt(e.tick)<sampleFrame;}));
     }
-    void chaseNotes() {
-        std::array<HeldMidi,tracks> held;
-        for(size_t i=0;i<nextEvent;++i) {
-            const auto& e=plan.events[i];
-            held[size_t(e.track)].apply(e);
-            if(e.controller>=0)slots[size_t(e.track)].live.addEvent(e.message(),0);
+    std::array<HeldMidi,tracks> plannedHeld,loopHeld,desiredHeld;
+    std::array<float,2> lastOutput{},joinOutput{};
+    int joinRemaining=0;
+    void readHeld(std::array<HeldMidi,tracks>& result,int frame) const {
+        for(auto& lane:result)lane=HeldMidi{};
+        if(frame<=0)return;
+        for(const auto& event:plan.events){
+            if(frameAt(event.tick)>=frame)break;
+            result[size_t(event.track)].apply(event);
         }
+    }
+    void cacheLoopNotes(){readHeld(loopHeld,loopStart());}
+    void reconcileNotes(const std::array<HeldMidi,tracks>& desired) {
         for(int i=0;i<activeCount;++i){
             auto& slot=slots[size_t(i)];
-            if(slot.deactivated || slot.sound==Sound::sample || slot.sound==Sound::drums)continue;
-            const auto& state=held[size_t(i)];
-            for(int channel=1;channel<=(slot.mpe?16:1);++channel){
-                if(const int value=state.bend[size_t(channel-1)];value!=8192)
-                    slot.live.addEvent(MidiMessage::pitchWheel(channel,value),0);
-                for(int key=0;key<128;++key)
-                    if(auto velocity=state.velocity[size_t(channel-1)][size_t(key)];velocity>0)
-                        slot.live.addEvent(MidiMessage::noteOn(channel,key,velocity),0);
+            const auto& old=plannedHeld[size_t(i)];
+            const auto& next=desired[size_t(i)];
+            const bool retrigger=slot.sound!=Sound::sample && slot.sound!=Sound::drums && slot.sound!=Sound::drumRack;
+            for(int c=0;c<((slot.mpe || slot.clearMpeZone)?16:1);++c){
+                if(old.bend[c]!=next.bend[c])slot.live.addEvent(MidiMessage::pitchWheel(c+1,next.bend[c]),0);
+                for(int key=0;key<128;++key){
+                    const auto before=old.velocity[c][key],after=next.velocity[c][key];
+                    if(before && !after)slot.live.addEvent(MidiMessage::noteOff(c+1,key),0);
+                    if(!before && after && retrigger && !slot.deactivated)
+                        slot.live.addEvent(MidiMessage::noteOn(c+1,key,after),0);
+                }
             }
         }
+        plannedHeld=desired;
+    }
+    void chaseNotes(){
+        readHeld(desiredHeld,renderPosition);
+        reconcileNotes(desiredHeld);
+    }
+    void wrapLoop(){
+        reconcileNotes(loopHeld);
+        jumpTo(loopStart());
+        joinOutput=lastOutput;
+        joinRemaining=std::max(1,roundToInt(rate*.0015));
     }
     bool isPlaying = false, looping = true, offline = false;
     PositionInfo currentPos;
@@ -622,11 +655,11 @@ struct Engine::Runtime : AudioPlayHead {
             const auto& t = p.channels[i]; auto& s = slots[i];
             const auto input=t.midiInputId.hashCode64();
             const bool listenMidi=t.midiMonitor && !t.recordAudio;
-            if(t.sound!=s.sound || t.sample!=s.sample || s.deactivated!=t.deactivated
+            if(t.sound!=s.sound || t.sample!=s.sample || t.drumPads!=s.drumPads || s.deactivated!=t.deactivated
                 || s.midiMonitor!=listenMidi || s.midiInput!=input || s.instrumentBypassed!=t.instrumentBypassed)s.reset();
             s.midiInput=input;s.midiMonitor=listenMidi;
             s.audioMonitor=t.recordAudio && t.audioMonitor;
-            s.sound = t.sound; s.sample = t.sample; s.sampler=t.sample?SamplePlayback(*t.sample):SamplePlayback{};s.gate = t.gate || s.sampler.loop;
+            s.sound = t.sound; s.sample = t.sample;s.drumPads=t.drumPads; s.sampler=t.sample?SamplePlayback(*t.sample):SamplePlayback{};s.gate = t.gate || s.sampler.loop;
             s.deactivated=t.deactivated;
             s.instrumentBypassed=t.instrumentBypassed;
             s.bus=groupSlot(t.group);s.sends=t.sends;
@@ -663,6 +696,7 @@ struct Engine::Runtime : AudioPlayHead {
             timing.insert(found,entry);
         }
         timelineFrames = frameAt(plan.length);
+        cacheLoopNotes();
         if (restart || timelineFrames <= 0 || tick >= plan.length) {
             reset();
         } else {
@@ -670,19 +704,13 @@ struct Engine::Runtime : AudioPlayHead {
             nextEvent = (size_t)std::distance(plan.events.begin(),
                 std::lower_bound(plan.events.begin(),plan.events.end(),renderPosition,
                     [this](const Event& e, int frame){return frameAt(e.tick)<frame;}));
-            if (differentNotes && isPlaying) {
-                for (int i=0; i<activeCount; ++i) {
-                    auto& s=slots[size_t(i)];
-                    if (s.sound==Sound::sample || s.sound==Sound::drums) continue;
-                    for (auto& v:s.voices) v={};
-                    s.live.clear(); s.panic=true;
-                }
-                chaseNotes();
-            }
+            if(differentNotes && isPlaying)chaseNotes();
         }
     }
     void reset() {
         renderPosition = 0; nextEvent = 0;
+        for(auto& lane:plannedHeld)lane=HeldMidi{};
+        joinRemaining=0;lastOutput={};
         for (auto& s : slots) s.reset();
         master.reset();
         for(auto& bus:groups)if(bus.prepared)bus.fx.reset();
@@ -731,6 +759,7 @@ struct Engine::Runtime : AudioPlayHead {
                 const auto frame = frameAt(e.tick);
                 if (frame >= end) break;
                 slots[size_t(e.track)].events.addEvent(e.message(),std::max(0,frame-renderPosition));
+                plannedHeld[size_t(e.track)].apply(e);
                 ++nextEvent;
             }
         }
@@ -851,6 +880,14 @@ struct Engine::Runtime : AudioPlayHead {
             }
         }
         master.process(sum,n);
+        if(joinRemaining>0){
+            const int duration=std::max(1,roundToInt(rate*.0015));
+            for(int frame=0;frame<n && joinRemaining>0;++frame,--joinRemaining){
+                const auto gain=float(joinRemaining)/duration;
+                for(int c=0;c<2;++c)sum.setSample(c,frame,joinOutput[c]*gain+sum.getSample(c,frame)*(1.f-gain));
+            }
+        }
+        if(n>0)for(int c=0;c<2;++c)lastOutput[c]=sum.getSample(c,n-1);
         for (int c = 0; c < 2; ++c) out.copyFrom(c,offset,sum,c,0,n);
         if (sequence) renderPosition += n;
     }
@@ -860,13 +897,7 @@ struct Engine::Runtime : AudioPlayHead {
         out.clear();
         int offset = 0;
         while (offset < n) {
-            if (looping && isPlaying && timelineFrames > 0 && renderPosition >= loopEnd()) {
-                for (auto& s : slots) {
-                    if (s.sound == Sound::plug) s.panic = true;
-                    else for (auto& v : s.voices) v.released = true;
-                }
-                jumpTo(loopStart());
-            }
+            if(looping && isPlaying && timelineFrames>0 && renderPosition>=loopEnd())wrapLoop();
             int size = looping && isPlaying && timelineFrames > 0
                 ? std::min(n-offset,loopEnd()-renderPosition) : n-offset;
             if(isPlaying){
@@ -976,6 +1007,14 @@ void Engine::sync(const Project& p, int pattern, bool song, bool restart) {
     runtime->setPlan(std::move(plan),tick,restart,differentNotes);
     if(!runtime->plan.spans.empty())runtime->bpm=runtime->plan.spans.front().bpm;
 }
+void Engine::syncNotes(const Project& project,int pattern,bool song){
+    auto plan=makePlan(project,pattern,song);
+    const ScopedLock hold(lock);
+    if(recordLane>=0 && micTake)
+        std::erase_if(plan.clips,[this](const auto& c){return c.track==recordLane && !c.frozen;});
+    const bool different=plan.events!=runtime->plan.events;
+    runtime->setPlan(std::move(plan),runtime->fractionTick(),false,different);
+}
 void Engine::updateMix(int track, const Mix& mix) {
     const ScopedLock hold(lock);
     (track < 0 ? runtime->master : runtime->slots[size_t(track)].fx).update(mix,true);
@@ -1033,7 +1072,8 @@ void Engine::seek(int tick){
 }
 void Engine::setLoopRegion(LoopRegion region) {
     const ScopedLock hold(lock);
-    runtime->loop=region;
+    if(runtime->loop==region)return;
+    runtime->loop=region;runtime->cacheLoopNotes();
     if(runtime->isPlaying && recordLane<0 && loopEnabled && region.valid() &&
         (runtime->renderPosition<runtime->loopStart() || runtime->renderPosition>=runtime->loopEnd())){
         runtime->jumpTo(runtime->loopStart());
@@ -1044,6 +1084,7 @@ void Engine::pause(){
     const ScopedLock hold(lock);
     runtime->isPlaying=false;running=false;countInRemaining=0;
     for(auto& slot:runtime->slots)slot.reset();
+    for(auto& lane:runtime->plannedHeld)lane=HeldMidi{};
 }
 String Engine::ensureAudioInput() {
     auto* type=devices.getCurrentDeviceTypeObject();
@@ -1320,6 +1361,7 @@ void Engine::previewSample(std::shared_ptr<Sample> sample,int first,int last,int
 void Engine::preview(int track, int pitch, int velocity, bool on) {
     const ScopedLock hold(lock);
     auto& slot=runtime->slots[size_t(track)];
+    if(runtime->isPlaying)return;
     slot.live.addEvent(on ? MidiMessage::noteOn(1,pitch,(uint8)velocity) : MidiMessage::noteOff(1,pitch),0);
     slot.auditionFrames=std::max(slot.auditionFrames,roundToInt(runtime->rate*(on?2.0:.35)));
 }

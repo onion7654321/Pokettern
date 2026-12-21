@@ -48,7 +48,7 @@ void removeTrack(int index,bool removeSelection=true) {
     confirmDelete("Delete tracks","Remove "+String(count)+" selected track(s) from all patterns?","Delete",
         [this,index,revision,batch]{
             if(revision!=trackRevision || project.count<=1)return;
-            closePianoGenerator();pocketSynth.reset();synthEditorLane=-1;
+            closePianoGenerator();pocketSynth.reset();synthEditorLane=-1;closeDrumRack();
             if (recLane>=0) finishRecording();
             releaseTypingNotes();
             engine.stop();
@@ -65,6 +65,10 @@ void removeTrack(int index,bool removeSelection=true) {
                 values[project.count-1]={};
             };
             moveLane(project.channels);
+            for(auto& idea:project.patterns){
+                auto racks=std::move(idea.racks);idea.racks.clear();
+                for(auto& [lane,rack]:racks)if(lane!=index)idea.racks.emplace(lane>index?lane-1:lane,std::move(rack));
+            }
             for(auto& idea:project.patterns){moveLane(idea.lanes);moveLane(idea.clipTints);moveLane(idea.bends);moveLane(idea.pans);moveLane(idea.gains);moveLane(idea.automation);moveLane(idea.takes);moveLane(idea.recordings);moveLane(idea.audioTakes);moveLane(idea.frozenAudio);moveLane(idea.editorTimelines);}
             moveLane(roll.ghostMask);
             const TrackMask lower=(TrackMask{1}<<index)-1u;
@@ -158,6 +162,8 @@ void reorderTracks(int lane,int group,int at,int parent) {
             reorder(data.lanes);reorder(data.bends);reorder(data.pans);reorder(data.gains);
             reorder(data.takes);reorder(data.automation);reorder(data.recordings);reorder(data.audioTakes);reorder(data.frozenAudio);
             reorder(data.editorTimelines);reorder(data.clipTints);
+            auto racks=std::move(data.racks);data.racks.clear();
+            for(auto& [lane,rack]:racks)data.racks.emplace(newIndex[size_t(lane)],std::move(rack));
         }
         reorder(roll.ghostMask);
         const auto remap=[&](TrackMask mask){
@@ -459,7 +465,7 @@ void initStudio(){
         m.addItem(3,"Open Demo");m.addItem(4,"About Pocket Pattern");
         popup(m,helpMenu,[this](int id){
             if(id==3)openSession(demoProject(),{},true);
-            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.15","OK",this);
+            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.16","OK",this);
         });
     });
     patternMenuButton.setButtonText("Pattern");fileButton.setButtonText("File");

@@ -28,6 +28,7 @@ inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, C
         {"Step pencil","m 4 19 l 4 14 l 10 14 l 10 9 l 16 9 l 16 4 l 21 4"},
         {"Line pencil","m 4 19 l 19 4 m 4 15 l 4 19 l 8 19 m 15 4 l 19 4 l 19 8"},
         {"Curve pencil","m 3 19 q 9 19 11 12 q 14 5 21 5"},
+        {"Copy","m 8 8 l 20 8 l 20 20 l 8 20 z m 16 5 l 5 5 l 5 16"},
         {"Erase","m 3 14 l 13 4 q 14 3 15 4 l 21 10 q 22 11 21 12 l 12 21 l 9 21 z m 8 9 l 16 17 m 12 21 l 22 21"},
         {"Open plug-in","m 13 5 l 19 5 l 19 11 m 19 5 l 11 13 m 10 6 l 5 6 l 5 19 l 18 19 l 18 14"},
         {"Pin","m 6 4 l 18 4 m 9 4 l 9 10 l 6 13 l 6 15 l 18 15 l 18 13 l 15 10 l 15 4 m 12 15 l 12 21"},

@@ -1,3 +1,5 @@
+#include "DrumRackPanel.h"
+#include "MacKeys.h"
 #include "Engine.h"
 #include "ExportProgress.h"
 #include "SampleTree.h"
@@ -342,7 +344,7 @@ static void rowPlace(Rectangle<int>& row, Component& c, int width) {
 static void rowPlaceRight(Rectangle<int>& row, Component& c, int width) {
     c.setBounds(row.removeFromRight(width).reduced(2,1));
 }
-static StringArray soundNames() { return {"Soft keys","Warm synth","Sub bass","Drum kit","Sample","VST3 instrument","Unassigned","Supersaw"}; }
+static StringArray soundNames() { return {"Soft keys","Warm synth","Sub bass","Drum kit","Sample","VST3 instrument","Unassigned","Supersaw","Drum Rack"}; }
 static const std::array<String,fxCount> effectNames {"Compressor","EQ 8","Delay","Reverb","Limiter"};
 
 class TrackList final : public Component, public SettableTooltipClient {
@@ -352,7 +354,7 @@ public:
     int recording=-1,selected=0,hovered=-1,patternIndex=0;
     int selectedGroup=0;
     TrackMask picked=1;
-    std::function<void(int)> record,arm,select,mute,solo,toggleActive,foldGroup,cardHeight;
+    std::function<void(int)> record,arm,select,mute,solo,toggleActive,foldGroup,cardHeight,openInspector;
     std::function<void(int)> selectGroup;
     std::function<void(int,int)> resizeLane;
     std::function<void(int,int,int,int)> reorder;
@@ -537,7 +539,8 @@ public:
         if(!row || row->lane<0 || !e.mods.isLeftButtonDown() || e.mods.isShiftDown() || e.mods.isCommandDown())
             return;
         const int rightEdge=getWidth()-(getWidth()>=112?64:3);
-        if(cardHeight && !isResizeEdge(*row,e.y) && e.x>=22 && e.x<rightEdge)cardHeight(row->lane);
+        if(isResizeEdge(*row,e.y)){resizing=-1;if(cardHeight)cardHeight(row->lane);}
+        else if(openInspector && e.x>=22 && e.x<rightEdge)openInspector(row->lane);
     }
 private:
     int anchor=0,resizing=-1,resizeOrigin=0,startingHeight=0;
@@ -679,6 +682,9 @@ public:
             if(enter && !mods.isShiftDown() && !mods.isCommandDown())showMatrix(false);
         };
         matrix.audition=[this](int p){auditionPattern(p);};
+        matrix.choosePattern=[this](int p){selectPattern(p);};
+        matrix.reorderPattern=[this](int from,int to){movePattern(from,to);};
+        matrix.resizePattern=[this](int p,int count){selectPattern(p);changeBars(count);};
         matrix.onClipMenu=[this](int p,int t,Point<int> point){
             PopupMenu menu;
             menu.addItem(1,"Change MIDI clip colour...",!project.channels[t].sampleLane);
@@ -696,12 +702,15 @@ public:
         matrix.markerMoved=[this](int id,const TimeMark& mark,int tick){moveTimelineMarker(id,mark,tick);};
         matrix.foldGroup=[this](int id){toggleGroup(id);};
         matrix.compactTrack=[this](int lane){toggleCardHeight(lane);};
+        trackList.openInspector=[this](int lane){showLaneInspector(lane);};
+        matrix.inspectTrack=[this](int lane){showLaneInspector(lane);};
         roll.timelineMenu=[this](int tick,std::optional<TimeMark> mark,Point<int> point){
             showTimelineMenu(currentLane(),tick,std::move(mark),point,false);
         };
         roll.markerMoved=[this](const TimeMark& mark,int tick){moveTimelineMarker(pattern,mark,tick);};
         matrix.onPatternMenu=[this](int p,Point<int> point){selectPattern(p);patternsMenu(point);};
         roll.onCommit=[this](Notes before){commitNotes(std::move(before));};
+        roll.onMidiCopied=[this]{trackClipboardNewest=false;loopClipboardActive=false;};
         roll.audition=[this](int key,int vel,bool on){if(on) previewTrack=currentLane(); engine.preview(previewTrack,key,vel,on);};
         roll.shortcut=[this](const KeyPress& k){return globalKey(k);};
         roll.regionShortcut=[this](const KeyPress& key){return loopKey(key);};
@@ -712,6 +721,18 @@ public:
         refresh();
         showMatrix(true);
         refreshDevice(engine.init());
+       #if JUCE_MAC
+        macKeyMonitor=installMacKeys(this,[](void* owner,int key,bool resume,bool shift,bool repeat){
+            auto& self=*static_cast<Workstation*>(owner);
+            if(!self.isShowing() || ModalComponentManager::getInstance()->getNumModalComponents()!=0)return false;
+            if(key=='E'){if(!repeat)self.cycleSidebar();return true;}
+            return self.nativeEditorSpace(resume,shift,repeat);
+        });
+       #elif JUCE_WINDOWS
+        installWinKeys(this,[](void* owner,bool resume,bool shift,bool repeat){
+            return static_cast<Workstation*>(owner)->nativeEditorSpace(resume,shift,repeat);
+        });
+       #endif
         engine.sync(project,pattern,song,true);
         startTimerHz(24);
         Timer::callAfterDelay(200,[safe=Component::SafePointer<Workstation>(this)]{
@@ -722,6 +743,12 @@ public:
         });
     }
     ~Workstation() override {
+       #if JUCE_MAC
+        removeMacKeys(macKeyMonitor);
+       #elif JUCE_WINDOWS
+        removeWinKeys(this);
+       #endif
+
         stopTimer();
         clearSessionRecovery();
         if(recoveryGuardLocked)recoveryGuard.exit();
@@ -1181,6 +1208,7 @@ private:
         button(*this,playButton,"Play",[this]{togglePlay();},"Start or stop playback (Space)");
         button(*this,stopButton,"Stop",[this]{if(recLane>=0)finishRecording();engine.stop();if(stopReturnsToMarker)engine.seek(marker);else marker=0;},"Stop playback");
         button(*this,modeButton,"Pattern",[this]{
+            if(!song && !allowSongRacks())return;
             song=!song; engine.sync(project,pattern,song,true); updateTransport();
         },"Switch between the current pattern and the pattern chain");
         button(*this,audioButton,"Audio",[this]{audioSettings();},"Select your audio output");
@@ -1400,14 +1428,17 @@ private:
         trackList.patternIndex=pattern;trackList.selected=track; trackList.repaint();
         matrix.selected=pattern; matrix.track=currentLane(); matrix.repaint();
         if(!keyFollowing && highlightRoot<0)roll.highlight=false;
+        roll.drumPads=laneTrack().sound==Sound::drumRack?&laneTrack().drumPads:nullptr;
         roll.view(&patternData(),currentLane(),highlightRoot<0?patternData().tonic:highlightRoot,highlightRoot<0?patternData().mode:highlightScale,preserve);
         validateFxEnvelope();
         editorTitle.setText(matrixShown?"PATTERNS":laneTrack().name+"  /  "+String(patternData().bars)+" BAR",
                             dontSendNotification);
         
     }
+    void showLaneInspector(int lane){selectTrack(lane);inspectorVisible=true;sidebarPage=0;resized();repaint();}
     void selectTrack(int i) {
         if(i!=synthEditorLane){pocketSynth.reset();synthEditorLane=-1;}
+        if(i!=drumRackLane)closeDrumRack();
         inspectorGroup=0;inspectorReturn=-1;trackList.selectedGroup=0;
         if(i!=track){releaseTypingNotes();acquiredKnobs.erase(2);lastMappedValue.erase(2);}
         if (i!=track) {
@@ -1434,7 +1465,8 @@ private:
     void selectPattern(int i) {
         if(i<0 || i>=int(project.patterns.size()) || i==pattern)return;
         if(recLane>=0)finishRecording();
-        engine.stop();song=false;pattern=i;marker=0;
+        engine.stop();song=false;marker=0;
+        switchPatternRack(i);pattern=i;
         refreshChain();roll.deselect();
         engine.sync(project,pattern,false,true);
         patternBox.setSelectedId(pattern+1,dontSendNotification);
@@ -1449,11 +1481,8 @@ private:
         const bool wasChain=song;
         if(wasChain){engine.stop();song=false;engine.sync(project,pattern,false,true);applyLoop();}
         selectPattern(target);
-        if(engine.playing())engine.pause();
-        else{
-            seekTransport(0,true);
-            togglePlay();
-        }
+        seekTransport(0,true);
+        if(!engine.playing())togglePlay();
         updateTransport();
     }
     void showMatrix(bool show) {
@@ -1474,7 +1503,7 @@ private:
         history.push_back({pattern,currentLane(),std::move(before),after});
         if (history.size()>90) history.pop_front();
         future.clear();
-        updateUndo(); changed();
+        updateUndo();markDirty();engine.syncNotes(project,pattern,song);matrix.repaint();
     }
     void commitNoteMaterial(Take before,const Take& clip,int at,int duration) {
         closePianoGenerator();
@@ -1522,10 +1551,37 @@ private:
         
         setStatus(what+(redo?" redone.":" undone."));
     }
+    bool allowSongRacks() {
+        if(project.chainRackCompatible())return true;
+        setStatus("Song Chain needs matching racks. Freeze tracks with different instruments or effects first.");
+        return false;
+    }
+    void unloadPatternRack(){
+        pluginWindows.clear();pocketSynth.reset();synthEditorLane=-1;
+        closeDrumRack();releaseTypingNotes();
+        for(int i=0;i<project.count;++i){engine.removePlugin(i);engine.clearEffects(i);}
+        ++trackRevision;dockLane=-1;
+    }
+    void loadPatternRack(){
+        String warnings;
+        for(int i=0;i<project.count;++i)restoreTrackPlugins(i,warnings);
+        if(warnings.isNotEmpty())setStatus(warnings.upToFirstOccurrenceOf("\n",false,false));
+    }
+    void switchPatternRack(int next){
+        if(next==project.rackPattern)return;
+        if(project.rackPattern<0){project.enablePatternRacks(pattern);if(next==pattern)return;}
+        engine.snapshotPlugins(project);
+        unloadPatternRack();
+        project.activatePatternRack(next);
+        loadPatternRack();
+    }
     void newPattern(bool clone) {
         if(recLane>=0)finishRecording();
         if (project.patterns.size()>=64) {setStatus("The project already has 64 patterns."); return;}
+        engine.snapshotPlugins(project);
+        project.enablePatternRacks(pattern);
         Pattern next=clone?patternData():Pattern{{},prefs.bars,{}};
+        if(clone)for(int lane=0;lane<project.count;++lane)copyRack(next.racks[lane],project.channels[lane]);
         const auto used=[this](const String& name){
             return std::any_of(project.patterns.begin(),project.patterns.end(),[&](const Pattern& p){return p.name==name;});
         };
@@ -1540,7 +1596,9 @@ private:
         }
         roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
         engine.stop();song=false;marker=0;
-        project.patterns.push_back(std::move(next));pattern=int(project.patterns.size())-1;
+        project.patterns.push_back(std::move(next));
+        const int nextId=int(project.patterns.size())-1;
+        switchPatternRack(nextId);pattern=nextId;
         changed(true);refresh();
         if(matrixShown)matrix.revealPattern(pattern);
         setStatus(clone?"Pattern duplicated.":"Pattern created. Click its name to play.");
@@ -1561,36 +1619,68 @@ private:
         popup(menu,bars,[this,id,revision](int command){
             if(id!=pattern || revision!=trackRevision)return;
             if(command<=maxPatternBars){changeBars(command);return;}
-            editText("Pattern length (1-"+String(maxPatternBars)+" bars)",String(patternData().bars),
-                [this,id,revision](String input){
-                    if(id!=pattern || revision!=trackRevision)return;
-                    const int value=input.getIntValue();
-                    if(!input.containsOnly("0123456789") || value<1 || value>maxPatternBars){
-                        setStatus("Enter 1 to "+String(maxPatternBars)+" bars.");return;
-                    }
-                    changeBars(value);
-                },"Number of bars (max "+String(maxPatternBars)+")");
+            editPatternBars();
         });
     }
-    void changeBars(int id) {
+    void editPatternBars() {
+        const int id=pattern;
+        const auto revision=trackRevision;
+        editText("Pattern length (1-"+String(maxPatternBars)+" bars)",String(patternData().bars),
+            [this,id,revision](String input){
+                if(id!=pattern || revision!=trackRevision)return;
+                const int value=input.getIntValue();
+                if(!input.containsOnly("0123456789") || value<1 || value>maxPatternBars){
+                    setStatus("Enter 1 to "+String(maxPatternBars)+" bars.");return;
+                }
+                changeBars(value);
+            },"Number of bars");
+    }
+    void changeBars(int count) {
         if(recLane>=0){setStatus("Finish recording before changing pattern length.");return;}
-        if (id<1 || id>maxPatternBars || id==patternData().bars) return;
-        const int end=patternData().barTick(id);
-        for(const auto& lane:patternData().takes)for(const auto& take:lane.alternatives)
-            if(std::any_of(take.notes.begin(),take.notes.end(),[end](auto n){return n.tick+n.length>end;})){
-                setStatus("Move or shorten notes in the other takes before reducing this pattern.");
-                refreshLengthButton();return;
-            }
-        if (id<patternData().bars) {
-            for (const auto& lane:patternData().lanes) for (const auto& n:lane) {
-                if (n.tick+n.length<=patternData().barTick(id)) continue;
-                setStatus("Move or erase notes beyond the new length first.");
-                refreshLengthButton();
-                return;
-            }
-        }
-        patternData().bars=id;std::erase_if(patternData().timeSignatures,[id](const auto& entry){return entry.first>=id;});trimPatternMeta();history.clear();future.clear();
-        changed(true); refresh();
+        if(count<1 || count>maxPatternBars || count==patternData().bars)return;
+        const auto end=patternData().barTick(count);
+        const auto needsCrop=[end](const Notes& notes){
+            return std::any_of(notes.begin(),notes.end(),[end](const Note& n){return n.tick+n.length>end;});
+        };
+        const auto& data=patternData();
+        const bool crops=std::any_of(data.lanes.begin(),data.lanes.end(),needsCrop) ||
+            std::any_of(data.takes.begin(),data.takes.end(),[&](const auto& list){
+                return std::any_of(list.alternatives.begin(),list.alternatives.end(),[&](const auto& take){return needsCrop(take.notes);});
+            });
+        const auto apply=[this,count,p=pattern,revision=trackRevision]{
+            if(p!=pattern || revision!=trackRevision || recLane>=0)return;
+            auto& data=patternData();
+            const int end=data.barTick(count);
+            const auto crop=[end](Notes& notes){
+                std::erase_if(notes,[end](const auto& note){return note.tick>=end;});
+                for(auto& note:notes)if(note.tick+note.length>end)note=sliceNote(note,note.tick,end);
+            };
+            for(auto& lane:data.lanes)crop(lane);
+            for(auto& list:data.takes)for(auto& take:list.alternatives)crop(take.notes);
+            data.bars=count;
+            std::erase_if(data.timeSignatures,[count](const auto& entry){return entry.first>=count;});
+            trimPatternMeta();history.clear();future.clear();
+            changed(true);refresh();
+        };
+        if(crops)confirmDelete("Shorten pattern","Trim MIDI notes and automation after the new end?","Shorten",apply);
+        else apply();
+    }
+    void movePattern(int from,int to){
+        if(recLane>=0 || from==to || !isPositiveAndBelow(from,int(project.patterns.size())) ||
+           !isPositiveAndBelow(to,int(project.patterns.size())))return;
+        roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
+        engine.stop();song=false;marker=0;
+        auto& list=project.patterns;
+        if(from<to)std::rotate(list.begin()+from,list.begin()+from+1,list.begin()+to+1);
+        else std::rotate(list.begin()+to,list.begin()+from,list.begin()+from+1);
+        const auto remap=[=](int id){return id==from?to:from<to && id>from && id<=to?id-1:to<from && id>=to && id<from?id+1:id;};
+        for(auto& id:project.chain)id=remap(id);
+        pattern=remap(pattern);
+        if(project.rackPattern>=0)project.rackPattern=remap(project.rackPattern);
+        for(auto& edit:history)edit.pattern=remap(edit.pattern);
+        for(auto& edit:future)edit.pattern=remap(edit.pattern);
+        ++trackRevision;
+        matrix.resetZoom();changed(true);refresh();matrix.revealPattern(to);
     }
     bool fitsPattern(const Pattern& candidate) const {
         const int end=candidate.length();
@@ -1612,6 +1702,7 @@ private:
         menu.addItem(3,"Delete",project.patterns.size()>1);
         menu.addItem(4,patternData().deactivated?"Activate":"Deactivate");
         menu.addItem(5,"Rename...");menu.addItem(6,"Change Colour...");menu.addItem(7,"Change BPM...");
+        menu.addItem(11,"Pattern Length...");
         menu.addSeparator();
         menu.addItem(8,"Add Marker...");
         constexpr std::array signatures{Meter{2,4},Meter{3,4},Meter{4,4},Meter{5,4},Meter{6,8},Meter{7,8},Meter{12,8}};
@@ -1641,6 +1732,7 @@ private:
                 if(self->recLane>=0)self->finishRecording();
                 self->engine.stop();data.deactivated=!data.deactivated;self->changed(true);self->refresh();return;
             }
+            if(id==11){self->editPatternBars();return;}
             if(id==5 || id==7 || id==8){
                 const String title=id==5?"Rename pattern":id==7?"Pattern BPM":"Pattern marker";
                 const String prior=id==5?data.name:id==7?String(data.tempo(self->project.bpm),2):String("Marker");
@@ -1720,10 +1812,12 @@ private:
         if(project.patterns.size()<=1) return;
         roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
         engine.stop();song=false;marker=0;matrix.resetZoom();
+        if(project.rackPattern==p)switchPatternRack(p>0?p-1:1);
         project.patterns.erase(project.patterns.begin()+p);
+        if(project.rackPattern>p)--project.rackPattern;
         std::erase(project.chain,p);
         for(auto& i:project.chain) if(i>p) --i;
-        pattern=jlimit(0,(int)project.patterns.size()-1,p);
+        pattern=project.rackPattern>=0?project.rackPattern:jlimit(0,(int)project.patterns.size()-1,p);
         history.clear(); future.clear(); changed(true); refresh();
     }
     void refreshChain() {
@@ -1762,17 +1856,39 @@ private:
         if(ch!='v')loopClipboardActive=false;
         return false;
     }
+    bool nativeEditorSpace(bool resume,bool shift,bool repeat){
+        if(!isShowing() || ModalComponentManager::getInstance()->getNumModalComponents()!=0)return false;
+        const bool open=std::any_of(pluginWindows.begin(),pluginWindows.end(),
+            [](const auto& entry){return entry.second->isShowing();});
+        if(!open)return false;
+        if(!repeat)hostTransportSpace(resume,shift);
+        return true;
+    }
+    void hostTransportSpace(bool resume=false,bool shift=false) {
+        if(recLane>=0){finishRecording();return;}
+        if(engine.playing()){if(!resume)engine.pause();}
+        else {
+            if(!resume && !shift)engine.seek(marker);
+            togglePlay();
+        }
+        updateTransport();
+    }
     bool globalKey(const KeyPress& key) {
         if(key.getKeyCode()==KeyPress::escapeKey && pianoGenerator){
             closePianoGenerator();
             if(roll.isShowing())roll.grabKeyboardFocus();
             return true;
         }
+        if(sidebarShortcut(key)){cycleSidebar();return true;}
         if (dynamic_cast<TextEditor*>(Component::getCurrentlyFocusedComponent())) return false;
         if(userShortcut(key,true))return true;
         if(!trackList.hasKeyboardFocus(true) && !(roll.hasKeyboardFocus(true) && roll.parameterHasFocus()) && loopKey(key))return true;
         if(editDomain==1 && trackList.hasKeyboardFocus(true) && key.getModifiers().isCommandDown()){
             const auto c=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
+            if(c=='v' && roll.noteClipboardReady() && !trackClipboardNewest){
+                if(matrixShown)showMatrix(false);
+                roll.paste();return true;
+            }
             if(c=='x'||c=='c'||c=='v'||c=='d'){contextEdit(c=='x'?3:c=='c'?4:c=='v'?5:6);return true;}
         }
 
@@ -1797,13 +1913,7 @@ private:
             }
             if(recLane<0 && sampleDock.isShowing() && sampleDock.hasKeyboardFocus(true) &&
                engine.toggleSamplePreview(resume,true))return true;
-            if(recLane>=0){finishRecording();return true;}
-            if(engine.playing()){if(!resume)engine.pause();}
-            else {
-                if(!resume && !shift)engine.seek(marker);
-                togglePlay();
-            }
-            updateTransport();return true;
+            hostTransportSpace(resume,shift);return true;
         }
         if (code==KeyPress::homeKey && !ctrl) {
             if (recLane>=0) finishRecording();
@@ -2170,6 +2280,7 @@ private:
         const auto alias=insert>=0?project.channels[size_t(t)].externalEffects[size_t(insert)].name:String{};
         auto window=std::make_unique<PluginEditorPanel>(alias.isNotEmpty()?alias:instance->getName(),std::move(editor),prefs.pinEditors);
         const auto panel=Component::SafePointer<PluginEditorPanel>(window.get());
+        panel->transportSpace=[this](bool resume,bool shift){hostTransportSpace(resume,shift);};
         panel->pinChanged=[this,panel]{
             if(panel && !panel->pinned())closeUnpinnedPluginEditors(panel.getComponent());
         };
@@ -2207,6 +2318,63 @@ private:
         panel->resetPosition();
         updatePluginPower();
         panel->toFront(false);
+    }
+   #if JUCE_MAC
+    void* macKeyMonitor=nullptr;
+   #endif
+    std::unique_ptr<DrumRackPanel> drumRackPanel;
+    int drumRackLane=-1;
+    void closeDrumRack(){drumRackPanel.reset();drumRackLane=-1;}
+    void showDrumRack(int lane){
+        if(!isPositiveAndBelow(lane,project.count) || project.channels[lane].sound!=Sound::drumRack)return;
+        if(drumRackPanel && drumRackLane==lane){drumRackPanel->toFront(true);return;}
+        closeDrumRack();closeUnpinnedPluginEditors();pocketSynth.reset();synthEditorLane=-1;
+        drumRackLane=lane;
+        auto window=std::make_unique<DrumRackPanel>();
+        auto safe=Component::SafePointer<Workstation>(this);
+        const auto valid=[safe,lane,p=pattern,revision=trackRevision]{
+            return safe && safe->pattern==p && safe->trackRevision==revision && safe->drumRackLane==lane &&
+                   safe->project.channels[lane].sound==Sound::drumRack;
+        };
+        const auto load=[safe,lane,valid](int key,const File& f){
+            if(!valid() || safe->recLane>=0 || safe->trackIsLocked())return;
+            auto input=f.createInputStream();
+            auto asset=input?decodeSample(*input,f.getFileName()):nullptr;
+            if(!asset){safe->setStatus("Unable to read "+f.getFileName());return;}
+            safe->project.channels[lane].drumPads[key]=std::move(asset);
+            safe->changed();safe->roll.repaint();if(safe->drumRackPanel)safe->drumRackPanel->repaint();
+        };
+        window->dismiss=[safe]{MessageManager::callAsync([safe]{if(safe)safe->closeDrumRack();});};
+        window->name=[safe,lane,valid](int key)->String{
+            if(!valid())return {};
+            const auto& pads=safe->project.channels[lane].drumPads;
+            if(auto it=pads.find(key);it!=pads.end())return it->second->name;
+            return {};
+        };
+        window->listen=[safe,lane,valid](int key){if(valid())safe->engine.preview(lane,key,108,true);};
+        window->load=load;
+        window->browse=[safe,valid,load](int key){
+            if(valid())safe->choose("Load drum sample",safe->workingDirectory(),"*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3",
+                FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[load,key](File f){load(key,f);});
+        };
+        window->clear=[safe,lane,valid](int key){
+            if(!valid() || safe->recLane>=0 || safe->trackIsLocked())return;
+            safe->project.channels[lane].drumPads.erase(key);safe->changed();safe->roll.repaint();safe->drumRackPanel->repaint();
+        };
+        drumRackPanel=std::move(window);
+        addAndMakeVisible(*drumRackPanel);
+        drumRackPanel->setCentrePosition(getLocalBounds().getCentre());
+        drumRackPanel->toFront(true);
+    }
+    void installDrumRack(int lane){
+        if(!isPositiveAndBelow(lane,project.count) || recLane>=0 || trackIsLocked())return;
+        auto& channel=project.channels[lane];
+        if(channel.sound!=Sound::drumRack){
+            if(channel.sound==Sound::plug)detachPlug(lane);
+            channel.sound=Sound::drumRack;channel.sampleLane=false;channel.sample.reset();
+            changed();refreshInspector();refreshTakes();
+        }
+        showDrumRack(lane);
     }
     void showPocketSynth(int lane) {
         if(!isPositiveAndBelow(lane,project.count) || !isPocketSynth(project.channels[size_t(lane)].sound))return;
@@ -2495,7 +2663,7 @@ private:
     }
     void installProject(Project p,File target,bool demo,String warnings={}) {
         if(recLane>=0)finishRecording();engine.stop(); pluginWindows.clear();
-        pocketSynth.reset();synthEditorLane=-1;
+        pocketSynth.reset();synthEditorLane=-1;closeDrumRack();
         inspectorGroup=0;inspectorReturn=-1;trackList.selectedGroup=0;
         roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
         for(int i=0;i<tracks;++i){engine.removePlugin(i);engine.clearEffects(i);}
@@ -2504,7 +2672,9 @@ private:
         project=std::move(p); projectPath=target;recoveredFrom=File{};sessionOpened=true;
         currentRecoveryId=Uuid().toString();hasNewRecordings=false;
         matrix.resetZoom();marker=0;
-        track=rollLane=pattern=chainSelection=0; song=false;
+        track=rollLane=chainSelection=0;song=false;
+        pattern=project.rackPattern>=0?project.rackPattern:0;
+        project.enablePatternRacks(pattern);
         engine.monitorMidiTrack=track;engine.allNotesOff();
         history.clear(); future.clear(); dirty=false;trackList.resetSelection(0);
         for(int i=0;i<project.count;++i)restoreTrackPlugins(i,warnings);

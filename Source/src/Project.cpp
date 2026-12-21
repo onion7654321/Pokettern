@@ -264,6 +264,7 @@ static void writeSampleEdit(XmlElement& node,const Sample& sample) {
     const auto& p=sample.edit;
     e->setAttribute("start",p.start);e->setAttribute("end",p.end);
     e->setAttribute("gain",p.gain);e->setAttribute("tune",p.tune);e->setAttribute("fade",p.fade);
+    e->setAttribute("root",p.rootNote);
     e->setAttribute("reverse",p.reverse);e->setAttribute("loop",p.loop);
 }
 static void readSampleEdit(const XmlElement& node,const std::shared_ptr<Sample>& sample) {
@@ -273,6 +274,7 @@ static void readSampleEdit(const XmlElement& node,const std::shared_ptr<Sample>&
         p.start=e->getIntAttribute("start");p.end=e->getIntAttribute("end");
         p.gain=float(e->getDoubleAttribute("gain"));p.tune=float(e->getDoubleAttribute("tune"));
         p.fade=float(e->getDoubleAttribute("fade"));
+        p.rootNote=e->getIntAttribute("root",60);
         p.reverse=e->getBoolAttribute("reverse");p.loop=e->getBoolAttribute("loop");
         p.clamp(sample->audio.getNumSamples());
     }
@@ -459,8 +461,8 @@ bool writeProject(const Project& p, const File& file) {
     }
     root.setAttribute("loopFrom",p.playlistLoop.start);root.setAttribute("loopTo",p.playlistLoop.end);
     ZipFile::Builder zip;
-    for (const auto& t : p.channels) {
-        auto* c = root.createNewChildElement("track");
+    root.setAttribute("rackPattern",p.rackPattern);
+    const auto writeTrack=[&](XmlElement* c,const Track& t,const String& key){
         c->setAttribute("group",t.group);c->setAttribute("rowHeight",t.rowHeight);c->setAttribute("compact",t.compact);
         c->setAttribute("instrumentAutomationId",t.instrumentAutomationId);
         if(t.instrumentBypassed)c->setAttribute("instrumentBypassed",true);
@@ -481,15 +483,22 @@ bool writeProject(const Project& p, const File& file) {
         saveMix(*c, t.mix);
         for(int id:t.insertOrder)c->createNewChildElement("insertOrder")->setAttribute("slot",id);
         if (t.sample) {
-            const String entry = "sample-" + String(int(&t - p.channels.data()));
+            const String entry = "sample-" + key;
             zip.addEntry(new MemoryInputStream(t.sample->source, false), 0, entry, Time::getCurrentTime());
             writeSampleEdit(*c,*t.sample);
             c->setAttribute("sample", entry); c->setAttribute("sampleName", t.sample->name);
         }
+        for(const auto& [note,asset]:t.drumPads)if(asset){
+            auto& pad=*c->createNewChildElement("pad");
+            const auto entry="pad-"+key+"-"+String(note);
+            zip.addEntry(new MemoryInputStream(asset->source,false),0,entry,Time::getCurrentTime());
+            pad.setAttribute("key",note);pad.setAttribute("sample",entry);pad.setAttribute("name",asset->name);
+            writeSampleEdit(pad,*asset);
+        }
         if (t.plugin.name.isNotEmpty()) {
             c->addChildElement(t.plugin.createXml().release());
             if (t.state.getSize() > 0) {
-                const String entry = "plugin-" + String(int(&t - p.channels.data()));
+                const String entry = "plugin-" + key;
                 zip.addEntry(new MemoryInputStream(t.state, false), 4, entry, Time::getCurrentTime());
                 c->setAttribute("state", entry);
             }
@@ -502,14 +511,20 @@ bool writeProject(const Project& p, const File& file) {
             node->addChildElement(effect.description.createXml().release());
             node->setAttribute("bypassed",effect.bypassed);
             if(effect.state.getSize()>0){
-                const auto entry="fx-"+String(int(&t-p.channels.data()))+"-"+String(i);
+                const auto entry="fx-"+key+"-"+String(i);
                 zip.addEntry(new MemoryInputStream(effect.state,false),4,entry,Time::getCurrentTime());
                 node->setAttribute("state",entry);
             }
         }
-    }
+    };
+    for(int lane=0;lane<tracks;++lane)writeTrack(root.createNewChildElement("track"),p.channels[lane],String(lane));
     for (const auto& pattern : p.patterns) {
         auto* s = root.createNewChildElement("pattern"); s->setAttribute("name",pattern.name);
+        const int id=int(&pattern-p.patterns.data());
+        if(p.rackPattern>=0 && p.rackPattern!=id)for(const auto& [lane,rack]:pattern.racks){
+            auto* node=s->createNewChildElement("rack");node->setAttribute("i",lane);
+            writeTrack(node,rack,"p"+String(id)+"-"+String(lane));
+        }
         s->setAttribute("bpm",pattern.tempo(p.bpm));
         s->setAttribute("deactivated",pattern.deactivated);
         for(auto [bar,m]:pattern.timeSignatures){
@@ -644,12 +659,9 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
         }
         while(p.returns.size()<2)p.returns.push_back(makeReturn(int(p.returns.size())));
     }
-    int index = 0;
-    for (auto* c : root->getChildWithTagNameIterator("track")) {
-        if (index == tracks) break;
-        auto& t = p.channels[size_t(index++)];
+    const auto readTrack=[&](const XmlElement* c,Track& t){
         t.name = c->getStringAttribute("name", t.name).substring(0, 80);
-        t.sound = (Sound)jlimit(0, (int)Sound::supersaw, c->getIntAttribute("sound"));
+        t.sound = (Sound)jlimit(0, (int)Sound::drumRack, c->getIntAttribute("sound"));
         const int group=c->getIntAttribute("group");
         if(std::any_of(p.groups.begin(),p.groups.end(),[group](auto& g){return g.id==group;}))t.group=group;
         t.rowHeight=jlimit(36,176,c->getIntAttribute("rowHeight",48));
@@ -702,13 +714,30 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
         if (auto wave = openEntry(c->getStringAttribute("sample"), maxSampleBytes))
             t.sample = decodeSample(*wave, c->getStringAttribute("sampleName"));
         readSampleEdit(*c,t.sample);
-        if (c->hasAttribute("sample") && !t.sample) warnings << t.name << ": sample unavailable.\n";
+        for(auto* pad:c->getChildWithTagNameIterator("pad")){
+            const int key=pad->getIntAttribute("key",-1);
+            if(!isPositiveAndBelow(key,128) || t.drumPads.contains(key))continue;
+            if(auto input=openEntry(pad->getStringAttribute("sample"),maxSampleBytes))
+                if(auto asset=decodeSample(*input,pad->getStringAttribute("name"))){
+                    readSampleEdit(*pad,asset);t.drumPads.emplace(key,std::move(asset));
+                }
+        }
+        if(c->hasAttribute("sample") && !t.sample)warnings << t.name << ": sample unavailable.\n";
+    };
+    int index=0;
+    for(auto* c:root->getChildWithTagNameIterator("track")){
+        if(index==tracks)break;
+        readTrack(c,p.channels[size_t(index++)]);
     }
     p.patterns.clear();
     for (auto* element : root->getChildWithTagNameIterator("pattern")) {
         if (p.patterns.size() == 64) break;
         Pattern pattern{element->getStringAttribute("name","Pattern").substring(0,80),
                         jlimit(1,maxPatternBars,element->getIntAttribute("bars",2)), {}};
+        for(auto* node:element->getChildWithTagNameIterator("rack")){
+            const int lane=node->getIntAttribute("i",-1);
+            if(isPositiveAndBelow(lane,p.count) && !pattern.racks.contains(lane))readTrack(node,pattern.racks[lane]);
+        }
         pattern.tint=uint32(element->getStringAttribute("tint").getHexValue64());
         pattern.tonic=jlimit(0,11,element->getIntAttribute("tonic",p.root));
         pattern.mode=jlimit(0,5,element->getIntAttribute("mode",p.scale));
@@ -795,6 +824,8 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
             pattern.markers[jlimit(0,end,m->getIntAttribute("t"))]=m->getStringAttribute("name","Marker").substring(0,80);
         p.patterns.push_back(std::move(pattern));
     }
+    const int savedRack=root->getIntAttribute("rackPattern",-1);
+    if(isPositiveAndBelow(savedRack,int(p.patterns.size()))){p.rackPattern=savedRack;p.patterns[savedRack].racks.clear();}
     if (p.patterns.empty()) return {};
     p.chain.clear();
     if (auto* chain = root->getChildByName("chain")) {
@@ -819,7 +850,7 @@ bool writeMidi(const Project& p, const Plan& plan, const File& path) {
     midi.addTrack(conductor);
     for (int i = 0; i < tracks; ++i) {
         MidiMessageSequence seq;
-        const int channel = p.channels[size_t(i)].sound == Sound::drums ? 10 : 1 + (i % 15) + (i % 15 >= 9);
+        const int channel = (p.channels[size_t(i)].sound == Sound::drums || p.channels[size_t(i)].sound == Sound::drumRack) ? 10 : 1 + (i % 15) + (i % 15 >= 9);
         bool populated = false;
         for (const auto& e : plan.events) if (e.track == i) {
             seq.addEvent(e.message(plan.mpe[i]?1:channel),e.tick);

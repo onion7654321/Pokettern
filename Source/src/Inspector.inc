@@ -1,3 +1,4 @@
+TextButton inspectorCopy;
 InspectorSection inspectorEffects{"Effects"};
 InspectorMeter inspectorMeter;
 std::array<InspectorInsertRow,fxCount+maxExternalEffects> inspectorInsertRows;
@@ -55,7 +56,37 @@ void refreshTrackSends() {
     sendAmount.setEnabled(laneTrack().outputEnabled);
 }
 
+std::optional<Track> inspectorTrackClipboard;
+void inspectorCopyMenu() {
+    if(track<0)return;
+    const int lane=track;
+    PopupMenu menu;
+    menu.addItem(1,"Copy track settings");
+    menu.addItem(2,"Paste track settings",inspectorTrackClipboard.has_value() && !trackIsLocked() && recLane<0);
+    popup(menu,inspectorCopy,[this,lane,p=pattern,revision=trackRevision](int id){
+        if(lane!=track || p!=pattern || revision!=trackRevision)return;
+        if(id==1){
+            engine.snapshotPlugins(project);inspectorTrackClipboard=laneTrack();
+            setStatus("Track instrument, effects and settings copied.");return;
+        }
+        if(!inspectorTrackClipboard || trackIsLocked() || recLane>=0)return;
+        const auto& copy=*inspectorTrackClipboard;
+        engine.stop();closeDrumRack();pocketSynth.reset();synthEditorLane=-1;
+        std::erase_if(pluginWindows,[lane](const auto& item){return item.first.first==lane;});
+        engine.removePlugin(lane);engine.clearEffects(lane);
+        auto& next=laneTrack();
+        copyRack(next,copy);
+        next.outputEnabled=copy.outputEnabled;next.midiInputId=copy.midiInputId;
+        next.midiMonitor=copy.midiMonitor;next.audioMonitor=copy.audioMonitor;next.recordAudio=copy.recordAudio;
+        next.mute=copy.mute;next.solo=copy.solo;next.recordLane=false;
+        String warnings;restoreTrackPlugins(lane,warnings);
+        dockLane=-1;changed(true);refresh();
+        setStatus(warnings.isEmpty()?"Track settings pasted.":warnings.upToFirstOccurrenceOf("\n",false,false));
+    });
+}
 void inspectorControls() {
+    button(inspector,inspectorCopy,"Copy",[this]{inspectorCopyMenu();},"Copy or paste track settings");
+    inspectorCopy.getProperties().set("smallIcon",true);
     label(inspector,inspectorTitle,"",17,text);
     label(inspector,trackBadge,"",10,subtle);
     button(inspector,trackNameButton,"Rename",[this]{renameInspectorChannel();},"Rename this channel");
@@ -66,6 +97,7 @@ void inspectorControls() {
         if(track<0)return;
         if(laneTrack().sampleLane || (laneTrack().sound==Sound::empty && (laneTrack().recordAudio || patternData().recordings[track])))openSampleEditor(track);
         else if(isPocketSynth(laneTrack().sound))showPocketSynth(track);
+        else if(laneTrack().sound==Sound::drumRack)showDrumRack(track);
         else showPlugin(track);
     },"Open the instrument or sample editor");
     button(inspector,patchButton,"Load VST3",[this]{instrumentSlotMenu();},"Add, replace or remove the track instrument");
@@ -163,6 +195,7 @@ void replaceInstrument() {
     const auto revision=trackRevision;
     PopupMenu menu;
     menu.addItem(10,"Pocket Synth",true,isPocketSynth(laneTrack().sound));
+    menu.addItem(11,"Drum Rack",true,laneTrack().sound==Sound::drumRack);
     menu.addSeparator();
     menu.addItem(1,"Browse VST instruments");
     menu.addItem(2,"Open VST file...");
@@ -173,6 +206,7 @@ void replaceInstrument() {
         else if(id==2)chooseVst(target,1);
         else if(id==3)chooseSample(target);
         else if(id==10)installPocketSynth(target);
+        else if(id==11)installDrumRack(target);
     });
 }
 
@@ -369,6 +403,8 @@ void placeInspector() {
     const auto row=[&](int y,int height){return Rectangle<int>(columns.getX(),y,columns.getWidth(),height);};
     trackBadge.setBounds(row(7,22));
     auto title=row(31,25);
+    inspectorCopy.setBounds(title.removeFromRight(26));
+    inspectorCopy.setVisible(active);
     const int nameSize=std::min(title.getWidth()-26,
         GlyphArrangement::getStringWidthInt(inspectorTitle.getFont(),inspectorTitle.getText())+7);
     inspectorTitle.setBounds(title.removeFromLeft(nameSize));
@@ -474,7 +510,7 @@ void refreshInspector() {
         sourceName.setText(label,dontSendNotification);
         sourceTitle.setText(channel.sound==Sound::empty && patternData().recordings[track]?"Pattern audio":channel.sampleLane?(channel.sample && channel.sample->edit.loop?"Sample / Sustain":channel.gate?"Sample / Gate":"Sample / One-shot")
             :native?soundNames()[int(channel.sound)]:channel.sound==Sound::plug && !live?"Instrument / Unavailable":"Instrument",dontSendNotification);
-        sampleButton.setEnabled(channel.sampleLane || live || patternData().recordings[track] || channel.recordAudio);
+        sampleButton.setEnabled(channel.sound==Sound::drumRack || channel.sampleLane || live || patternData().recordings[track] || channel.recordAudio);
         patchButton.setEnabled(!trackIsLocked() && recLane!=track);
         patchButton.setButtonText(channel.sound==Sound::empty?"Add":"Load VST3");
         patchButton.setTooltip(channel.sound==Sound::empty?"Add instrument":"Replace or remove this instrument or sample");

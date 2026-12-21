@@ -117,28 +117,30 @@ private:
 class MoveMidiPanel final : public Component {
 public:
     MoveMidiPanel(StringArray patternNames,int activePattern,int activeTrack,bool selected,
-                  std::function<bool(int,int,bool)> move,std::function<StringArray(int)> listTracks)
+                  std::function<bool(int,int,bool,bool)> move,std::function<StringArray(int)> listTracks)
           : destinationTracks(std::move(listTracks)) {
         names[0].setText("Destination pattern",dontSendNotification);
         names[1].setText("Destination MIDI track",dontSendNotification);
         for(auto& label:names){label.setFont(ui::font(14));addAndMakeVisible(label);}
         for(int i=0;i<patternNames.size();++i)
-            if(i!=activePattern)pattern.addItem(patternNames[i],i+1);
+            pattern.addItem(patternNames[i],i+1);
         addAndMakeVisible(pattern);addAndMakeVisible(track);
         pattern.onChange=[this]{refreshTracks();};
-        pattern.setSelectedItemIndex(0,dontSendNotification);refreshTracks();
+        pattern.setSelectedId(activePattern+1,dontSendNotification);refreshTracks();
         track.setSelectedId(activeTrack+1,dontSendNotification);
         if(track.getSelectedId()==0)track.setSelectedItemIndex(0,dontSendNotification);
         selection.setButtonText("Move only selected notes");
         selection.setEnabled(selected);selection.setToggleState(selected,dontSendNotification);
-        addAndMakeVisible(selection);addAndMakeVisible(apply);
+        clone.setButtonText("Keep MIDI on the source track");
+        clone.onClick=[this]{apply.setButtonText(clone.getToggleState()?"Copy":"Move");};
+        addAndMakeVisible(clone);addAndMakeVisible(selection);addAndMakeVisible(apply);
         apply.getProperties().set("solid",true);
         apply.onClick=[this,move]{
             if(pattern.getSelectedId()>0 && track.getSelectedId()>0 &&
-               move(pattern.getSelectedId()-1,track.getSelectedId()-1,selection.getToggleState()))
+               move(pattern.getSelectedId()-1,track.getSelectedId()-1,selection.getToggleState(),clone.getToggleState()))
                 if(auto* dialog=findParentComponentOfClass<DialogWindow>())dialog->exitModalState(1);
         };
-        setSize(448,185);
+        setSize(448,218);
     }
     void resized() override {
         auto area=getLocalBounds().reduced(16);
@@ -146,13 +148,13 @@ public:
             auto row=area.removeFromTop(40).reduced(0,4);
             names[i].setBounds(row.removeFromLeft(153));(i==0?pattern:track).setBounds(row);
         }
-        selection.setBounds(area.removeFromTop(33));
+        selection.setBounds(area.removeFromTop(33));clone.setBounds(area.removeFromTop(33));
         apply.setBounds(area.removeFromBottom(32).removeFromRight(100));
     }
 private:
     ComboBox pattern,track;
     std::array<Label,2> names;
-    ToggleButton selection;
+    ToggleButton selection,clone;
     TextButton apply{"Move"};
     std::function<StringArray(int)> destinationTracks;
     void refreshTracks() {

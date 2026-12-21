@@ -9,6 +9,7 @@ class SampleDock final : public Component, public SettableTooltipClient {
     SampleEdit edit;
     TakeDisplay capture;
     TextButton source,play,stop,record,reverse,loop,mode,reset,zero;
+    ComboBox rootNote;
     struct ResettableSlider final : Slider {
         void mouseDown(const MouseEvent& event) override {
             if(!event.mods.isPopupMenu()){Slider::mouseDown(event);return;}
@@ -52,6 +53,8 @@ class SampleDock final : public Component, public SettableTooltipClient {
         for(Component* c:std::array<Component*,7>{&gain,&tune,&fade,&reverse,&loop,&reset,&zero})
             c->setEnabled(!busy && editable && sample!=nullptr);
         mode.setEnabled(!busy && editable && sample && !isTake);
+        rootNote.setEnabled(!busy && editable && sample && !isTake);
+        rootNote.setSelectedId(edit.rootNote+1,dontSendNotification);
         mode.setButtonText(isTake?"Clip":edit.loop?"Sustain":gate?"Gate":"One-shot");
         reverse.setToggleState(edit.reverse,dontSendNotification);
         loop.setToggleState(edit.loop,dontSendNotification);
@@ -104,6 +107,10 @@ public:
         control(gain,-60,12," dB",&SampleEdit::gain);
         control(tune,-24,24," st",&SampleEdit::tune);
         control(fade,0,500," ms",&SampleEdit::fade);
+        addAndMakeVisible(rootNote);
+        for(int note=0;note<128;++note)rootNote.addItem(noteName(note),note+1);
+        rootNote.setTooltip("Sample root note: this MIDI note plays at the original pitch");
+        rootNote.onChange=[this]{if(rootNote.getSelectedId()>0){edit.rootNote=rootNote.getSelectedId()-1;commit();}};
         setTooltip("Drag a range or either flag. Double-click for the full range. Right-click to audition here.");
     }
     void bind(std::shared_ptr<Sample> instrument,std::shared_ptr<Sample> take,bool selectTake,bool canEdit,bool recording,bool gated){
@@ -133,6 +140,7 @@ public:
             slider->setBounds(lower.removeFromLeft(getWidth()<690?78:94).reduced(1,1));
             lower.removeFromLeft(5);
         }
+        rootNote.setBounds(lower.removeFromLeft(std::min(65,lower.getWidth())).reduced(1));
         rangeLabel=lower;
         wave=area.reduced(2,3);
     }

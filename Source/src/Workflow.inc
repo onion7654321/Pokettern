@@ -1,5 +1,6 @@
 ComboBox takeBox;
-TextButton takeMove,showRollMenu,addMarkerButton,freezeBtn,quickExport,quickImport,notePreview;
+ToolButton showRollMenu;
+TextButton takeMove,addMarkerButton,freezeBtn,quickExport,quickImport,notePreview;
 ToolButton snapButton;
 bool keyFollowing=true;
 int recordQuantize=0,recordOffset=0;
@@ -88,7 +89,7 @@ void refreshTakes() {
     }else takeBox.setTextWhenNothingSelected("No MIDI ideas");
     const bool edit=enabled && !trackIsLocked() && recLane<0;
     takeBox.setEnabled(edit);
-    takeMove.setEnabled(edit && project.patterns.size()>1);
+    takeMove.setEnabled(edit && (project.patterns.size()>1 || project.count>1));
     for(auto* b:{&addPattern,&chainLeft,&chainRight})b->setEnabled(edit);
     chainDelete.setEnabled(edit && !patternData().takes[track].alternatives.empty());
     roll.frozen=patternData().frozenAudio[size_t(currentLane())]!=nullptr;
@@ -129,40 +130,40 @@ void createTake(bool copy) {
     });
 }
 void moveMidiDialog() {
-    if(!isMidiTakeTrack() || trackIsLocked() || project.patterns.size()<2)return;
+    if(!isMidiTakeTrack() || trackIsLocked() || (project.patterns.size()<2 && project.count<2))return;
     StringArray names;
     for(auto& p:project.patterns)names.add(p.name);
     const int sourcePattern=pattern,sourceTrack=track;
     const auto revision=trackRevision;
     const auto selection=roll.selectedNotes();
     showDialog("Move MIDI",std::make_unique<MoveMidiPanel>(names,pattern,track,!selection.empty(),
-        [this,sourcePattern,sourceTrack,revision,selection](int p,int t,bool selected){
+        [this,sourcePattern,sourceTrack,revision,selection](int p,int t,bool selected,bool clone){
             if(pattern!=sourcePattern || track!=sourceTrack || revision!=trackRevision)return false;
-            return moveMidiToPattern(p,t,selected?selection:std::set<size_t>{});
+            return moveMidiToPattern(p,t,selected?selection:std::set<size_t>{},clone);
         },[this](int p){
             StringArray result;
             for(int t=0;t<project.count;++t) {
                 const auto& lane=project.channels[size_t(t)];
-                result.add(lane.sampleLane || lane.locked || project.patterns[size_t(p)].frozenAudio[size_t(t)]
+                result.add((p==pattern && t==track) || lane.locked || project.patterns[size_t(p)].frozenAudio[size_t(t)]
                     ?String{}:lane.name);
             }
             return result;
         }));
 }
-bool moveMidiToPattern(int destination,int target,const std::set<size_t>& selected) {
-    if(recLane>=0 || !isMidiTakeTrack() || trackIsLocked() || destination==pattern
+bool moveMidiToPattern(int destination,int target,const std::set<size_t>& selected,bool clone) {
+    if(recLane>=0 || !isMidiTakeTrack() || trackIsLocked() || (destination==pattern && target==track)
        || !isPositiveAndBelow(destination,int(project.patterns.size())) || !isPositiveAndBelow(target,project.count))return false;
     auto& source=patternData();
     auto& next=project.patterns[size_t(destination)];
     const auto& channel=project.channels[size_t(target)];
-    if(channel.locked || channel.sampleLane || next.frozenAudio[size_t(target)])return false;
+    if(channel.locked || next.frozenAudio[size_t(target)])return false;
     auto take=source.currentTake(track);
     if(!selected.empty()){
         auto notes=std::move(take.notes);
         take.notes.clear();take.bends.clear();take.pan.clear();take.gain.clear();take.automation={};
         for(auto index:selected)if(index<notes.size())take.notes.push_back(notes[index]);
     }
-    const auto supportsTarget=[&](const FxParameterKey& key){return hasAutomationPlugin(channel,key.plugin);};
+    const auto supportsTarget=[&](const FxParameterKey& key){return hasAutomationPlugin(project.rackAt(destination,target),key.plugin);};
     std::erase_if(take.automation.fx,[&](const auto& item){return !supportsTarget(item.first);});
     if(take.notes.empty() && take.bends.empty() && take.pan.empty() && take.gain.empty() && take.automation.fx.empty()){
         setStatus("There is no MIDI to move.");return false;
@@ -180,11 +181,11 @@ bool moveMidiToPattern(int destination,int target,const std::set<size_t>& select
     if(targetHasData && !next.addTake(target,false)){
         setStatus("Destination has reached its take limit.");return false;
     }
-    if(selected.empty()){
+    if(!clone && selected.empty()){
         source.lanes[track].clear();source.bends[track].clear();source.pans[track].clear();source.gains[track].clear();
         source.automation[track].shapes={};
         std::erase_if(source.automation[track].fx,[&](const auto& item){return supportsTarget(item.first);});
-    }else{
+    }else if(!clone){
         auto& notes=source.lanes[track];
         for(auto it=selected.rbegin();it!=selected.rend();++it)if(*it<notes.size())notes.erase(notes.begin()+*it);
     }
@@ -192,7 +193,7 @@ bool moveMidiToPattern(int destination,int target,const std::set<size_t>& select
     next.pans[target]=std::move(take.pan);next.gains[target]=std::move(take.gain);
     next.automation[target]=std::move(take.automation);
     selectPattern(destination);selectTrack(target);updateTake();
-    setStatus("MIDI moved to "+next.name+" / "+channel.name);
+    setStatus(String(clone?"MIDI copied to ":"MIDI moved to ")+next.name+" / "+channel.name);
     return true;
 }
 
@@ -336,7 +337,14 @@ void collectProject() {
                 archive.addEntry(new MemoryInputStream(sample->source,false),0,
                     "Samples/"+String(index++).paddedLeft('0',3)+"-"+name,Time::getCurrentTime());
             };
-            for(int i=0;i<project.count;++i)add(project.channels[i].sample);
+            for(int i=0;i<project.count;++i){
+                add(project.channels[i].sample);
+                for(const auto& [key,sample]:project.channels[i].drumPads)add(sample);
+            }
+            for(const auto& idea:project.patterns)for(const auto& [lane,rack]:idea.racks){
+                add(rack.sample);
+                for(const auto& [key,sample]:rack.drumPads)add(sample);
+            }
             for(const auto& idea:project.patterns)for(int i=0;i<project.count;++i){add(idea.recordings[i]);add(idea.frozenAudio[i]);for(const auto& take:idea.audioTakes[i])add(take);}
             TemporaryFile result(target.withFileExtension("zip"));
             bool success=false;
@@ -345,6 +353,33 @@ void collectProject() {
         });
 }
 
+void persistentScaleMenu() {
+    class ScalePanel final : public Component {
+    public:
+        ComboBox tonic,mode;
+        ScalePanel(){
+            tonic.addItemList(pitchNames(),1);mode.addItemList(scaleNames(),1);
+            tonic.setTitle("Root key");mode.setTitle("Scale mode");
+            addAndMakeVisible(tonic);addAndMakeVisible(mode);setSize(230,86);
+        }
+        void resized() override {
+            auto area=getLocalBounds().reduced(8);
+            tonic.setBounds(area.removeFromTop(29));area.removeFromTop(5);mode.setBounds(area.removeFromTop(29));
+        }
+    };
+    auto panel=std::make_unique<ScalePanel>();
+    panel->setLookAndFeel(&theme);
+    panel->tonic.setSelectedId((highlightRoot<0?patternData().tonic:highlightRoot)+1,dontSendNotification);
+    panel->mode.setSelectedId((highlightRoot<0?patternData().mode:highlightScale)+1,dontSendNotification);
+    const auto select=[self=Component::SafePointer<Workstation>(this),controls=panel.get()]{
+        if(!self)return;
+        self->highlightRoot=controls->tonic.getSelectedId()-1;
+        self->highlightScale=controls->mode.getSelectedId()-1;
+        self->roll.highlight=true;self->refreshRoll();
+    };
+    panel->tonic.onChange=select;panel->mode.onChange=select;
+    CallOutBox::launchAsynchronously(std::move(panel),showRollMenu.getBounds(),this);
+}
 void prepareWorkflow() {
     matrix.seek=[this](int p,int tick){
         if(recLane>=0 || (engine.playing() && !seekWhilePlaying))return;
@@ -362,6 +397,7 @@ void prepareWorkflow() {
         if(recLane>=0)return;
         patternData().loop=loop;patternData().rollLoopEnabled=true;markDirty();applyLoop();
     };
+    roll.selectMenu=[this](int tick,Point<int> at){selectNotesMenu(tick,at);};
     roll.editStarted=[this]{editDomain=0;loopFocus=false;closePianoGenerator();};
     menu(*this,takeBox,{},[this](int i){if(i>0)selectTake(i-1);},"Ideas for this track in this pattern");
     button(*this,takeMove,"Move MIDI...",[this]{moveMidiDialog();},"Choose a destination pattern and MIDI track");
@@ -394,6 +430,7 @@ void prepareWorkflow() {
             refreshTakes();roll.repaint();
         });
     },"Show key names, scale highlighting or folded notes");
+    showRollMenu.menuAction=[this]{persistentScaleMenu();};
     button(*this,notePreview,"Keyboard preview",[this]{
         roll.notePreviewEnabled=!roll.notePreviewEnabled;
         if(!roll.notePreviewEnabled)roll.stopAudition();
