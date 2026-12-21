@@ -24,7 +24,7 @@ int Roll::keyboardWidth() const {
     return drumPads?jlimit(minDrumLabelWidth,limit,drumLabelWidth)+28:keys;
 }
 Rectangle<int> Roll::drumLabelGrip() const {
-    return drumPads?Rectangle<int>{keyboardWidth()-5,ruler,5,grid().getHeight()}:Rectangle<int>{};
+    return drumPads?Rectangle<int>{keyboardWidth()-30,ruler,5,grid().getHeight()}:Rectangle<int>{};
 }
 void Roll::resizeDrumLabels(int width) {
     const int limit=jlimit(minDrumLabelWidth,maxDrumLabelWidth,getWidth()/3);
@@ -767,7 +767,7 @@ void Roll::updateCursor(Point<int> pos,const ModifierKeys& mods,int activeNote) 
         else setMouseCursor(parameterCursor(parameterTool==ParameterTool::erase));
         return;
     }
-    if(drumLabelGrip().contains(pos)){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
+    if(mode==Mode::resizeDrumLabels || drumLabelGrip().contains(pos)){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
     if(zoomGrip(true).contains(pos)){setMouseCursor(MouseCursor::UpDownResizeCursor);return;}
     if(zoomGrip(false).contains(pos)){setMouseCursor(MouseCursor::LeftRightResizeCursor);return;}
     const auto loopGrip=loopHandleFor(pos);
@@ -1092,9 +1092,7 @@ void Roll::mouseDrag(const MouseEvent& e) {
         if(loopEdited && range.valid() && range!=pattern->loop)loopEdited(range);
         return;
     }
-    if(mode==Mode::resizeDrumLabels){
-        if(keyboardResizeFinished)keyboardResizeFinished();
-    }else if(mode==Mode::marker && dragMarker){
+    if(mode==Mode::marker && dragMarker){
         const float x=xAt(dragMarker->tick)+e.x-start.x;
         markerDraftTick=std::min(length()-1,loopTickAt(x,snapEnabled && !e.mods.isAltDown()));
         repaint();
