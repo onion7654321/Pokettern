@@ -12,7 +12,8 @@ void* installMacKeys(void* owner,MacKeyHandler handle) {
             const bool command=(flags&NSEventModifierFlagCommand)!=0;
             const bool control=(flags&NSEventModifierFlagControl)!=0;
             const bool shift=(flags&NSEventModifierFlagShift)!=0;
-            if(event.keyCode==14 && option && !command && !control && !shift)
+            const bool keyE=event.keyCode==14 || [event.charactersIgnoringModifiers.lowercaseString isEqualToString:@"e"];
+            if(keyE && option && !command && !control && !shift)
                 return handle(owner,'E',false,false,event.isARepeat)?nil:event;
             if(event.keyCode!=49 || option)return event;
             NSResponder* focus=event.window.firstResponder;

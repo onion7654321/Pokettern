@@ -374,14 +374,22 @@ void Roll::paint(Graphics& g) {
         const bool preview=std::find(previewKeys.begin(),previewKeys.end(),key)!=previewKeys.end();
         const auto keyColour=preview?rollColour:Colour(rootRow?(black?0xff7256a9:0xffcbb7f5)
             :black?0xff272a34:0xffe4e6eb);
-        g.setColour(guide==key?keyColour.contrasting(.09f):keyColour);
-        g.fillRoundedRectangle(8.f,float(y),float(keys-11),float(std::max(1,h-1)),2.f);
-        const auto pad=drumPads?drumPads->find(key):std::map<int,std::shared_ptr<Sample>>::const_iterator{};
-        const bool hasPad=drumPads && pad!=drumPads->end();
-        if(hasPad || showNames || folded || key%12==0 || rootRow || guide==key) {
-            g.setFont(font(11.f,true));
-            g.setColour(black && !preview?Colours::white:Colour(0xff27272c));
-            g.drawText(hasPad?pad->second->name:noteName(key),10,y,keys-16,h,Justification::centredRight,true);
+        const auto colour=guide==key?keyColour.contrasting(.09f):keyColour;
+        if(drumPads){
+            const auto pad=drumPads->find(key);
+            g.setColour(colour);g.fillRoundedRectangle(float(keys-23),float(y),20.f,float(std::max(1,h-1)),2.f);
+            if(pad!=drumPads->end()){
+                g.setColour(panel);g.fillRect(0,y,keys-26,std::max(1,h-1));
+                g.setColour(text);g.setFont(font(10.5f,true));
+                g.drawText(pad->second->name,3,y,keys-29,h,Justification::centredLeft,true);
+            }
+        }else{
+            g.setColour(colour);g.fillRoundedRectangle(8.f,float(y),float(keys-11),float(std::max(1,h-1)),2.f);
+            if(showNames || folded || key%12==0 || rootRow || guide==key){
+                g.setFont(font(11.f,true));
+                g.setColour(black && !preview?Colours::white:Colour(0xff27272c));
+                g.drawText(noteName(key),10,y,keys-16,h,Justification::centredRight,true);
+            }
         }
     }
     g.setColour(ui::surface(0xff24262a));g.fillRect(parameterBounds());
@@ -741,6 +749,8 @@ void Roll::mouseMove(const MouseEvent& e) {
         const auto& note=notes()[size_t(hit)];
         hint=noteName(note.key)+"  /  Velocity "+String(note.velocity);
     }
+    if(drumPads && pos.x<keys && pos.y>=ruler && pos.y<grid().getBottom())
+        if(auto it=drumPads->find(keyAt(pos.y));it!=drumPads->end())hint=it->second->name;
     if(hint.isNotEmpty() && hint!=hoverHint && onHint){hoverHint=hint;onHint(hint);}
     else if(hint.isEmpty() && hit<0)hoverHint.clear();
     hoverNote=hit;

@@ -265,6 +265,8 @@ static void writeSampleEdit(XmlElement& node,const Sample& sample) {
     e->setAttribute("start",p.start);e->setAttribute("end",p.end);
     e->setAttribute("gain",p.gain);e->setAttribute("tune",p.tune);e->setAttribute("fade",p.fade);
     e->setAttribute("root",p.rootNote);
+    if(p.pan!=0)e->setAttribute("pan",p.pan);
+    if(p.mono)e->setAttribute("mono",true);
     e->setAttribute("reverse",p.reverse);e->setAttribute("loop",p.loop);
 }
 static void readSampleEdit(const XmlElement& node,const std::shared_ptr<Sample>& sample) {
@@ -275,6 +277,7 @@ static void readSampleEdit(const XmlElement& node,const std::shared_ptr<Sample>&
         p.gain=float(e->getDoubleAttribute("gain"));p.tune=float(e->getDoubleAttribute("tune"));
         p.fade=float(e->getDoubleAttribute("fade"));
         p.rootNote=e->getIntAttribute("root",60);
+        p.pan=float(e->getDoubleAttribute("pan",0));p.mono=e->getBoolAttribute("mono");
         p.reverse=e->getBoolAttribute("reverse");p.loop=e->getBoolAttribute("loop");
         p.clamp(sample->audio.getNumSamples());
     }
@@ -462,6 +465,12 @@ bool writeProject(const Project& p, const File& file) {
     root.setAttribute("loopFrom",p.playlistLoop.start);root.setAttribute("loopTo",p.playlistLoop.end);
     ZipFile::Builder zip;
     root.setAttribute("rackPattern",p.rackPattern);
+    std::map<const Sample::Data*,String> sampleEntries;
+    const auto sampleEntry=[&](const Sample& sample){
+        const auto [it,added]=sampleEntries.try_emplace(sample.data.get(),"audio-"+String(sampleEntries.size()+1));
+        if(added)zip.addEntry(new MemoryInputStream(sample.source,false),0,it->second,Time::getCurrentTime());
+        return it->second;
+    };
     const auto writeTrack=[&](XmlElement* c,const Track& t,const String& key){
         c->setAttribute("group",t.group);c->setAttribute("rowHeight",t.rowHeight);c->setAttribute("compact",t.compact);
         c->setAttribute("instrumentAutomationId",t.instrumentAutomationId);
@@ -483,15 +492,13 @@ bool writeProject(const Project& p, const File& file) {
         saveMix(*c, t.mix);
         for(int id:t.insertOrder)c->createNewChildElement("insertOrder")->setAttribute("slot",id);
         if (t.sample) {
-            const String entry = "sample-" + key;
-            zip.addEntry(new MemoryInputStream(t.sample->source, false), 0, entry, Time::getCurrentTime());
+            const auto entry=sampleEntry(*t.sample);
             writeSampleEdit(*c,*t.sample);
             c->setAttribute("sample", entry); c->setAttribute("sampleName", t.sample->name);
         }
         for(const auto& [note,asset]:t.drumPads)if(asset){
             auto& pad=*c->createNewChildElement("pad");
-            const auto entry="pad-"+key+"-"+String(note);
-            zip.addEntry(new MemoryInputStream(asset->source,false),0,entry,Time::getCurrentTime());
+            const auto entry=sampleEntry(*asset);
             pad.setAttribute("key",note);pad.setAttribute("sample",entry);pad.setAttribute("name",asset->name);
             writeSampleEdit(pad,*asset);
         }
@@ -576,8 +583,7 @@ bool writeProject(const Project& p, const File& file) {
                 auto ptr=frozen?pattern.frozenAudio[i]:pattern.recordings[i];
                 if(!ptr)continue;
                 auto key=frozen?"frozen":"recorded";
-                auto entry=String(key)+"-"+String(int(&pattern-p.patterns.data()))+"-"+String(i);
-                zip.addEntry(new MemoryInputStream(ptr->source,false),0,entry,Time::getCurrentTime());
+                const auto entry=sampleEntry(*ptr);
                 if(!frozen)writeSampleEdit(*lane,*ptr);
                 lane->setAttribute(key,entry);
                 lane->setAttribute(String(key)+"Name",ptr->name);
@@ -590,8 +596,7 @@ bool writeProject(const Project& p, const File& file) {
                 if(take==pattern.recordings[i]){
                     item->setAttribute("usesComp",true);
                 }else{
-                    const auto entry="take-audio-"+String(int(&pattern-p.patterns.data()))+"-"+String(i)+"-"+String(int(t));
-                    zip.addEntry(new MemoryInputStream(take->source,false),0,entry,Time::getCurrentTime());
+                    const auto entry=sampleEntry(*take);
                     item->setAttribute("asset",entry);
                     writeSampleEdit(*item,*take);
                 }
@@ -621,6 +626,18 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
         const auto* entry = zip.getEntry(index);
         if (!entry || entry->uncompressedSize <= 0 || entry->uncompressedSize > maxSize) return {};
         return std::unique_ptr<InputStream>(zip.createStreamForEntry(index));
+    };
+    std::map<String,std::weak_ptr<Sample>> sampleCache;
+    const auto loadSample=[&](const String& entry,const String& title)->std::shared_ptr<Sample>{
+        if(entry.isEmpty())return {};
+        if(const auto it=sampleCache.find(entry);it!=sampleCache.end())if(auto cached=it->second.lock()){
+            auto clone=cached->edited({});clone->name=title;
+            return clone;
+        }
+        auto stream=openEntry(entry,maxSampleBytes);
+        auto sample=stream?decodeSample(*stream,title):nullptr;
+        if(sample)sampleCache[entry]=sample;
+        return sample;
     };
     auto input = openEntry("project.xml", 32 * 1024 * 1024);
     if (!input) return {};
@@ -711,16 +728,14 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
             t.plugin={};t.state.reset();
         }
         if(t.sampleLane && t.sound!=Sound::sample)t.sound=Sound::sample;
-        if (auto wave = openEntry(c->getStringAttribute("sample"), maxSampleBytes))
-            t.sample = decodeSample(*wave, c->getStringAttribute("sampleName"));
+        t.sample=loadSample(c->getStringAttribute("sample"),c->getStringAttribute("sampleName"));
         readSampleEdit(*c,t.sample);
         for(auto* pad:c->getChildWithTagNameIterator("pad")){
             const int key=pad->getIntAttribute("key",-1);
             if(!isPositiveAndBelow(key,128) || t.drumPads.contains(key))continue;
-            if(auto input=openEntry(pad->getStringAttribute("sample"),maxSampleBytes))
-                if(auto asset=decodeSample(*input,pad->getStringAttribute("name"))){
-                    readSampleEdit(*pad,asset);t.drumPads.emplace(key,std::move(asset));
-                }
+            if(auto asset=loadSample(pad->getStringAttribute("sample"),pad->getStringAttribute("name"))){
+                readSampleEdit(*pad,asset);t.drumPads.emplace(key,std::move(asset));
+            }
         }
         if(c->hasAttribute("sample") && !t.sample)warnings << t.name << ": sample unavailable.\n";
     };
@@ -792,22 +807,18 @@ std::unique_ptr<Project> readProject(const File& file, String& warnings) {
             takes.selected=jlimit(0,(int)takes.alternatives.size(),lane->getIntAttribute("selectedTake"));
             for(bool frozen:{false,true}){
                 auto key=frozen?"frozen":"recorded";
-                if(auto input=openEntry(lane->getStringAttribute(key),maxSampleBytes)){
-                    auto& destination=frozen?pattern.frozenAudio[i]:pattern.recordings[i];
-                    destination=decodeSample(*input,lane->getStringAttribute(String(key)+"Name",key));
-                    if(!frozen)readSampleEdit(*lane,destination);
-                }
+                auto& destination=frozen?pattern.frozenAudio[i]:pattern.recordings[i];
+                destination=loadSample(lane->getStringAttribute(key),lane->getStringAttribute(String(key)+"Name",key));
+                if(!frozen)readSampleEdit(*lane,destination);
             }
             for(auto* item:lane->getChildWithTagNameIterator("audioTake")){
                 auto& takes=pattern.audioTakes[i];
                 if(takes.size()>=Pattern::maxAudioTakes)break;
                 if(item->getBoolAttribute("usesComp")){
                     if(pattern.recordings[i])takes.push_back(pattern.recordings[i]);
-                }else if(auto input=openEntry(item->getStringAttribute("asset"),maxSampleBytes)){
-                    if(auto take=decodeSample(*input,item->getStringAttribute("name","Audio take"))){
-                        readSampleEdit(*item,take);
-                        takes.push_back(std::move(take));
-                    }
+                }else if(auto take=loadSample(item->getStringAttribute("asset"),item->getStringAttribute("name","Audio take"))){
+                    readSampleEdit(*item,take);
+                    takes.push_back(std::move(take));
                 }
             }
             if(pattern.audioTakes[i].empty() && pattern.recordings[i])

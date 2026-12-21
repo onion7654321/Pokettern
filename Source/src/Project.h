@@ -114,6 +114,26 @@ inline void copyRack(Track& to,const Track& from){
     to.instrumentAutomationId=from.instrumentAutomationId;to.instrumentBypassed=from.instrumentBypassed;
     to.sends=from.sends;to.generators=from.generators;
 }
+inline void swapRack(Track& a,Track& b){
+    using std::swap;
+    swap(a.sound,b.sound);swap(a.sampleLane,b.sampleLane);swap(a.sample,b.sample);
+    swap(a.drumPads,b.drumPads);swap(a.gate,b.gate);swap(a.synth,b.synth);swap(a.mix,b.mix);
+    swap(a.plugin,b.plugin);swap(a.state,b.state);swap(a.externalEffects,b.externalEffects);swap(a.insertOrder,b.insertOrder);
+    swap(a.instrumentAutomationId,b.instrumentAutomationId);swap(a.instrumentBypassed,b.instrumentBypassed);
+    swap(a.sends,b.sends);swap(a.generators,b.generators);
+}
+inline bool sameHostedPlugins(const Track& a,const Track& b){
+    if((a.sound==Sound::plug)!=(b.sound==Sound::plug))return false;
+    if(a.sound==Sound::plug && (a.plugin.createIdentifierString()!=b.plugin.createIdentifierString() ||
+       a.instrumentAutomationId!=b.instrumentAutomationId || a.state!=b.state))return false;
+    if(a.externalEffects.size()!=b.externalEffects.size())return false;
+    for(size_t i=0;i<a.externalEffects.size();++i){
+        const auto& x=a.externalEffects[i];const auto& y=b.externalEffects[i];
+        if(x.description.createIdentifierString()!=y.description.createIdentifierString() ||
+           x.automationId!=y.automationId || x.state!=y.state)return false;
+    }
+    return true;
+}
 inline bool sameRack(const Track& a,const Track& b){
     const auto sameSample=[](const auto& x,const auto& y){
         return x==y || (x && y && x->edit==y->edit && x->source==y->source);
@@ -456,9 +476,20 @@ struct Project {
     }
     void activatePatternRack(int active){
         if(rackPattern==active)return;
-        if(rackPattern>=0)
-            for(int lane=0;lane<count;++lane)copyRack(patterns[rackPattern].racks[lane],channels[lane]);
-        for(int lane=0;lane<count;++lane)copyRack(channels[lane],storedRack(active,lane));
+        if(rackPattern>=0){
+            for(int lane=0;lane<count;++lane){
+                Track& outgoing=patterns[rackPattern].racks[lane];
+                swapRack(outgoing,channels[lane]);
+            }
+        }
+        auto& incoming=patterns[active].racks;
+        for(int lane=0;lane<count;++lane){
+            if(auto it=incoming.find(lane);it!=incoming.end())swapRack(channels[lane],it->second);
+            else{
+                Track empty;empty.sound=Sound::empty;
+                swapRack(channels[lane],empty);
+            }
+        }
         patterns[active].racks.clear();
         rackPattern=active;
     }

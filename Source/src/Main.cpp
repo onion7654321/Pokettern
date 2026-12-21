@@ -1202,9 +1202,9 @@ private:
     #include "PianoGenerator.inc"
     void transport() {
         button(*this,fileButton,"File",[this]{projectMenu();},"New, open, save as and demo");
-        button(*this,saveButton,"Save",[this]{saveProject(false);},"Save project (Ctrl+S)");
-        button(*this,undoButton,"Undo",[this]{undo(false);},"Undo note edit (Ctrl+Z)");
-        button(*this,redoButton,"Redo",[this]{undo(true);},"Redo note edit (Ctrl+Shift+Z)");
+        button(*this,saveButton,"Save",[this]{saveProject(false);},"Save project ("+KeyPress('S',ModifierKeys::commandModifier,0).getTextDescription()+")");
+        button(*this,undoButton,"Undo",[this]{undo(false);},"Undo edit ("+KeyPress('Z',ModifierKeys::commandModifier,0).getTextDescription()+")");
+        button(*this,redoButton,"Redo",[this]{undo(true);},"Redo edit ("+KeyPress('Z',ModifierKeys::commandModifier|ModifierKeys::shiftModifier,0).getTextDescription()+")");
         button(*this,playButton,"Play",[this]{togglePlay();},"Start or stop playback (Space)");
         button(*this,stopButton,"Stop",[this]{if(recLane>=0)finishRecording();engine.stop();if(stopReturnsToMarker)engine.seek(marker);else marker=0;},"Stop playback");
         button(*this,modeButton,"Pattern",[this]{
@@ -1346,6 +1346,7 @@ private:
         if (engine.playing()) engine.pause();
         else if (!engine.devices.getCurrentAudioDevice()) { setStatus("Choose an output in Settings > Audio."); }
         else {
+            ensurePatternPlugins();
             if(generatorPlayback)syncGeneratorPlayback();
             engine.play();
         }
@@ -1467,11 +1468,12 @@ private:
         if(recLane>=0)finishRecording();
         engine.stop();song=false;marker=0;
         switchPatternRack(i);pattern=i;
-        refreshChain();roll.deselect();
+        chainLeft.setEnabled(pattern>0);chainRight.setEnabled(pattern+1<int(project.patterns.size()));
+        roll.deselect();
         engine.sync(project,pattern,false,true);
         patternBox.setSelectedId(pattern+1,dontSendNotification);
         refreshLengthButton();
-        refreshRoll(false);refreshTakes();applyLoop();updatePositionDisplay();
+        refreshRoll(false);refreshInspector();refreshTakes();applyLoop();updatePositionDisplay();
         if(!matrixShown){
             roll.grabKeyboardFocus();
         }
@@ -1487,6 +1489,7 @@ private:
     }
     void showMatrix(bool show) {
         if(show)closePianoGenerator();
+        else ensurePatternPlugins();
         roll.stopAudition();
         loopFocus=false;matrixShown=show;matrixView.setVisible(show);roll.setVisible(!show);
         patternButton.setToggleState(show,dontSendNotification);rollButton.setToggleState(!show,dontSendNotification);
@@ -1556,24 +1559,35 @@ private:
         setStatus("Song Chain needs matching racks. Freeze tracks with different instruments or effects first.");
         return false;
     }
-    void unloadPatternRack(){
-        pluginWindows.clear();pocketSynth.reset();synthEditorLane=-1;
-        closeDrumRack();releaseTypingNotes();
-        for(int i=0;i<project.count;++i){engine.removePlugin(i);engine.clearEffects(i);}
-        ++trackRevision;dockLane=-1;
-    }
-    void loadPatternRack(){
+    TrackMask pendingPatternPlugins=0;
+    void ensurePatternPlugins(int lane=-1){
+        const auto need=lane>=0?pendingPatternPlugins&(TrackMask{1}<<lane):pendingPatternPlugins;
+        if(!need)return;
+        pendingPatternPlugins&=~need;
         String warnings;
-        for(int i=0;i<project.count;++i)restoreTrackPlugins(i,warnings);
+        for(int i=0;i<project.count;++i)if(need&(TrackMask{1}<<i))restoreTrackPlugins(i,warnings);
         if(warnings.isNotEmpty())setStatus(warnings.upToFirstOccurrenceOf("\n",false,false));
     }
     void switchPatternRack(int next){
         if(next==project.rackPattern)return;
         if(project.rackPattern<0){project.enablePatternRacks(pattern);if(next==pattern)return;}
         engine.snapshotPlugins(project);
-        unloadPatternRack();
+        TrackMask changedRacks=0;
+        for(int i=0;i<project.count;++i)
+            if(!sameHostedPlugins(project.channels[i],project.rackAt(next,i)))changedRacks|=TrackMask{1}<<i;
+        std::erase_if(pluginWindows,[changedRacks](const auto& entry){
+            return (changedRacks&(TrackMask{1}<<entry.first.first))!=0;
+        });
+        pocketSynth.reset();synthEditorLane=-1;closeDrumRack();releaseTypingNotes();
+        for(int i=0;i<project.count;++i)if(changedRacks&(TrackMask{1}<<i)){
+            engine.removePlugin(i);engine.clearEffects(i);
+            const auto& nextRack=project.rackAt(next,i);
+            if(nextRack.sound==Sound::plug || !nextRack.externalEffects.empty())pendingPatternPlugins|=TrackMask{1}<<i;
+            else pendingPatternPlugins&=~(TrackMask{1}<<i);
+        }
+        ++trackRevision;dockLane=-1;
         project.activatePatternRack(next);
-        loadPatternRack();
+        if(!matrixShown)ensurePatternPlugins();
     }
     void newPattern(bool clone) {
         if(recLane>=0)finishRecording();
@@ -1779,6 +1793,7 @@ private:
     }
     void runConsolidation() {
         if(recLane>=0)finishRecording();
+        ensurePatternPlugins();
         auto copy=project;
         auto& idea=copy.patterns[size_t(pattern)];
         if(idea.deactivated){setStatus("Activate the pattern before consolidating it.");return;}
@@ -2035,13 +2050,6 @@ private:
             rollTrackBox.setText(lane.name,dontSendNotification);
         }
         changed();refreshInspector();
-        if (patternData().lanes[size_t(t)].empty() && engine.browserProgress.load()<0) {
-            engine.preview(t,60,92,true);
-            const auto delay=lane.gate?450:120;
-            Timer::callAfterDelay(delay,[self=Component::SafePointer<Workstation>(this),t] {
-                if(self) self->engine.preview(t,60,0,false);
-            });
-        }
         setStatus(file.getFileName()+" loaded");
         return true;
     }
@@ -2087,6 +2095,7 @@ private:
         t.sound=desired;t.sampleLane=desired==Sound::sample;resetSampleDock();changed();refreshTakes();refreshInspector();
     }
     void detachPlug(int t) {
+        ensurePatternPlugins(t);
         pluginWindows.erase({t,-1});
         if(engine.instance(t)) engine.snapshotPlugins(project);
         engine.removePlugin(t);
@@ -2204,6 +2213,7 @@ private:
         },[this](const String& status){setStatus(status);});
     }
     bool loadDescription(PluginDescription desc,int t,const MemoryBlock& state) {
+        if(isPositiveAndBelow(t,project.count))ensurePatternPlugins(t);
         if(!isPositiveAndBelow(t,project.count))return false;
         auto& target=project.channels[size_t(t)];
         if(target.locked || patternData().frozenAudio[size_t(t)]){
@@ -2263,6 +2273,7 @@ private:
             if(window.get()!=except && !window->pinned())window->hideEditor();
     }
     void showPlugin(int t,int insert=-1) {
+        if(isPositiveAndBelow(t,project.count))ensurePatternPlugins(t);
         if(!isPositiveAndBelow(t,project.count))return;
         const std::pair<int,int> slot{t,insert};
         if(const auto found=pluginWindows.find(slot);found!=pluginWindows.end()){
@@ -2342,7 +2353,7 @@ private:
             auto asset=input?decodeSample(*input,f.getFileName()):nullptr;
             if(!asset){safe->setStatus("Unable to read "+f.getFileName());return;}
             safe->project.channels[lane].drumPads[key]=std::move(asset);
-            safe->changed();safe->roll.repaint();if(safe->drumRackPanel)safe->drumRackPanel->repaint();
+            safe->changed();safe->roll.repaint();if(safe->drumRackPanel)safe->drumRackPanel->refresh();
         };
         window->dismiss=[safe]{MessageManager::callAsync([safe]{if(safe)safe->closeDrumRack();});};
         window->name=[safe,lane,valid](int key)->String{
@@ -2350,6 +2361,20 @@ private:
             const auto& pads=safe->project.channels[lane].drumPads;
             if(auto it=pads.find(key);it!=pads.end())return it->second->name;
             return {};
+        };
+        window->settings=[safe,lane,valid](int key)->std::optional<SampleEdit>{
+            if(!valid())return {};
+            const auto& pads=safe->project.channels[lane].drumPads;
+            const auto it=pads.find(key);
+            return it!=pads.end()?std::optional<SampleEdit>(it->second->edit):std::nullopt;
+        };
+        window->editable=[safe,valid]{return valid() && safe->recLane<0 && !safe->trackIsLocked();};
+        window->change=[safe,lane,valid](int key,SampleEdit edit){
+            if(!valid() || safe->recLane>=0 || safe->trackIsLocked())return;
+            auto& pads=safe->project.channels[lane].drumPads;
+            if(auto it=pads.find(key);it!=pads.end() && it->second->edit!=edit){
+                it->second=it->second->edited(edit);safe->changed();
+            }
         };
         window->listen=[safe,lane,valid](int key){if(valid())safe->engine.preview(lane,key,108,true);};
         window->load=load;
@@ -2359,10 +2384,10 @@ private:
         };
         window->clear=[safe,lane,valid](int key){
             if(!valid() || safe->recLane>=0 || safe->trackIsLocked())return;
-            safe->project.channels[lane].drumPads.erase(key);safe->changed();safe->roll.repaint();safe->drumRackPanel->repaint();
+            safe->project.channels[lane].drumPads.erase(key);safe->changed();safe->roll.repaint();safe->drumRackPanel->refresh();
         };
         drumRackPanel=std::move(window);
-        addAndMakeVisible(*drumRackPanel);
+        addAndMakeVisible(*drumRackPanel);drumRackPanel->refresh();
         drumRackPanel->setCentrePosition(getLocalBounds().getCentre());
         drumRackPanel->toFront(true);
     }
@@ -2438,7 +2463,7 @@ private:
         for(int i=0;i<int(lane.externalEffects.size());++i){
             auto& effect=lane.externalEffects[size_t(i)];
             if(effect.automationId.isEmpty())effect.automationId=Uuid().toString();
-            if(!loadPluginGuarded(t,effect.description,effect.state,error,i,effect.automationId))
+            if(!loadPluginGuarded(t,effect.description,effect.state,error,i,effect.automationId,effect.bypassed))
                 warnings<<lane.name+": "+effect.description.name+" unavailable.\n";
         }
     }
@@ -2669,6 +2694,7 @@ private:
         for(int i=0;i<tracks;++i){engine.removePlugin(i);engine.clearEffects(i);}
         releaseTypingNotes();
         ++trackRevision;dockLane=-1;poolQueued=false;engine.previewSample({});
+        pendingPatternPlugins=0;
         project=std::move(p); projectPath=target;recoveredFrom=File{};sessionOpened=true;
         currentRecoveryId=Uuid().toString();hasNewRecordings=false;
         matrix.resetZoom();marker=0;

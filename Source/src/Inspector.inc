@@ -73,6 +73,7 @@ void inspectorCopyMenu() {
         const auto& copy=*inspectorTrackClipboard;
         engine.stop();closeDrumRack();pocketSynth.reset();synthEditorLane=-1;
         std::erase_if(pluginWindows,[lane](const auto& item){return item.first.first==lane;});
+        pendingPatternPlugins&=~(TrackMask{1}<<lane);
         engine.removePlugin(lane);engine.clearEffects(lane);
         auto& next=laneTrack();
         copyRack(next,copy);
@@ -510,7 +511,7 @@ void refreshInspector() {
         sourceName.setText(label,dontSendNotification);
         sourceTitle.setText(channel.sound==Sound::empty && patternData().recordings[track]?"Pattern audio":channel.sampleLane?(channel.sample && channel.sample->edit.loop?"Sample / Sustain":channel.gate?"Sample / Gate":"Sample / One-shot")
             :native?soundNames()[int(channel.sound)]:channel.sound==Sound::plug && !live?"Instrument / Unavailable":"Instrument",dontSendNotification);
-        sampleButton.setEnabled(channel.sound==Sound::drumRack || channel.sampleLane || live || patternData().recordings[track] || channel.recordAudio);
+        sampleButton.setEnabled(channel.sound==Sound::plug || channel.sound==Sound::drumRack || channel.sampleLane || live || patternData().recordings[track] || channel.recordAudio);
         patchButton.setEnabled(!trackIsLocked() && recLane!=track);
         patchButton.setButtonText(channel.sound==Sound::empty?"Add":"Load VST3");
         patchButton.setTooltip(channel.sound==Sound::empty?"Add instrument":"Replace or remove this instrument or sample");

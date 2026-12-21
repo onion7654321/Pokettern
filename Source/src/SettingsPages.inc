@@ -576,13 +576,13 @@ void openStartupChoice() {
     if(prefs.startup==0 && !recent.isEmpty() && File(recent[0]).existsAsFile())openProject(File(recent[0]));
     else if(prefs.startup==2)chooseOpen();
 }
-bool loadPluginGuarded(int lane,const PluginDescription& desc,const MemoryBlock& state,String& issue,int insert=-1,const String& automationId={}) {
+bool loadPluginGuarded(int lane,const PluginDescription& desc,const MemoryBlock& state,String& issue,int insert=-1,const String& automationId={},bool bypassed=false) {
     const auto path=desc.fileOrIdentifier;
     if(blockedPlugins.contains(path)){issue="Plug-in is blocked. Open Settings > VST to unblock it.";return false;}
     const auto guard=prefsFile().getSiblingFile("vst-loading.txt");
     if(prefs.blockFailed){guard.getParentDirectory().createDirectory();guard.replaceWithText(path);}
     const bool loaded=insert<0?engine.loadPlugin(lane,desc,state,issue,automationId):
-        engine.loadEffect(lane,insert,{desc,state,false,automationId},issue);
+        engine.loadEffect(lane,insert,{desc,state,bypassed,automationId},issue);
     if(prefs.blockFailed)guard.deleteFile();
     if(!loaded){
         logDiagnostic("VST3 "+desc.name+": "+issue);

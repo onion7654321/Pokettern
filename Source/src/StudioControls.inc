@@ -52,7 +52,7 @@ void removeTrack(int index,bool removeSelection=true) {
             if (recLane>=0) finishRecording();
             releaseTypingNotes();
             engine.stop();
-            pluginWindows.clear();
+            ensurePatternPlugins();pluginWindows.clear();
             ++trackRevision;
             history.clear(); future.clear();
             roll.view(nullptr,currentLane(),patternData().tonic,patternData().mode);
@@ -141,7 +141,7 @@ void reorderTracks(int lane,int group,int at,int parent) {
         releaseTypingNotes();
         roll.stopAudition();closePianoGenerator();
         engine.stop();
-        pluginWindows.clear();
+        ensurePatternPlugins();pluginWindows.clear();
         ++trackRevision;
         std::vector<int> running(size_t(project.count));
         std::iota(running.begin(),running.end(),0);
@@ -465,7 +465,7 @@ void initStudio(){
         m.addItem(3,"Open Demo");m.addItem(4,"About Pocket Pattern");
         popup(m,helpMenu,[this](int id){
             if(id==3)openSession(demoProject(),{},true);
-            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.16","OK",this);
+            if(id==4)AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Pocket Pattern","Version 0.9.17","OK",this);
         });
     });
     patternMenuButton.setButtonText("Pattern");fileButton.setButtonText("File");

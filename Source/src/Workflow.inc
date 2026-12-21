@@ -273,6 +273,7 @@ void trackRouting(int t) {
 }
 
 std::shared_ptr<Sample> renderTrackToSample(int lane) {
+    ensurePatternPlugins(lane);
     TemporaryFile temporary(".wav");
     auto state=project;
     for(int i=0;i<state.count;++i){state.channels[i].solo=false;state.channels[i].mute=i!=lane;}
@@ -353,32 +354,81 @@ void collectProject() {
         });
 }
 
-void persistentScaleMenu() {
-    class ScalePanel final : public Component {
-    public:
-        ComboBox tonic,mode;
-        ScalePanel(){
-            tonic.addItemList(pitchNames(),1);mode.addItemList(scaleNames(),1);
-            tonic.setTitle("Root key");mode.setTitle("Scale mode");
-            addAndMakeVisible(tonic);addAndMakeVisible(mode);setSize(230,86);
+class ScaleMenuChoice final : public PopupMenu::CustomComponent {
+public:
+    ScaleMenuChoice(String title,std::function<bool()> checked,std::function<void()> choose)
+        :PopupMenu::CustomComponent(false),name(std::move(title)),active(std::move(checked)),select(std::move(choose)) {
+        setTitle(name);
+    }
+    void getIdealSize(int& width,int& height) override {
+        width=GlyphArrangement::getStringWidthInt(ui::font(13),name)+48;height=26;
+    }
+    void paint(Graphics& g) override {
+        if(isItemHighlighted()){g.setColour(ui::accent.withAlpha(.23f));g.fillAll();}
+        auto area=getLocalBounds().reduced(6,0);
+        auto tick=area.removeFromLeft(19).withSizeKeepingCentre(13,13).toFloat();
+        if(active()){
+            g.setColour(ui::text);
+            Path check;
+            check.startNewSubPath(tick.getX()+2,tick.getCentreY());
+            check.lineTo(tick.getX()+5,tick.getBottom()-3);
+            check.lineTo(tick.getRight()-1,tick.getY()+2);
+            g.strokePath(check,PathStrokeType(1.5f));
         }
-        void resized() override {
-            auto area=getLocalBounds().reduced(8);
-            tonic.setBounds(area.removeFromTop(29));area.removeFromTop(5);mode.setBounds(area.removeFromTop(29));
-        }
+        g.setColour(ui::text);g.setFont(ui::font(13));
+        g.drawText(name,area,Justification::centredLeft,true);
+    }
+    void mouseDown(const MouseEvent& event) override {keepOpen=event.mods.isPopupMenu();}
+    void mouseUp(const MouseEvent& event) override {
+        if(!getLocalBounds().contains(event.getPosition()) || event.mouseWasDraggedSinceMouseDown())return;
+        if(keepOpen){
+            select();
+            if(auto* row=getParentComponent())if(auto* menu=row->getParentComponent())menu->repaint();
+        }else triggerMenuItem();
+    }
+private:
+    String name;
+    std::function<bool()> active;
+    std::function<void()> select;
+    bool keepOpen=false;
+};
+void applyScaleChoice(int id) {
+    if(id==3)roll.highlight=false;
+    else {
+        if(highlightRoot<0){highlightRoot=patternData().tonic;highlightScale=patternData().mode;}
+        if(id>=80)highlightScale=id-80;else highlightRoot=id-40;
+        roll.highlight=true;
+    }
+    refreshRoll();refreshTakes();
+}
+void openRollShowMenu() {
+    PopupMenu m,highlights,keys,modes;
+    m.addItem(1,"Full key names",true,roll.showNames);m.addItem(2,"Grid",true,roll.showGrid);
+    const auto add=[self=Component::SafePointer<Workstation>(this)](PopupMenu& menu,int id,const String& label){
+        menu.addCustomItem(id,std::make_unique<ScaleMenuChoice>(label,[self,id]{
+            if(!self)return false;
+            if(id==3)return !self->roll.highlight;
+            const auto key=self->highlightRoot<0?self->patternData().tonic:self->highlightRoot;
+            const auto scale=self->highlightRoot<0?self->patternData().mode:self->highlightScale;
+            return self->roll.highlight && (id>=80?scale==id-80:key==id-40);
+        },[self,id]{if(self)self->applyScaleChoice(id);}),nullptr,label);
     };
-    auto panel=std::make_unique<ScalePanel>();
-    panel->setLookAndFeel(&theme);
-    panel->tonic.setSelectedId((highlightRoot<0?patternData().tonic:highlightRoot)+1,dontSendNotification);
-    panel->mode.setSelectedId((highlightRoot<0?patternData().mode:highlightScale)+1,dontSendNotification);
-    const auto select=[self=Component::SafePointer<Workstation>(this),controls=panel.get()]{
-        if(!self)return;
-        self->highlightRoot=controls->tonic.getSelectedId()-1;
-        self->highlightScale=controls->mode.getSelectedId()-1;
-        self->roll.highlight=true;self->refreshRoll();
-    };
-    panel->tonic.onChange=select;panel->mode.onChange=select;
-    CallOutBox::launchAsynchronously(std::move(panel),showRollMenu.getBounds(),this);
+    for(int r=0;r<12;++r)add(keys,40+r,pitchNames()[r]);
+    const auto names=scaleNames();
+    for(int mode=0;mode<names.size();++mode)add(modes,80+mode,names[mode]);
+    highlights.addSubMenu("Key",keys);highlights.addSubMenu("Scale",modes);add(highlights,3,"Off");
+    m.addSubMenu("Highlight scale",highlights);m.addItem(4,"Fold notes",true,roll.folded);
+    m.addItem(5,"Ghost parameter from other take",true,roll.ghostParameter);
+    m.addItem(20,"Note colour...");
+    popup(m,showRollMenu,[this](int id){
+        if(id==1)roll.showNames=!roll.showNames;
+        if(id==2)roll.showGrid=!roll.showGrid;
+        if(id==4)foldBtn.onClick();
+        if(id==5)roll.ghostParameter=!roll.ghostParameter;
+        if(id==3 || id>=40){applyScaleChoice(id);return;}
+        if(id==20)noteColours();
+        refreshTakes();roll.repaint();
+    });
 }
 void prepareWorkflow() {
     matrix.seek=[this](int p,int tick){
@@ -387,7 +437,7 @@ void prepareWorkflow() {
         if(song){engine.stop();song=false;engine.sync(project,pattern,false,true);applyLoop();}
         selectPattern(p);
         seekTransport(tick);
-        if(resume)engine.play();
+        if(resume){ensurePatternPlugins();engine.play();}
     };
     matrix.loopEdited=[this](LoopRegion loop){
         if(recLane>=0)return;
@@ -401,36 +451,9 @@ void prepareWorkflow() {
     roll.editStarted=[this]{editDomain=0;loopFocus=false;closePianoGenerator();};
     menu(*this,takeBox,{},[this](int i){if(i>0)selectTake(i-1);},"Ideas for this track in this pattern");
     button(*this,takeMove,"Move MIDI...",[this]{moveMidiDialog();},"Choose a destination pattern and MIDI track");
-    button(*this,showRollMenu,"Show options",[this]{
-        PopupMenu m;
-        m.addItem(1,"Full key names",true,roll.showNames);m.addItem(2,"Grid",true,roll.showGrid);
-        PopupMenu highlights,keys,modes;
-        for(int r=0;r<12;++r)
-            keys.addItem(40+r,pitchNames()[r],true,roll.highlight && (highlightRoot<0?patternData().tonic:highlightRoot)==r);
-        const auto names=scaleNames();
-        for(int mode=0;mode<names.size();++mode)
-            modes.addItem(80+mode,names[mode],true,roll.highlight && (highlightRoot<0?patternData().mode:highlightScale)==mode);
-        highlights.addSubMenu("Key",keys);
-        highlights.addSubMenu("Scale",modes);
-        highlights.addItem(3,"Off",true,!roll.highlight);
-        m.addSubMenu("Highlight scale",highlights);m.addItem(4,"Fold notes",true,roll.folded);
-        m.addItem(5,"Ghost parameter from other take",true,roll.ghostParameter);
-        m.addItem(20,"Note colour...");
-        popup(m,showRollMenu,[this](int id){
-            if(id==1)roll.showNames=!roll.showNames;if(id==2)roll.showGrid=!roll.showGrid;
-            if(id==3)roll.highlight=false;
-            if(id==4)foldBtn.onClick();
-            if(id==5)roll.ghostParameter=!roll.ghostParameter;
-            if(id>=40){
-                if(highlightRoot<0){highlightRoot=patternData().tonic;highlightScale=patternData().mode;}
-                if(id>=80)highlightScale=id-80;else highlightRoot=id-40;
-                roll.highlight=true;refreshRoll();
-            }
-            if(id==20)noteColours();
-            refreshTakes();roll.repaint();
-        });
-    },"Show key names, scale highlighting or folded notes");
-    showRollMenu.menuAction=[this]{persistentScaleMenu();};
+    button(*this,showRollMenu,"Show options",[this]{openRollShowMenu();},
+        "Show key names, scale highlighting or folded notes. Right-click a scale choice to keep the menu open.");
+    showRollMenu.menuAction=[this]{openRollShowMenu();};
     button(*this,notePreview,"Keyboard preview",[this]{
         roll.notePreviewEnabled=!roll.notePreviewEnabled;
         if(!roll.notePreviewEnabled)roll.stopAudition();

@@ -6,11 +6,14 @@ struct SampleEdit {
     float gain=0,tune=0,fade=0;
     bool reverse=false,loop=false;
     int rootNote=60;
+    float pan=0;
+    bool mono=false;
     bool operator==(const SampleEdit&) const=default;
     void clamp(int frames) {
         start=jlimit(0,std::max(0,frames-1),start);
         end=end>0?jlimit(start+1,std::max(start+1,frames),end):frames;
         rootNote=jlimit(0,127,rootNote);
+        pan=std::isfinite(pan)?jlimit(-100.f,100.f,pan):0.f;
         gain=std::isfinite(gain)?jlimit(-60.f,12.f,gain):0;
         tune=std::isfinite(tune)?jlimit(-24.f,24.f,tune):0;
         fade=std::isfinite(fade)?jlimit(0.f,500.f,fade):0;

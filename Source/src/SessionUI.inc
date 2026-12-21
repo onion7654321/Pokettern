@@ -192,7 +192,7 @@ void initPanels() {
     button(sampleOverlay,poolFolderName,"Choose sample folder...",[this]{selectSampleFolder();},"Choose the Sample Pool folder");
     poolFolderName.getProperties().set("folderRow",true);
     sampleOverlay.addAndMakeVisible(sampleList);sampleOverlay.addAndMakeVisible(poolWaveform);
-    sampleList.setModel(&sampleFiles);sampleList.setRowHeight(25);sampleList.addKeyListener(this);
+    sampleList.setModel(&sampleFiles);sampleList.setRowHeight(25);sampleList.setRowSelectedOnMouseDown(false);sampleList.addKeyListener(this);
     sampleFiles.rebuild=[this]{filterPool();};
     poolWaveform.setWantsKeyboardFocus(true);
     poolWaveform.addKeyListener(this);
@@ -215,7 +215,7 @@ void initPanels() {
     sampleList.setColour(ListBox::backgroundColourId,panel);
     sampleFiles.selected=[this](int i){
         const auto ticket=++*decodeGeneration;
-        poolQueued=sampleOverlay.isShowing() && i>=0;
+        poolQueued=false;
         if(!engine.editorPreview)engine.previewSample({});
         poolWaveform.audio.reset();poolWaveform.clearRange();
         sampleFiles.durationRow=-1;sampleFiles.seconds=0;
@@ -910,7 +910,6 @@ void snapMenu() {
 void selectNotesMenu(int,Point<int> point) {
     PopupMenu menu,fixed,triplets,zoom;
     const bool picked=!roll.selectedNotes().empty() && !roll.readOnly;
-    menu.addItem(1,"Draw");
     menu.addItem(2,"Mute / unmute",picked);
     menu.addItem(3,"Quick chop",picked);
     menu.addItem(4,"Quantize",picked);
@@ -925,7 +924,6 @@ void selectNotesMenu(int,Point<int> point) {
     menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea({point.x,point.y,1,1}),
         [self=Component::SafePointer<Workstation>(this),p=pattern,l=currentLane(),revision=trackRevision](int id){
             if(!self || p!=self->pattern || l!=self->currentLane() || revision!=self->trackRevision)return;
-            if(id==1)self->setRollTool(0);
             if(id==2)self->roll.toggleNotes();
             if(id==3){
                 PianoToolOptions options;
@@ -979,7 +977,7 @@ void comparison() {
             int index=(*selected)[slot];if(index<0){setStatus("Choose that comparison slot first.");return;}
             const auto item=(*choices)[index];
             const int home=playbackComparison?comparisonReturnPattern:pattern;
-            selectPattern(item.pattern);
+            selectPattern(item.pattern);ensurePatternPlugins();
             comparisonReturnPattern=home;comparisonAuditionPattern=item.pattern;
             auto cloned=project;
             if(item.track>=0){

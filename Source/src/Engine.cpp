@@ -17,12 +17,12 @@ public:
         compDsp.prepare({rate, (uint32)block, 2});
         compDsp.setAttack(12); compDsp.setRelease(105);
         roomFx.setSampleRate(rate);
-        ring.setSize(2, (int)(rate * 1.55) + 2);
         update(mix,true);
         reset();
     }
     void reset() {
-        ring.clear(); write = 0; compDsp.reset(); roomFx.reset(); limiterGain = 1;
+        if(ring.getNumSamples()>0)ring.clear();
+        write = 0; compDsp.reset(); roomFx.reset(); limiterGain = 1;
         for (auto& band : filters) for (auto& f : band) f.reset();
     }
     void update(const Mix& next,bool force=false) {
@@ -41,7 +41,11 @@ public:
                 std::min(b.freq, (float)(sampleRate * .46)), b.q, Decibels::decibelsToGain(b.gain));
             for (auto& f : filters[i]) *f.coefficients = coefficients;
         }
-        if (before.fx[echo] && !mix.fx[echo]) { ring.clear(); write = 0; }
+        const int delayFrames=mix.fx[echo]?int(sampleRate*1.55)+2:0;
+        if(ring.getNumSamples()!=delayFrames){
+            ring.setSize(delayFrames>0?2:0,delayFrames);
+            ring.clear();write=0;
+        }
         if (before.fx[verb] && !mix.fx[verb]) roomFx.reset();
         if (before.fx[limit] && !mix.fx[limit]) limiterGain = 1;
     }
@@ -345,7 +349,9 @@ struct Slot {
     void reset() {
         resetAutomation();
         bendRatio.fill(1.);sustain=false;auditionFrames=0;for(auto& v:voices)v={};
-        live.clear(); events.clear(); fx.reset(); compensation.reset(); panic = true;
+        live.clear();events.clear();fx.reset();
+        if(delayActive){compensation.reset();delayActive=false;}
+        panic=true;
     }
     std::array<double,16> bendRatio{};
     bool sustain=false;
@@ -436,6 +442,11 @@ struct Slot {
             const Sample* asset=pad==drumPads.end()?sample.get():pad->second.get();
             const SamplePlayback player=pad==drumPads.end()?sampler:SamplePlayback(*asset);
             const bool gated=type==Sound::sample && gate;
+            const bool drum=type==Sound::drumRack && asset;
+            const float pan=drum?asset->edit.pan*.01f:0.f;
+            const float panL=1.f-std::max(0.f,pan),panR=1.f+std::min(0.f,pan);
+            const bool mono=drum && asset->edit.mono;
+            const double drumStep=drum?asset->rate/rate*player.ratio:0.;
             for (int i = start; i < end; ++i) {
                 float left = 0, right = 0;
                 if(type==Sound::sample || type==Sound::drumRack){
@@ -449,9 +460,10 @@ struct Slot {
                     left=player.read(*asset,0,v.cursor);right=player.read(*asset,1,v.cursor);
                     if(type==Sound::drumRack){
                         const float edge=float(jlimit(0.,1.,(player.length-v.cursor)/std::max(1.,asset->rate*.002)));
-                        left*=edge;right*=edge;
+                        if(mono)left=right=.5f*(left+right);
+                        left*=edge*panL;right*=edge*panR;
                     }
-                    v.cursor += v.step*bend;
+                    v.cursor += (drum?drumStep:v.step)*bend;
                 } else if (type == Sound::drums) {
                     v.level=patch.attack==5.f?1.f:float(std::min(1.,v.age/(rate*patch.attack*.001)));
                     const auto age = v.age / rate;
@@ -576,12 +588,12 @@ struct Engine::Runtime : AudioPlayHead {
         }
     }
     void cacheLoopNotes(){readHeld(loopHeld,loopStart());}
-    void reconcileNotes(const std::array<HeldMidi,tracks>& desired) {
+    void reconcileNotes(const std::array<HeldMidi,tracks>& desired,bool resumeSamples=false) {
         for(int i=0;i<activeCount;++i){
             auto& slot=slots[size_t(i)];
             const auto& old=plannedHeld[size_t(i)];
             const auto& next=desired[size_t(i)];
-            const bool retrigger=slot.sound!=Sound::sample && slot.sound!=Sound::drums && slot.sound!=Sound::drumRack;
+            const bool retrigger=resumeSamples || (slot.sound!=Sound::sample && slot.sound!=Sound::drums && slot.sound!=Sound::drumRack);
             for(int c=0;c<((slot.mpe || slot.clearMpeZone)?16:1);++c){
                 if(old.bend[c]!=next.bend[c])slot.live.addEvent(MidiMessage::pitchWheel(c+1,next.bend[c]),0);
                 for(int key=0;key<128;++key){
@@ -594,9 +606,9 @@ struct Engine::Runtime : AudioPlayHead {
         }
         plannedHeld=desired;
     }
-    void chaseNotes(){
+    void chaseNotes(bool resumeSamples=false){
         readHeld(desiredHeld,renderPosition);
-        reconcileNotes(desiredHeld);
+        reconcileNotes(desiredHeld,resumeSamples);
     }
     void wrapLoop(){
         reconcileNotes(loopHeld);
@@ -655,7 +667,7 @@ struct Engine::Runtime : AudioPlayHead {
             const auto& t = p.channels[i]; auto& s = slots[i];
             const auto input=t.midiInputId.hashCode64();
             const bool listenMidi=t.midiMonitor && !t.recordAudio;
-            if(t.sound!=s.sound || t.sample!=s.sample || t.drumPads!=s.drumPads || s.deactivated!=t.deactivated
+            if(t.sound!=s.sound || t.sample!=s.sample || s.deactivated!=t.deactivated
                 || s.midiMonitor!=listenMidi || s.midiInput!=input || s.instrumentBypassed!=t.instrumentBypassed)s.reset();
             s.midiInput=input;s.midiMonitor=listenMidi;
             s.audioMonitor=t.recordAudio && t.audioMonitor;
@@ -711,7 +723,7 @@ struct Engine::Runtime : AudioPlayHead {
         renderPosition = 0; nextEvent = 0;
         for(auto& lane:plannedHeld)lane=HeldMidi{};
         joinRemaining=0;lastOutput={};
-        for (auto& s : slots) s.reset();
+        for(int lane=0;lane<activeCount;++lane)slots[size_t(lane)].reset();
         master.reset();
         for(auto& bus:groups)if(bus.prepared)bus.fx.reset();
         for(auto& bus:returns)if(bus.prepared)bus.fx.reset();
@@ -748,6 +760,12 @@ struct Engine::Runtime : AudioPlayHead {
                     s.clearMpeZone=false;
                 }
                 s.panic = false;
+                // Deliver the reset before the first musical block so a VST cannot
+                // process All Sound Off and the downbeat Note On in the same block.
+                if(sequence && s.sound==Sound::plug && s.plugin && !s.instrumentBypassed){
+                    s.process(1);
+                    s.events.clear();
+                }
             }
             s.events.addEvents(s.live,0,-1,0);
             s.live.clear();
@@ -1050,7 +1068,7 @@ void Engine::play() {
     if(runtime->renderPosition>=runtime->timelineFrames)runtime->reset();
     if(loopEnabled && (runtime->renderPosition<runtime->loopStart() || runtime->renderPosition>=runtime->loopEnd()))
         runtime->jumpTo(runtime->loopStart());
-    if(!runtime->isPlaying && runtime->nextEvent>0)runtime->chaseNotes();
+    if(!runtime->isPlaying && runtime->nextEvent>0)runtime->chaseNotes(true);
     runtime->isPlaying = true;
     running.store(true);
 }
@@ -1063,7 +1081,7 @@ void Engine::seek(int tick){
     const ScopedLock hold(lock);
     runtime->reset();int target=jlimit(0,std::max(0,runtime->plan.length-1),tick);
     runtime->jumpTo(runtime->frameAt(target));
-    if(runtime->isPlaying && runtime->nextEvent>0)runtime->chaseNotes();
+    if(runtime->isPlaying && runtime->nextEvent>0)runtime->chaseNotes(true);
     shownTimeline=target;
     shownTick=target;
     for(const auto& span:runtime->plan.spans) if(target>=span.start && target<span.start+span.length){
