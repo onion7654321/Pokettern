@@ -33,10 +33,13 @@ void patternColours(int target,int lane,Point<int> cursor) {
     const auto anchor=getLocalPoint(nullptr,cursor);
     CallOutBox::launchAsynchronously(std::move(panel),{anchor.x,anchor.y,1,1},this);
 }
-void noteColours() {
-    auto panel=std::make_unique<ColourPalette>(roll.noteTint.getARGB(),false,
-         [self=Component::SafePointer<Workstation>(this)](uint32 colour){
-             if(self){self->roll.noteTint=Colour(colour);self->roll.repaint();self->savePreferences();}
+void noteColours(bool staff=false) {
+    auto panel=std::make_unique<ColourPalette>((staff?roll.staffTint:roll.noteTint).getARGB(),false,
+         [self=Component::SafePointer<Workstation>(this),staff](uint32 colour){
+             if(self){
+                 (staff?self->roll.staffTint:self->roll.noteTint)=Colour(colour);
+                 self->roll.repaint();self->savePreferences();
+             }
          });
     CallOutBox::launchAsynchronously(std::move(panel),showRollMenu.getBounds(),this);
 }
@@ -137,6 +140,9 @@ void savePreferences() {
     xml.setAttribute("inputChannel",engine.inputChannel.load());xml.setAttribute("audioOffset",engine.audioOffsetMs.load());
     xml.setAttribute("inputMonitoring",engine.inputMonitoring.load());
     xml.setAttribute("computerKeys",computerKeys);xml.setAttribute("displayZoom",displayZoom);
+    xml.setAttribute("staffLight",roll.staffLight);
+    xml.setAttribute("staffNames",roll.staffNames);
+    xml.setAttribute("staffTint",int64(roll.staffTint.getARGB()));
     xml.setAttribute("parameterHeight",roll.preferredParameterHeight);
     xml.setAttribute("drumLabelWidth",roll.drumLabelWidth);
     xml.setAttribute("trackWidth",preferredTrackWidth);xml.setAttribute("inspectorWidth",preferredInspectorWidth);
@@ -194,6 +200,9 @@ void loadPreferences() {
     computerKeys=xml->getBoolAttribute("computerKeys");
     keyboardBtn.setToggleState(computerKeys,dontSendNotification);
     displayZoom=jlimit(80,150,xml->getIntAttribute("displayZoom",100));
+    roll.staffLight=xml->getBoolAttribute("staffLight");
+    roll.staffNames=xml->getBoolAttribute("staffNames",true);
+    roll.staffTint=Colour(uint32(xml->getLargeIntAttribute("staffTint",0)));
     roll.preferredParameterHeight=jlimit(90,410,xml->getIntAttribute("parameterHeight",Roll::defaultParameterHeight));
     roll.drumLabelWidth=jlimit(Roll::minDrumLabelWidth,Roll::maxDrumLabelWidth,
                                xml->getIntAttribute("drumLabelWidth",Roll::defaultDrumLabelWidth));
@@ -269,8 +278,10 @@ void exportSettings(bool quick=false) {
     const auto add=[&](String name,std::vector<int> patterns,bool useLoop){
         ExportTimeline timeline;
         timeline.name=name;timeline.patterns=std::move(patterns);
+        StringArray names;
         for(const auto id:timeline.patterns){
             const auto& p=project.patterns[size_t(id)];
+            names.add(p.name);
             for(int bar=0;bar<p.bars;++bar)timeline.bars.emplace_back(timeline.length+p.barTick(bar),p.meterForBar(bar));
             int end=0;
             const int firstLane=quick?currentLane():0,lastLane=quick?firstLane+1:project.count;
@@ -281,6 +292,7 @@ void exportSettings(bool quick=false) {
             if(end>0)timeline.end=timeline.length+std::min(p.length(),end);
             timeline.length+=p.length();
         }
+        timeline.patternNames=names.joinIntoString("  ·  ");
         if(timeline.end<=0)timeline.end=timeline.length;
         if(useLoop && viewLoopEnabled()){
             const auto loop=fitLoop(viewLoopRegion(),timeline.length);
@@ -295,8 +307,9 @@ void exportSettings(bool quick=false) {
             all.push_back(id);
             if(matrix.pickedPatterns&(uint64_t{1}<<id))selected.push_back(id);
         }
-        if(selected.size()>1 && selected!=all)add("Selected patterns",std::move(selected),false);
-        if(all.size()>1)add("All active patterns",std::move(all),false);
+        if(selected.size()>1)add("Selected patterns ("+String(int(selected.size()))+")",selected,false);
+        for(const int id:selected)if(id!=pattern)add(project.patterns[size_t(id)].name,{id},false);
+        if(all.size()>1 && all!=selected)add("All active patterns",std::move(all),false);
     }
     std::vector<std::vector<int>> sources;
     for(const auto& timeline:timelines)sources.push_back(timeline.patterns);

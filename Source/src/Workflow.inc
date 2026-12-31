@@ -60,6 +60,8 @@ void trimPatternMeta() {
         for(auto& shapes:automation.shapes)trim(shapes);
         for(auto& [key,curve]:automation.fx){trim(curve.points);trim(curve.shapes);}
         for(auto& idea:automation.ideas){trim(idea.curve.points);trim(idea.curve.shapes);}
+        for(auto& [target,bank]:automation.parameterTakes)
+            for(auto& curve:bank.takes){trim(curve.points);trim(curve.shapes);}
         std::erase_if(automation.fx,[](const auto& item){return item.second.points.empty();});
     };
     for(int lane=0;lane<project.count;++lane){
@@ -100,8 +102,14 @@ void refreshTakes() {
 
 void refreshGhostParameter() {
     roll.ghostTake.clear();roll.ghostEnvelope={};
-    if(roll.ghostParameter && isMidiTakeTrack()){
-        const auto target=roll.envelopeTarget();
+    const auto target=roll.envelopeTarget();
+    const auto& banks=patternData().automation[size_t(currentLane())].parameterTakes;
+    if(roll.ghostParameter)if(const auto bank=banks.find(target);bank!=banks.end()){
+        const auto& variants=bank->second.takes;
+        const auto other=std::find_if(variants.begin(),variants.end(),[](const auto& curve){return !curve.points.empty();});
+        if(other!=variants.end())roll.ghostEnvelope=*other;
+    }
+    if(roll.ghostParameter && roll.ghostEnvelope.points.empty() && isMidiTakeTrack()){
         const auto& alternatives=patternData().takes[track].alternatives;
         for(const auto& other:alternatives){
             if(target.builtin==0 || target.builtin==5){
@@ -120,6 +128,7 @@ void refreshGhostParameter() {
             break;
         }
     }
+    refreshParameterTakeSelector();
     roll.repaint(roll.parameterBounds());
 }
 
@@ -417,6 +426,34 @@ private:
     enum class Press { none, regular, sticky };
     Press press=Press::none;
 };
+void openGhostMenu() {
+    PopupMenu menu;
+    const int lane=currentLane();
+    const auto self=Component::SafePointer<Workstation>(this);
+    const auto valid=[self,lane,revision=trackRevision,idea=pattern]{
+        return self && self->trackRevision==revision && self->pattern==idea && self->currentLane()==lane;
+    };
+    const auto toggle=[self,lane,valid](int id){
+        if(!valid())return;
+        if(id==1)self->snapGhost=!self->snapGhost;
+        else if(isPositiveAndBelow(id-10,self->project.count)){
+            self->roll.ghostMask[size_t(lane)]^=TrackMask{1}<<(id-10);
+            self->snapGhost=true;
+        }
+        self->roll.setGhost(self->snapGhost);
+        self->ghost.setToggleState(self->snapGhost,dontSendNotification);
+    };
+    const auto add=[&](String label,int id,std::function<bool()> active){
+        menu.addCustomItem(id,std::make_unique<StickyMenuChoice>(label,std::move(active),[toggle,id]{toggle(id);}),nullptr,label);
+    };
+    add("Show ghost notes",1,[self]{return self && self->snapGhost;});
+    menu.addSectionHeader("Sources for "+laneTrack().name);
+    for(int i=0;i<project.count;++i)if(i!=lane)
+        add(project.channels[i].name,10+i,[self,lane,i]{
+            return self && (self->roll.ghostMask[size_t(lane)]&(TrackMask{1}<<i))!=0;
+        });
+    popup(menu,ghost,toggle);
+}
 void applyScaleChoice(int id) {
     if(id==3)roll.highlight=false;
     else {
@@ -429,6 +466,21 @@ void applyScaleChoice(int id) {
     roll.setDisplayScale(display,roll.highlight);
 }
 void openRollShowMenu() {
+    if(roll.displayMode==Roll::Display::staff){
+        PopupMenu menu,themes;
+        menu.addItem(1,"Show chord and note names",true,roll.staffNames);
+        themes.addItem(2,"Dark",true,!roll.staffLight);
+        themes.addItem(3,"Light",true,roll.staffLight);
+        menu.addSubMenu("Staff theme",themes);
+        menu.addItem(4,"Notation colour…");
+        popup(menu,showRollMenu,[this](int id){
+            if(id==1)roll.staffNames=!roll.staffNames;
+            else if(id==2 || id==3)roll.staffLight=id==3;
+            else if(id==4){noteColours(true);return;}
+            savePreferences();roll.repaint();
+        });
+        return;
+    }
     PopupMenu m,highlights,keys,modes;
     m.addItem(1,"Full key names",true,roll.showNames);m.addItem(2,"Grid",true,roll.showGrid);
     const auto add=[self=Component::SafePointer<Workstation>(this)](PopupMenu& menu,int id,const String& label){
@@ -478,9 +530,7 @@ void prepareWorkflow() {
     roll.editStarted=[this]{editDomain=0;loopFocus=false;closePianoGenerator();};
     menu(*this,takeBox,{},[this](int i){if(i>0)selectTake(i-1);},"Ideas for this track in this pattern");
     button(*this,takeMove,"Move MIDI...",[this]{moveMidiDialog();},"Choose a destination pattern and MIDI track");
-    button(*this,showRollMenu,"Show options",[this]{roll.setDisplayScale({highlightRoot<0?patternData().tonic:highlightRoot,
-                              highlightRoot<0?patternData().mode:highlightScale},!roll.highlight);},
-        "Toggle scale highlighting. Right-click for Piano Roll display options.");
+    button(*this,showRollMenu,"Show options",[this]{openRollShowMenu();},"Piano Roll or Staff display options");
     showRollMenu.menuAction=[this]{openRollShowMenu();};
     button(*this,notePreview,"Keyboard preview",[this]{
         roll.notePreviewEnabled=!roll.notePreviewEnabled;

@@ -16,6 +16,7 @@ public:
         setMouseCursor(MouseCursor::UpDownResizeCursor);
         setTitle(count==1?"Tempo":"Playhead position");
     }
+    void allowText(const String& characters) {editor.setInputRestrictions(9,characters);}
     std::function<void(int,int,bool)> dragValue;
     std::function<void(int,String)> inputValue;
     std::function<void()> options;

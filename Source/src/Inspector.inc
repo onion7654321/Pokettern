@@ -176,9 +176,12 @@ void instrumentSlotMenu() {
     const auto revision=trackRevision;
     const bool editable=!trackIsLocked() && recLane!=track;
     PopupMenu menu;
-    const bool empty=laneTrack().sound==Sound::empty;
-    menu.addItem(1,empty?"Add instrument...":"Replace...",editable);
-    if(!empty)menu.addItem(2,"Remove",editable);
+    if(laneTrack().sound==Sound::empty){
+        if(editable)replaceInstrument();
+        return;
+    }
+    menu.addItem(1,"Replace...",editable);
+    menu.addItem(2,"Remove",editable);
     popup(menu,patchButton,[this,target,revision](int choice){
         if(track!=target || trackRevision!=revision || trackIsLocked() || recLane==target)return;
         if(choice==1){replaceInstrument();return;}

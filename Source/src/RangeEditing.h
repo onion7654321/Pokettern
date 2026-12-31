@@ -94,7 +94,7 @@ inline int playbackFrames(const Sample& sample,double duration){
 inline float playbackSample(const Sample& sample,const SamplePlayback& playback,int channel,double frame){
     auto cursor=frame*playback.ratio;
     if(cursor>=playback.length && playback.loop && playback.length>0)
-        cursor=std::fmod(cursor,double(playback.length));
+        cursor=playback.wrap(cursor);
     return playback.read(sample,channel,cursor);
 }
 inline AudioExcerpt excerptFrom(const std::shared_ptr<Sample>& sample,double start,double end) {

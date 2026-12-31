@@ -2,6 +2,20 @@
 #include "Roll.h"
 
 namespace pp::ui {
+inline const MouseCursor& prohibitedCursor() {
+    static const auto cursor=[]{
+        Image image(Image::ARGB,26,26,true);
+        Graphics g(image);
+        const Rectangle<float> circle(3,3,20,20);
+        g.setColour(Colour(0xff181b20));g.drawEllipse(circle,5.f);
+        g.drawLine(6.f,20.f,20.f,6.f,5.f);
+        g.setColour(Colour(0xfff37972));g.drawEllipse(circle,2.5f);
+        g.drawLine(6.f,20.f,20.f,6.f,2.5f);
+        return MouseCursor(image,13,13);
+    }();
+    return cursor;
+}
+
 struct Icon { const char* name; const char* shape; bool filled = false; };
 
 inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, Colour colour, bool cursorOutline=false) {

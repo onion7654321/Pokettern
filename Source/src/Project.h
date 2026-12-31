@@ -222,6 +222,9 @@ struct EnvelopeTarget {
     int builtin=0; // 0 velocity, 1 pitch, 2 pan, 3 gain, 4 plug-in, 5 release velocity.
     FxParameterKey fx;
     bool operator==(const EnvelopeTarget&) const=default;
+    bool operator<(const EnvelopeTarget& other) const {
+        return std::tie(builtin,fx)<std::tie(other.builtin,other.fx);
+    }
 };
 struct EnvelopeView {
     const std::map<int,int>& points;
@@ -242,13 +245,20 @@ struct ParameterIdea {
 };
 inline constexpr size_t maxParameterIdeas=32;
 
+struct ParameterTakeBank {
+    int selected=0;
+    // The active curve lives in the ordinary playback envelope.
+    std::vector<AutomationCurve> takes{1};
+};
+
 struct TakeAutomation {
     std::array<PointShapes,3> shapes;
     std::map<FxParameterKey,AutomationCurve> fx;
     std::array<bool,3> disabled{};
     std::vector<ParameterIdea> ideas;
+    std::map<EnvelopeTarget,ParameterTakeBank> parameterTakes;
     bool empty() const {
-        return ideas.empty() && fx.empty() && std::none_of(disabled.begin(),disabled.end(),[](bool off){return off;})
+        return parameterTakes.empty() && ideas.empty() && fx.empty() && std::none_of(disabled.begin(),disabled.end(),[](bool off){return off;})
             && std::all_of(shapes.begin(),shapes.end(),[](const auto& s){return s.empty();});
     }
 };
@@ -436,6 +446,29 @@ struct Pattern {
             set.disabled[size_t(target.builtin-1)]=!data.enabled;
         }
         return true;
+    }
+    bool selectParameterTake(int lane,const EnvelopeTarget& target,int index) {
+        auto& banks=automation[size_t(lane)].parameterTakes;
+        const auto found=banks.find(target);
+        if(found==banks.end())return false;
+        auto& bank=found->second;
+        if(!isPositiveAndBelow(index,int(bank.takes.size())) || index==bank.selected)return false;
+        auto outgoing=envelopeSnapshot(lane,target);
+        if(!setEnvelope(lane,target,bank.takes[size_t(index)]))return false;
+        bank.takes[size_t(bank.selected)]=std::move(outgoing);
+        bank.takes[size_t(index)]={};
+        bank.selected=index;
+        return true;
+    }
+    bool addParameterTake(int lane,const EnvelopeTarget& target) {
+        auto& banks=automation[size_t(lane)].parameterTakes;
+        if(banks.size()>=maxPluginCurves && !banks.contains(target))return false;
+        auto& bank=banks[target];
+        if(bank.takes.size()>=maxParameterIdeas)return false;
+        bank.takes.emplace_back();
+        if(selectParameterTake(lane,target,int(bank.takes.size())-1))return true;
+        bank.takes.pop_back();
+        return false;
     }
     bool switchTake(int lane,int index);
     bool addTake(int lane,bool copy);

@@ -5,6 +5,7 @@ enum class SampleFade { custom, none, noBleeding, transient, smooth };
 struct SampleEdit {
     int start=0,end=0;
     float gain=0,tune=0,fade=0;
+    float fadeInMs=-1,fadeOutMs=-1,fadeInCurve=0,fadeOutCurve=0,crossfadeMs=0;
     bool reverse=false,loop=false;
     int rootNote=60;
     float pan=0;
@@ -19,6 +20,11 @@ struct SampleEdit {
         gain=std::isfinite(gain)?jlimit(-60.f,12.f,gain):0;
         tune=std::isfinite(tune)?jlimit(-24.f,24.f,tune):0;
         fade=std::isfinite(fade)?jlimit(0.f,500.f,fade):0;
+        fadeInMs=std::isfinite(fadeInMs)?jlimit(-1.f,10000.f,fadeInMs):-1.f;
+        fadeOutMs=std::isfinite(fadeOutMs)?jlimit(-1.f,10000.f,fadeOutMs):-1.f;
+        fadeInCurve=std::isfinite(fadeInCurve)?jlimit(-1.f,1.f,fadeInCurve):0.f;
+        fadeOutCurve=std::isfinite(fadeOutCurve)?jlimit(-1.f,1.f,fadeOutCurve):0.f;
+        crossfadeMs=std::isfinite(crossfadeMs)?jlimit(0.f,10000.f,crossfadeMs):0.f;
     }
 };
 struct Sample {
@@ -54,11 +60,12 @@ struct Sample {
 struct SamplePlayback {
     int start=0,length=0;
     double ratio=1;
-    float level=1,fadeIn=0,fadeOut=0;
+    float level=1,fadeIn=0,fadeOut=0,curveIn=0,curveOut=0,crossfade=0;
     bool reverse=false,loop=false;
     SamplePlayback()=default;
-    explicit SamplePlayback(const Sample& sample) {
-        auto edit=sample.edit;edit.clamp(sample.audio.getNumSamples());
+    explicit SamplePlayback(const Sample& sample):SamplePlayback(sample,sample.edit) {}
+    SamplePlayback(const Sample& sample,SampleEdit edit) {
+        edit.clamp(sample.audio.getNumSamples());
         start=edit.start;length=edit.end-start;
         ratio=std::exp2(edit.tune/12.);
         level=Decibels::decibelsToGain(edit.gain);
@@ -71,20 +78,45 @@ struct SamplePlayback {
             case SampleFade::smooth: in=out=12;break;
             default: break;
         }
+        if(edit.fadeInMs>=0)in=edit.fadeInMs;
+        if(edit.fadeOutMs>=0)out=edit.fadeOutMs;
         fadeIn=std::min(float(in*sample.rate*.001),length*.5f);
         fadeOut=std::min(float(out*sample.rate*.001),length*.5f);
+        curveIn=edit.fadeInCurve;curveOut=edit.fadeOutCurve;
+        crossfade=loop?std::min(float(edit.crossfadeMs*sample.rate*.001),length*.5f):0.f;
     }
     double position(double cursor) const {
         return start+(reverse?std::max(0.,length-1.-cursor):cursor);
     }
-    float read(const Sample& s,int channel,double cursor) const noexcept {
-        if(cursor<0 || cursor>=length)return 0;
+    static float fadeCurve(float fraction,float shape) noexcept {
+        const float x=jlimit(0.f,1.f,fraction);
+        return x+shape*x*(1.f-x);
+    }
+    double wrap(double cursor) const noexcept {
+        const auto span=double(length)-crossfade;
+        if(cursor<length || span<=0)return cursor;
+        return crossfade+std::fmod(cursor-length,span);
+    }
+    float raw(const Sample& s,int channel,double cursor) const noexcept {
         const auto pos=position(cursor);
         const auto a=int(pos),b=std::min(a+1,start+length-1);
-        auto* input=s.audio.getReadPointer(std::min(channel,s.audio.getNumChannels()-1));
+        const auto* input=s.audio.getReadPointer(std::min(channel,s.audio.getNumChannels()-1));
+        return input[a]+float(pos-a)*(input[b]-input[a]);
+    }
+    float read(const Sample& s,int channel,double cursor) const noexcept {
+        if(cursor<0 || cursor>=length)return 0;
+        auto value=raw(s,channel,cursor);
+        if(crossfade>0){
+            const auto overlap=cursor-(length-crossfade);
+            if(overlap>0){
+                const auto mix=fadeCurve(float(overlap)/crossfade,curveOut);
+                value+=mix*(raw(s,channel,overlap)-value);
+            }
+            return value*level;
+        }
         float amp=level;
-        if(fadeIn>0)amp*=jlimit(0.f,1.f,float(cursor)/fadeIn);
-        if(fadeOut>0)amp*=jlimit(0.f,1.f,float(length-1.-cursor)/fadeOut);
-        return (input[a]+float(pos-a)*(input[b]-input[a]))*amp;
+        if(fadeIn>0)amp*=fadeCurve(float(cursor)/fadeIn,curveIn);
+        if(fadeOut>0)amp*=fadeCurve(float(length-1.-cursor)/fadeOut,curveOut);
+        return value*amp;
     }
 };

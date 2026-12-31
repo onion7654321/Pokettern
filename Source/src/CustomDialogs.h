@@ -1,4 +1,5 @@
 #pragma once
+#include "TransportReadout.h"
 #include "Roll.h"
 
 namespace pp {
@@ -118,27 +119,36 @@ struct ExportSettingsData {
 };
 
 struct ExportTimeline {
-    String name;
+    String name,patternNames;
     std::vector<int> patterns;
     std::vector<std::pair<int,Meter>> bars;
     int length=0,start=0,end=0;
-    String position(int tick) const {
-        if(tick==length)return String(int(bars.size())+1)+".1.0";
+    std::array<int,3> parts(int tick) const {
+        if(tick==length)return {int(bars.size())+1,1,0};
         auto next=std::upper_bound(bars.begin(),bars.end(),tick,[](int t,const auto& bar){return t<bar.first;});
-        if(next==bars.begin())return "1.1.0";
+        if(next==bars.begin())return {1,1,0};
         const auto& [at,meter]=*std::prev(next);
-        return String(int(next-bars.begin()))+"."+String((tick-at)/meter.beat()+1)+"."+String((tick-at)%meter.beat());
+        return {int(next-bars.begin()),(tick-at)/meter.beat()+1,(tick-at)%meter.beat()};
     }
-    std::optional<int> tick(String input) const {
-        const auto parts=StringArray::fromTokens(input.trim(),".","");
-        if(parts.size()!=3)return {};
-        for(const auto& part:parts)if(part.isEmpty() || part.length()>7 || !part.containsOnly("0123456789"))return {};
-        const auto bar=parts[0].getIntValue(),beat=parts[1].getIntValue(),sub=parts[2].getIntValue();
-        if(bar==int(bars.size())+1 && beat==1 && sub==0)return length;
-        if(!isPositiveAndBelow(bar-1,int(bars.size())))return {};
+    int tickAt(std::array<int,3> position) const {
+        const int bar=jlimit(1,int(bars.size())+1,position[0]);
+        if(bar>int(bars.size()))return length;
         const auto [at,meter]=bars[size_t(bar-1)];
-        if(!isPositiveAndBelow(beat-1,meter.numerator) || !isPositiveAndBelow(sub,meter.beat()))return {};
-        return at+(beat-1)*meter.beat()+sub;
+        return at+(jlimit(1,meter.numerator,position[1])-1)*meter.beat()+jlimit(0,meter.beat()-1,position[2]);
+    }
+    int drag(int tick,int field,int delta) const {
+        auto position=parts(tick);
+        if(field==0){position[0]+=delta;return tickAt(position);}
+        if(field==2)return jlimit(0,length,tick+delta);
+        while(delta!=0 && !bars.empty()){
+            const auto p=parts(delta<0?std::max(0,tick-1):tick);
+            const auto& meter=bars[size_t(jlimit(0,int(bars.size())-1,p[0]-1))].second;
+            const int next=jlimit(0,length,tick+(delta>0?meter.beat():-meter.beat()));
+            if(next==tick)break;
+            tick=next;
+            delta+=delta<0?1:-1;
+        }
+        return tick;
     }
 };
 
@@ -155,11 +165,11 @@ public:
         for(int i=0;i<int(timelines.size());++i)source.addItem(timelines[size_t(i)].name,i+1);
         source.setSelectedId(1,dontSendNotification);
         source.onChange=[this]{setRange();};
-        for(auto* position:{&first,&last}){
-            position->setFont(ui::font(13));
-            position->setInputRestrictions(24,"0123456789.");
-            position->setTooltip("Enter bar.beat.tick, for example 2.1.0");
-        }
+        addAndMakeVisible(sourceSummary);
+        sourceSummary.setFont(ui::font(11));
+        sourceSummary.setColour(Label::textColourId,ui::subtle);
+        bindPosition(first,startTick,"Start position");
+        bindPosition(last,endTick,"End position");
         addAndMakeVisible(rangeError);
         rangeError.setFont(ui::font(11));
         rangeError.setColour(Label::textColourId,Colours::salmon);
@@ -189,17 +199,15 @@ public:
         save.onClick=[this,submit=std::move(submit)]{
             const bool audio=format!=3;
             const auto index=std::max(0,source.getSelectedId()-1);
-            const auto& timeline=timelines[size_t(index)];
-            const auto from=timeline.tick(first.getText()),to=timeline.tick(last.getText());
-            if(!from || !to || *from>=*to){
-                rangeError.setText("Enter a valid start and end as bar.beat.tick.",dontSendNotification);
+            if(startTick>=endTick){
+                rangeError.setText("End position must be after start.",dontSendNotification);
                 return;
             }
-            submit({format,scope.getSelectedId(),*from,*to,rate.getSelectedId(),index,
+            submit({format,scope.getSelectedId(),startTick,endTick,rate.getSelectedId(),index,
                     channels.getSelectedId()==2,audio && normalize.getToggleState(),
                     !audio || effects.getToggleState()});
         };
-        setSize(501,367);
+        setSize(535,386);
     }
     void resized() override {
         auto rows=getLocalBounds().reduced(23,15);
@@ -208,6 +216,7 @@ public:
             labels[size_t(fieldIndex)].setBounds(row.removeFromLeft(117));widget.setBounds(row);
         };
         field(0,source);
+        sourceSummary.setBounds(rows.removeFromTop(18).withTrimmedLeft(117));
         field(1,scope);
         auto time=rows.removeFromTop(36).reduced(0,4);
         labels[2].setBounds(time.removeFromLeft(117));first.setBounds(time.removeFromLeft(98));
@@ -238,14 +247,36 @@ private:
     int format=1;
     std::array<Label,7> labels;
     std::vector<ExportTimeline> timelines;
-    Label rangeError;
+    Label rangeError,sourceSummary;
     ComboBox source,scope,rate,channels;
-    TextEditor first,last;
+    TransportReadout first{3,false},last{3,false};
+    int startTick=0,endTick=0;
+    const ExportTimeline& selectedTimeline() const {
+        return timelines[size_t(std::max(0,source.getSelectedId()-1))];
+    }
+    void bindPosition(TransportReadout& readout,int& position,const String& title){
+        readout.setTitle(title);
+        readout.setTooltip("Drag a field or double-click it to enter a value");
+        const auto updated=[this,&readout,&position]{
+            const auto values=selectedTimeline().parts(position);
+            readout.display({String(values[0]).paddedLeft('0',2),String(values[1]).paddedLeft('0',2),String(values[2]).paddedLeft('0',2)});
+            rangeError.setText({},dontSendNotification);
+        };
+        readout.dragValue=[this,&position,updated](int part,int delta,bool){
+            position=selectedTimeline().drag(position,part,delta);updated();
+        };
+        readout.inputValue=[this,&position,updated](int part,const String& input){
+            auto fields=selectedTimeline().parts(position);
+            fields[size_t(part)]=input.getIntValue();
+            position=selectedTimeline().tickAt(fields);updated();
+        };
+    }
     void setRange(){
-        const auto& timeline=timelines[size_t(std::max(0,source.getSelectedId()-1))];
-        first.setText(timeline.position(timeline.start),false);
-        last.setText(timeline.position(timeline.end),false);
-        rangeError.setText({},dontSendNotification);
+        const auto& timeline=selectedTimeline();
+        startTick=timeline.start;endTick=timeline.end;
+        first.dragValue(2,0,false);last.dragValue(2,0,false);
+        sourceSummary.setText(timeline.patternNames,dontSendNotification);
+        sourceSummary.setTooltip(timeline.patternNames);
     }
     std::array<ToggleButton,4> formats;
     ToggleButton normalize{"Normalize"},effects{"Include effects"};

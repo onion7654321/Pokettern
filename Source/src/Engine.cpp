@@ -128,7 +128,7 @@ struct Voice {
     int channel=1;
     double age = 0, phase = 0, increment = 0, cursor = 0, step = 0;
     float level = 0, velocity = 0, pluck = 1;
-    bool released = false, pedalHeld = false;
+    bool released = false, pedalHeld = false, editorPreview = false;
     uint32 seed = 1;
 };
 
@@ -301,7 +301,7 @@ struct Slot {
     bool midiMonitor=true,audioMonitor=false;
     int64 midiInput=0;
     int auditionFrames=0,previewDuckFrames=0;
-    float previewDuckGain=1.f;
+    float previewDuckGain=1.f,duckStart=1.f,duckStep=0.f;
     int bus=-1;
     bool mpe=false,clearMpeZone=false;
     std::array<float,maxSends> sends{};
@@ -312,7 +312,7 @@ struct Slot {
     std::unique_ptr<AudioPluginInstance> plugin;
     std::unique_ptr<ParameterWatch> watch;
     AudioBuffer<float> buffer;
-    MidiBuffer events, live;
+    MidiBuffer events,live,editorNotes;
     Effects fx;
     std::array<AudioInsert,maxExternalEffects> inserts;
     std::vector<int> insertOrder;
@@ -333,7 +333,7 @@ struct Slot {
             plugin->prepareToPlay(rate,block);
         }
         buffer.setSize(plugin ? std::max({2,plugin->getTotalNumInputChannels(),plugin->getTotalNumOutputChannels()}) : 2,block);
-        events.ensureSize(4096); live.ensureSize(1024);
+        events.ensureSize(4096); live.ensureSize(1024);editorNotes.ensureSize(512);
         fx.prepare(rate,block);
         compensation.prepare({rate,(uint32)block,2});
         reset();
@@ -349,14 +349,14 @@ struct Slot {
     }
     void reset() {
         resetAutomation();
-        bendRatio.fill(1.);sustain=false;auditionFrames=previewDuckFrames=0;previewDuckGain=1.f;for(auto& v:voices)v={};
-        live.clear();events.clear();fx.reset();
+        bendRatio.fill(1.);sustain=false;auditionFrames=previewDuckFrames=0;previewDuckGain=duckStart=1.f;duckStep=0.f;for(auto& v:voices)v={};
+        live.clear();events.clear();editorNotes.clear();fx.reset();
         if(delayActive){compensation.reset();delayActive=false;}
         panic=true;
     }
     std::array<double,16> bendRatio{};
     bool sustain=false;
-    void note(const MidiMessage& message) {
+    void note(const MidiMessage& message,bool isEditor=false) {
         if(message.isPitchWheel()){
             const int channel=message.getChannel();
             bendRatio[size_t(channel-1)]=std::exp2((message.getPitchWheelValue()-8192)/8192.*(channel>1 && mpe?48.:2.)/12.);
@@ -381,6 +381,7 @@ struct Slot {
             if(sound==Sound::drumRack && !drumPads.contains(message.getNoteNumber()))return;
             *next = {};
             next->pitch = message.getNoteNumber();
+            next->editorPreview=isEditor;
             next->channel=message.getChannel();
             next->velocity = message.getFloatVelocity();
             next->increment = twoPi * MidiMessage::getMidiNoteInHertz(next->pitch) / rate;
@@ -392,8 +393,8 @@ struct Slot {
         } else if (message.isNoteOff() || message.isAllNotesOff()) {
             for (auto& v : voices) {
                 if((message.isAllNotesOff() && (message.getChannel()==1 || v.channel==message.getChannel()))
-                    || (message.isNoteOff() && v.channel==message.getChannel() && v.pitch==message.getNoteNumber())){
-                    v.pedalHeld=sustain && !message.isAllNotesOff();
+                    || (message.isNoteOff() && v.editorPreview==isEditor && v.channel==message.getChannel() && v.pitch==message.getNoteNumber())){
+                    v.pedalHeld=sustain && !isEditor && !message.isAllNotesOff();
                     if(!v.pedalHeld)v.released=true;
                 }
             }
@@ -424,11 +425,21 @@ struct Slot {
             if (plugin->getTotalNumOutputChannels() == 1) buffer.copyFrom(1,0,buffer,0,0,count);
         } else if (sound != Sound::plug && sound!=Sound::empty) {
             int cursor = 0;
-            for (const auto e : events) {
-                run(cursor,e.samplePosition);
-                note(e.getMessage());
-                cursor = e.samplePosition;
+            // Apply the transport's initial reset before injecting the preview voice.
+            const auto applyEditorNotes=[this]{
+                for(const auto event:editorNotes)note(event.getMessage(),true);
+                editorNotes.clear();
+            };
+            for(const auto event:events){
+                const auto message=event.getMessage();
+                const bool reset=event.samplePosition==0 &&
+                    (message.isAllSoundOff() || message.isAllNotesOff() || message.isPitchWheel());
+                if(!editorNotes.isEmpty() && !reset)applyEditorNotes();
+                run(cursor,event.samplePosition);
+                note(message);
+                cursor=event.samplePosition;
             }
+            if(!editorNotes.isEmpty())applyEditorNotes();
             run(cursor,count);
         }
     }
@@ -454,7 +465,7 @@ struct Slot {
                     if (!asset || (type==Sound::drumRack && pad==drumPads.end()) || player.length<=0) {v.pitch=-1;break;}
                     if (v.cursor>=player.length) {
                         if(!player.loop || type==Sound::drumRack){v.pitch=-1;break;}
-                        v.cursor=std::fmod(v.cursor,double(player.length));
+                        v.cursor=player.wrap(v.cursor);
                     }
                     if (!gated || !v.released) v.level += (.999f - v.level) * std::min(1.f,attack*7);
                     else v.level *= fade;
@@ -523,7 +534,7 @@ struct Slot {
                     v.phase += v.increment*bend;
                     if (v.phase > twoPi) v.phase=std::fmod(v.phase,twoPi);
                 }
-                const float gain = v.level * v.velocity;
+                const float gain = v.level * v.velocity * (v.editorPreview?1.f:duckStart+duckStep*i);
                 l[i] += left * gain; r[i] += right * gain;
                 ++v.age;
                 if (v.released && type != Sound::drums && ((type!=Sound::sample && type!=Sound::drumRack) || gated) && v.level < silence) {
@@ -795,7 +806,11 @@ struct Engine::Runtime : AudioPlayHead {
                 const auto& e = plan.events[nextEvent];
                 const auto frame = frameAt(e.tick);
                 if (frame >= end) break;
-                slots[size_t(e.track)].events.addEvent(e.message(),std::max(0,frame-renderPosition));
+                auto& slot=slots[size_t(e.track)];
+                auto message=e.message();
+                if(slot.sound==Sound::plug && slot.previewDuckFrames>0 && message.isNoteOn())
+                    message.setVelocity(std::max(1.f/127.f,message.getFloatVelocity()*.43f));
+                slot.events.addEvent(message,std::max(0,frame-renderPosition));
                 plannedHeld[size_t(e.track)].apply(e);
                 ++nextEvent;
             }
@@ -827,6 +842,12 @@ struct Engine::Runtime : AudioPlayHead {
             const bool frozen=isFrozen(int(i));
             const auto* curve=frozen?nullptr:envelopes[i];
             const auto localTick=curve?std::max(0.,automationTick-curve->start):0.;
+            const float duck=sequence && s.previewDuckFrames>0?.34f:1.f;
+            s.duckStart=s.previewDuckGain;
+            const float mixStep=std::min(1.f,float(n)/(float(rate)*.008f));
+            const float changedGain=s.previewDuckGain+(duck-s.previewDuckGain)*mixStep;
+            s.previewDuckGain=std::abs(changedGain-duck)<.001f?duck:changedGain;
+            s.duckStep=(s.previewDuckGain-s.duckStart)/std::max(1,n);
             const bool previewFrozen=frozen && !offline && s.auditionFrames>0;
             if(!frozen || previewFrozen){
                 if(s.watch)s.watch->advance(s.instrumentBypassed?nullptr:curve,localTick);
@@ -851,9 +872,9 @@ struct Engine::Runtime : AudioPlayHead {
                     double pos=(clipFrom+frame-start)*sample.rate/rate*reader.ratio;
                     if(pos>=reader.length){
                         if(!reader.loop)break;
-                        pos=std::fmod(pos,double(reader.length));
+                        pos=reader.wrap(pos);
                     }
-                    for(int c=0;c<2;++c)s.buffer.addSample(c,frame,reader.read(sample,c,pos));
+                    for(int c=0;c<2;++c)s.buffer.addSample(c,frame,reader.read(sample,c,pos)*(s.duckStart+s.duckStep*frame));
                 }
             }
             if(input && !frozen && s.audible && (s.audioMonitor || int(i)==monitorTake)){
@@ -871,12 +892,6 @@ struct Engine::Runtime : AudioPlayHead {
                 }
             }
             if(!frozen)s.processMix(n);
-            const float duck=sequence && s.previewDuckFrames>0?.45f:1.f;
-            if(duck!=s.previewDuckGain || duck<1.f){
-                const auto next=s.previewDuckGain+(duck-s.previewDuckGain)*std::min(1.f,float(n)/(float(rate)*.008f));
-                s.buffer.applyGainRamp(0,n,s.previewDuckGain,next);
-                s.previewDuckGain=std::abs(next-duck)<.001f?duck:next;
-            }
             s.previewDuckFrames=std::max(0,s.previewDuckFrames-n);
             const int delay=std::max(0,longest-latency[i]);
             if(longest>0){
@@ -1406,12 +1421,15 @@ void Engine::preview(int track, int pitch, int velocity, bool on) {
     const ScopedLock hold(lock);
     if(!isPositiveAndBelow(track,runtime->activeCount) || !isPositiveAndBelow(pitch,128))return;
     auto& slot=runtime->slots[size_t(track)];
-    if(runtime->isPlaying){
-        slot.previewDuckFrames=roundToInt(runtime->rate*(on?.9:.1));
+    const bool playing=runtime->isPlaying;
+    if(playing)slot.previewDuckFrames=roundToInt(runtime->rate*(on?.9:.12));
+    if(playing && slot.sound==Sound::plug){
         const auto& channels=runtime->plannedHeld[size_t(track)].velocity;
         if(std::any_of(channels.begin(),channels.end(),[pitch](const auto& notes){return notes[size_t(pitch)]!=0;}))return;
     }
-    slot.live.addEvent(on ? MidiMessage::noteOn(1,pitch,(uint8)velocity) : MidiMessage::noteOff(1,pitch),0);
+    const auto level=uint8(jlimit(1,127,playing?std::max(velocity,118):velocity));
+    auto& queued=slot.sound==Sound::plug?slot.live:slot.editorNotes;
+    queued.addEvent(on?MidiMessage::noteOn(1,pitch,level):MidiMessage::noteOff(1,pitch),0);
     slot.auditionFrames=std::max(slot.auditionFrames,roundToInt(runtime->rate*(on?2.0:.35)));
 }
 bool Engine::loadPlugin(int track,const PluginDescription& d,const MemoryBlock& state,String& error,const String& automationId) {
@@ -1756,7 +1774,8 @@ void Engine::audioDeviceIOCallbackWithContext(const float* const* inputs, int in
             if(previewCursor>=browserLast){
                 if(repeating)continue;
                 if(!looping || browserLast<=browserFirst){previewPaused=true;break;}
-                previewCursor=browserFirst+std::fmod(previewCursor-browserFirst,browserLast-browserFirst);
+                previewCursor=editorPreview?previewPlayback.wrap(previewCursor):
+                    browserFirst+std::fmod(previewCursor-browserFirst,browserLast-browserFirst);
             }
             for(int c=0;c<2;++c)
                 r.device.addSample(c,i,previewPlayback.read(preview,c,previewCursor)*level);

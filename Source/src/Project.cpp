@@ -265,6 +265,11 @@ static void writeSampleEdit(XmlElement& node,const Sample& sample) {
     e->setAttribute("start",p.start);e->setAttribute("end",p.end);
     e->setAttribute("gain",p.gain);e->setAttribute("tune",p.tune);e->setAttribute("fade",p.fade);e->setAttribute("fadeMode",int(p.fadeMode));
     e->setAttribute("root",p.rootNote);
+    if(p.fadeInMs>=0)e->setAttribute("fadeInMs",p.fadeInMs);
+    if(p.fadeOutMs>=0)e->setAttribute("fadeOutMs",p.fadeOutMs);
+    if(p.fadeInCurve!=0)e->setAttribute("fadeInCurve",p.fadeInCurve);
+    if(p.fadeOutCurve!=0)e->setAttribute("fadeOutCurve",p.fadeOutCurve);
+    if(p.crossfadeMs>0)e->setAttribute("crossfadeMs",p.crossfadeMs);
     if(p.pan!=0)e->setAttribute("pan",p.pan);
     if(p.mono)e->setAttribute("mono",true);
     e->setAttribute("reverse",p.reverse);e->setAttribute("loop",p.loop);
@@ -278,6 +283,11 @@ static void readSampleEdit(const XmlElement& node,const std::shared_ptr<Sample>&
         p.fade=float(e->getDoubleAttribute("fade"));
         p.fadeMode=SampleFade(jlimit(0,int(SampleFade::smooth),e->getIntAttribute("fadeMode")));
         p.rootNote=e->getIntAttribute("root",60);
+        p.fadeInMs=float(e->getDoubleAttribute("fadeInMs",-1));
+        p.fadeOutMs=float(e->getDoubleAttribute("fadeOutMs",-1));
+        p.fadeInCurve=float(e->getDoubleAttribute("fadeInCurve"));
+        p.fadeOutCurve=float(e->getDoubleAttribute("fadeOutCurve"));
+        p.crossfadeMs=float(e->getDoubleAttribute("crossfadeMs"));
         p.pan=float(e->getDoubleAttribute("pan",0));p.mono=e->getBoolAttribute("mono");
         p.reverse=e->getBoolAttribute("reverse");p.loop=e->getBoolAttribute("loop");
         p.clamp(sample->audio.getNumSamples());
@@ -384,6 +394,17 @@ static void saveAutomation(XmlElement& owner,const TakeAutomation& automation) {
         }
         writeCurve(item,idea.curve);
     }
+    for(const auto& [target,bank]:automation.parameterTakes){
+        auto& item=*node.createNewChildElement("parameterTakes");
+        item.setAttribute("kind",target.builtin);
+        item.setAttribute("selected",bank.selected);
+        if(target.builtin==4){
+            item.setAttribute("plugin",target.fx.plugin);
+            item.setAttribute("param",target.fx.parameter);
+        }
+        for(const auto& curve:bank.takes)
+            writeCurve(*item.createNewChildElement("take"),curve);
+    }
 }
 static void readAutomation(const XmlElement& owner,TakeAutomation& automation,int end) {
     const auto* node=owner.getChildByName("automation");
@@ -413,6 +434,26 @@ static void readAutomation(const XmlElement& owner,TakeAutomation& automation,in
             if(key.plugin.isEmpty() || key.parameter.isEmpty())continue;
         }
         automation.ideas.push_back({{kind,std::move(key)},name,readCurve(*item,end)});
+    }
+    for(auto* item:node->getChildWithTagNameIterator("parameterTakes")){
+        if(automation.parameterTakes.size()>=maxPluginCurves)break;
+        const int kind=item->getIntAttribute("kind");
+        if(kind<1 || kind>4)continue;
+        FxParameterKey key;
+        if(kind==4){
+            key={item->getStringAttribute("plugin").substring(0,120),item->getStringAttribute("param").substring(0,180)};
+            if(key.plugin.isEmpty() || key.parameter.isEmpty())continue;
+        }
+        ParameterTakeBank bank;
+        bank.takes.clear();
+        for(auto* take:item->getChildWithTagNameIterator("take")){
+            if(bank.takes.size()>=maxParameterIdeas)break;
+            bank.takes.push_back(readCurve(*take,end));
+        }
+        if(bank.takes.size()<2)continue;
+        bank.selected=jlimit(0,int(bank.takes.size())-1,item->getIntAttribute("selected"));
+        bank.takes[size_t(bank.selected)]={};
+        automation.parameterTakes[{kind,std::move(key)}]=std::move(bank);
     }
 }
 static void saveNotes(XmlElement& xml,const Notes& notes,const std::map<int,int>& bends) {

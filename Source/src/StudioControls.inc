@@ -555,10 +555,9 @@ void initStudio(){
         addToolMenuIcon(menu,2,"Mute","Mute notes",roll.tool==2);
         popup(menu,previewTool,[this](int id){setRollTool(id==1?3:2);});
     });
-    ghost.setTooltip("Ghost notes");
-    ghost.menuAction=[this]{PopupMenu m;m.addItem(1,"Show ghost notes",true,snapGhost);m.addSectionHeader("Sources for "+laneTrack().name);
-        for(int i=0;i<project.count;++i)if(i!=currentLane())m.addItem(10+i,project.channels[i].name,true,roll.ghostMask[currentLane()]&(TrackMask{1}<<i));
-        popup(m,ghost,[this](int id){if(id==1)snapGhost=!snapGhost;else{roll.ghostMask[currentLane()]^=TrackMask{1}<<(id-10);snapGhost=true;}roll.setGhost(snapGhost);ghost.setToggleState(snapGhost,dontSendNotification);});};
+    ghost.setTooltip("Ghost notes. Right-click a track in the menu to toggle it and keep the menu open.");
+    ghost.onClick=[this]{openGhostMenu();};
+    ghost.menuAction=ghost.onClick;
     button(*this,highlightBtn,"Scale highlight",[this]{PopupMenu m;m.addItem(1,"Off");m.addItem(2,"Follow pattern key");for(int r=0;r<12;++r){PopupMenu sub;for(int j=0;j<6;++j)sub.addItem(10+r*6+j,scaleNames()[j]);m.addSubMenu(pitchNames()[r],sub);}
         popup(m,highlightBtn,[this](int id){roll.highlight=id!=1;highlightRoot=id<=2?-1:(id-10)/6;highlightScale=id<=2?0:(id-10)%6;refreshRoll();});},"Scale highlight");
     button(*this,foldBtn,"Fold",[this]{roll.setFolded(!roll.folded);foldBtn.setToggleState(roll.folded,dontSendNotification);roll.repaint();},"Fold piano keys");

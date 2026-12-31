@@ -108,19 +108,6 @@ void Roll::playhead(int tick,bool follow) {
     head=tick;
     redraw(head);
 }
-void Roll::focusRange(LoopRegion range) {
-    if(!range.valid())return;
-    autoFit=false;
-    pixelsPerTick=jlimit(.01f,20.f,float(grid().getWidth())/float(range.end-range.start));
-    leftTick=float(range.start);
-    cursor=range.start;
-    selection.clear();
-    for(size_t i=0;i<notes().size();++i){
-        const auto& note=notes()[i];
-        if(visiblePitch(note.key) && note.tick<range.end && note.tick+note.length>range.start)selection.insert(i);
-    }
-    adjustScroll();repaint();
-}
 void Roll::fitHeight() {
     if(compactPitches()) {
         noteHeight=jlimit(7,40,grid().getHeight()/std::max(1,int(foldedPitches.size())));
@@ -271,7 +258,7 @@ Rectangle<float> Roll::block(const Note& n) const {
 }
 std::pair<int,int> Roll::gridAt(int tick) const {
     const auto [origin,meter]=pattern?pattern->meterAt(lane,tick):std::pair{0,Meter{}};
-    return {origin,gridDivision(gridMode,meter)};
+    return {origin,gridDivision(displayMode==Display::steps?stepGrid:gridMode,meter)};
 }
 int Roll::snappedMarker(int tick) const {
     if(!snapEnabled)return jlimit(0,length()-1,tick);
@@ -401,26 +388,104 @@ int Roll::velocityPointAt(Point<int> pos) const {
     }
     return nearest;
 }
+static String chordName(unsigned pitches,int bass) {
+    if(bass>=128)return {};
+    if((pitches & (pitches-1))==0)return pitchNames()[bass%12];
+    if(std::popcount(pitches)==2){
+        StringArray notes;
+        for(int pitch=0;pitch<12;++pitch)if(pitches&(1u<<pitch))notes.add(pitchNames()[pitch]);
+        return notes.joinIntoString(" + ");
+    }
+    constexpr unsigned root=1u;
+    constexpr auto bit=[](unsigned i){return 1u<<i;};
+    const std::pair<unsigned,const char*> chords[]{
+        {root|bit(4)|bit(7),""},{root|bit(3)|bit(7),"m"},{root|bit(3)|bit(6),"dim"},
+        {root|bit(4)|bit(8),"aug"},{root|bit(2)|bit(7),"sus2"},{root|bit(5)|bit(7),"sus4"},
+        {root|bit(4)|bit(7)|bit(10),"7"},{root|bit(4)|bit(7)|bit(11),"maj7"},
+        {root|bit(3)|bit(7)|bit(10),"m7"},{root|bit(3)|bit(7)|bit(11),"mMaj7"},
+        {root|bit(3)|bit(6)|bit(10),"m7b5"},{root|bit(3)|bit(6)|bit(9),"dim7"},
+        {root|bit(4)|bit(7)|bit(9),"6"},{root|bit(3)|bit(7)|bit(9),"m6"}
+    };
+    for(int i=0;i<12;++i){
+        const int pitch=(bass+i)%12;
+        const unsigned intervals=((pitches>>pitch)|(pitches<<(12-pitch)))&0xfffu;
+        for(const auto& [patternIntervals,suffix]:chords)if(intervals==patternIntervals){
+            auto name=pitchNames()[pitch]+suffix;
+            if(pitch!=bass%12)name+="/"+pitchNames()[bass%12];
+            return name;
+        }
+    }
+    return "No matching chord";
+}
+static void staffClef(Graphics& g,float x,float middle,float gap,bool treble) {
+    Path path;
+    if(treble){
+        path.startNewSubPath(8,36);
+        path.cubicTo(15,36,16,30,13,24);
+        path.cubicTo(9,14,9,0,14,-5);
+        path.cubicTo(19,0,15,8,10,12);
+        path.cubicTo(-2,22,1,29,10,30);
+        path.cubicTo(21,31,21,18,12,18);
+        path.cubicTo(6,18,6,25,11,26);
+    }else{
+        path.startNewSubPath(1,19);
+        path.cubicTo(18,15,21,0,11,-1);
+        path.cubicTo(5,-2,1,2,2,6);
+    }
+    const float scale=gap*(treble?.088f:.11f);
+    path.applyTransform(AffineTransform::scale(scale).translated(x,middle-(treble?gap*1.9f:0.f)));
+    g.strokePath(path,PathStrokeType(std::max(1.4f,gap*.19f),PathStrokeType::curved,PathStrokeType::rounded));
+    if(treble)g.fillEllipse(x+6.f*scale,middle-gap*1.9f+35.f*scale,4.f*scale,4.f*scale);
+    else{
+        g.fillEllipse(x,middle+gap*.3f,4.f*scale,4.f*scale);
+        for(int sign:{-1,1})g.fillEllipse(x+20.f*scale,middle+sign*gap*.5f-1.5f,3,3);
+    }
+}
+
 void Roll::paintStaff(Graphics& g) {
     const auto area=grid().withLeft(0);
     Graphics::ScopedSaveState state(g);
     g.reduceClipRegion(area);
-    g.setColour(ui::surface(0xff25262a));g.fillRect(area);
-    const int gap=jlimit(5,12,area.getHeight()/18);
-    const int treble=area.getCentreY()-gap*2,bass=area.getCentreY()+gap*4;
+    if(area.isEmpty())return;
+    const auto paper=staffLight?Colour(0xfff7f6ef):Colour(0xff202831);
+    const auto ink=staffLight?Colour(0xff202730):Colour(0xfff0f3f5);
+    const auto line=staffLight?Colour(0xff7b858b):Colour(0xff82939f);
+    const auto noteColour=staffTint.isTransparent()?ink:ui::tone(staffTint,paper,4.5f);
+    g.setColour(paper);g.fillRect(area);
+    const int gap=jlimit(4,14,area.getHeight()/18);
+    const int treble=area.getCentreY()-gap,bass=area.getCentreY()+gap*6;
     const int x0=area.getX()+8;
-    g.setColour(ui::line);
+    g.setColour(line);
     for(int bottom:{treble,bass})for(int i=0;i<5;++i)
         g.drawHorizontalLine(bottom-i*gap,float(x0),float(area.getRight()));
-    g.setFont(ui::font(11,true));g.setColour(ui::subtle);
-    g.drawText("Treble",x0,treble-4*gap-18,60,16,Justification::centredLeft);
-    g.drawText("Bass",x0,bass-4*gap-18,60,16,Justification::centredLeft);
+    const auto dirty=g.getClipBounds();
+    const float firstX=float(jmax(keyboardWidth(),dirty.getX()-40));
+    const float lastX=float(jmin(area.getRight(),dirty.getRight()+22));
+    const int leftBar=pattern->barAt(tickAt(int(firstX),true));
+    const int rightBar=pattern->barAt(tickAt(int(lastX),true));
+    const auto meter=pattern->meterForBar(leftBar);
+    g.setColour(ink);
+    g.drawVerticalLine(x0,float(treble-gap*4),float(bass));
+    for(int bottom:{treble,bass}){
+        staffClef(g,float(x0+7),float(bottom-2*gap),float(gap),bottom==treble);
+        g.setFont(ui::font(float(gap)*1.2f,true));
+        g.drawText(String(meter.numerator),x0+30,bottom-4*gap,28,2*gap,Justification::centred);
+        g.drawText(String(meter.denominator),x0+30,bottom-2*gap,28,2*gap,Justification::centred);
+    }
+    std::map<int,std::pair<unsigned,int>> harmony;
+    std::set<int> occupiedBars;
     constexpr std::array<int,12> degree{0,0,1,1,2,3,3,4,4,5,5,6};
     constexpr unsigned accidental=(1u<<1)|(1u<<3)|(1u<<6)|(1u<<8)|(1u<<10);
     for(size_t i=0;i<notes().size();++i){
         const auto& note=notes()[i];
-        const float x=xAt(note.tick)+5.f;
-        if(x<keyboardWidth()-10 || x>=area.getRight()+10)continue;
+        const float x=xAt(note.tick)+8.f;
+        if(x<firstX-12.f || x>=lastX)continue;
+        occupiedBars.insert(pattern->barAt(note.tick));
+        if(staffNames && !note.muted){
+            auto [at,inserted]=harmony.try_emplace(note.tick,std::pair{0u,note.key});
+            at->second.first|=1u<<(note.key%12);
+            at->second.second=std::min(at->second.second,note.key);
+        }
         const int pitch=note.key%12;
         const int diatonic=note.key/12*7+degree[size_t(pitch)];
         const bool high=note.key>=60;
@@ -428,16 +493,124 @@ void Roll::paintStaff(Graphics& g) {
         const int position=diatonic-(high?37:25);
         const float y=float(bottom)-position*gap*.5f;
         if(y<area.getY()+2 || y>area.getBottom()-2)continue;
-        g.setColour(note.muted?ui::dim:selection.contains(i)?Colours::gold:ui::text);
+        g.setColour(note.muted?line:selection.contains(i)?(staffLight?Colour(0xff236682):Colour(0xff86caff)):noteColour);
         if(position<0 || position>8)for(int ledger=position<0?-2:10;position<0?ledger>=position:ledger<=position;ledger+=position<0?-2:2)
-            g.drawLine(x-3.f,float(bottom)-ledger*gap*.5f,x+9.f,float(bottom)-ledger*gap*.5f);
-        g.fillEllipse(x,y-3.f,8.f,6.f);
-        if(note.length<ppq*4)g.drawLine(x+7.f,y,x+7.f,y-gap*2.4f,1.f);
-        if(accidental&(1u<<pitch))g.drawText("#",int(x)-10,int(y)-7,9,14,Justification::centred);
+            g.drawLine(x-3.f,float(bottom)-ledger*gap*.5f,x+12.f,float(bottom)-ledger*gap*.5f);
+        const float h=std::max(4.f,gap*.7f);
+        Rectangle<float> headBounds(x,y-h*.5f,h*1.38f,h);
+        if(note.length>=ppq*2)g.drawEllipse(headBounds,1.35f);
+        else g.fillEllipse(headBounds);
+        if(note.length<ppq*4){
+            const bool down=position>=4;
+            const float stem=down?x+1.f:headBounds.getRight()-1.f;
+            const float end=y+(down?1.f:-1.f)*gap*2.65f;
+            g.drawLine(stem,y,stem,end,1.25f);
+            const auto flags=note.length<=ppq/8?3:note.length<=ppq/4?2:note.length<=ppq/2?1:0;
+            for(int n=0;n<flags;++n){
+                const auto top=end+(down?-1.f:1.f)*n*gap*.54f;
+                const float direction=down?-1.f:1.f;
+                Path flag;
+                flag.startNewSubPath(stem,top);
+                flag.quadraticTo(stem+gap*.95f,top+direction*gap*.7f,stem+gap*.42f,top+direction*gap*1.33f);
+                g.strokePath(flag,PathStrokeType(1.6f));
+            }
+        }
+        if(accidental&(1u<<pitch)){
+            g.setFont(ui::font(float(gap)+2,true));
+            g.drawText("#",int(x)-10,int(y)-8,10,16,Justification::centred);
+        }
+        if(note.length==ppq*3/4 || note.length==ppq*3/2 || note.length==ppq*3)
+            g.fillEllipse(headBounds.getRight()+3,y-1.5f,3,3);
+    }
+    for(int bar=leftBar;bar<=rightBar;++bar){
+        const int x=roundToInt(xAt(pattern->barTick(bar)));
+        g.setColour(line);g.drawVerticalLine(x,float(treble-4*gap),float(bass));
+        if(!occupiedBars.contains(bar)){
+            const float rest=(x+xAt(pattern->barTick(bar+1)))*.5f;
+            g.setColour(ink);
+            for(int bottom:{treble,bass})g.fillRect(rest-4,bottom-gap*3.f,8.f,gap*.46f);
+        }
+    }
+    if(staffNames){
+        const int y=std::max(area.getY()+2,treble-6*gap-5);
+        g.setFont(ui::font(11,true));g.setColour(ink);
+        float previous=-100.f;
+        for(const auto& [tick,voicing]:harmony){
+            const float x=xAt(tick)+6.f;
+            if(x<previous+4.f)continue;
+            const auto [mask,bottom]=voicing;
+            const auto name=std::popcount(mask)==1?noteName(bottom):chordName(mask,bottom);
+            if(name=="No matching chord")continue;
+            const int width=GlyphArrangement::getStringWidthInt(g.getCurrentFont(),name)+4;
+            g.drawText(name,int(x),y,width,16,Justification::centredLeft);
+            previous=x+width;
+        }
     }
     if(head>=0){
-        g.setColour(ui::mint);
+        g.setColour(staffLight?Colour(0xff247687):Colour(0xff7ce4bc));
         g.drawVerticalLine(roundToInt(xAt(head)),float(area.getY()),float(area.getBottom()));
+    }
+}
+
+void Roll::paintSteps(Graphics& g) {
+    const auto area=grid().withLeft(0);
+    Graphics::ScopedSaveState state(g);
+    g.reduceClipRegion(area);
+    g.setColour(Colour(0xff171e28));g.fillRect(area);
+    if(!drumPads || foldedPitches.empty()){
+        g.setFont(ui::font(13));g.setColour(ui::subtle);
+        g.drawText("Load a sample on a Drum Rack pad to programme steps.",area.reduced(10),Justification::centred);
+        return;
+    }
+    const auto clip=g.getClipBounds();
+    const int left=tickAt(clip.getX()-4,true),right=tickAt(clip.getRight()+4,true);
+    struct Step {int tick,end,index;};
+    std::vector<Step> cells;
+    for(int bar=pattern->barAt(left);bar<pattern->bars && pattern->barTick(bar)<=right;++bar){
+        const int begin=pattern->barTick(bar),end=pattern->barTick(bar+1);
+        const int step=gridDivision(stepGrid,pattern->meterForBar(bar));
+        for(int tick=begin+std::max(0,(left-begin)/step)*step;tick<end && tick<=right;tick+=step)
+            cells.push_back({tick,std::min(end,tick+step), (tick-begin)/step});
+    }
+    std::map<std::pair<int,int>,int> hits;
+    for(const auto& note:notes())if(note.tick>=left-ppq && note.tick<=right){
+        const auto [origin,step]=gridAt(note.tick);
+        const auto tick=alignGrid(note.tick,origin,step,false);
+        const auto key=std::pair{note.key,tick};
+        const int value=note.muted?-1:note.velocity;
+        if(const auto old=hits.find(key);old!=hits.end())old->second=std::max(value,old->second);
+        else hits.emplace(key,value);
+    }
+    for(const auto key:foldedPitches){
+        const int row=rowForPitch(key);
+        const int y=ruler+row*noteHeight;
+        if(row<0 || y>=area.getBottom() || y+noteHeight<=clip.getY() || y>=clip.getBottom())continue;
+        g.setColour(row%2?Colour(0xff293641):Colour(0xff303e4b));
+        auto label=Rectangle<int>(0,y+1,keyboardWidth()-2,noteHeight-2);
+        g.fillRoundedRectangle(label.toFloat(),3.f);
+        g.setColour(Colour(0xffd5e3ec));g.setFont(ui::font(10,true));
+        g.drawText(noteName(key)+"  "+drumPads->at(key)->name,label.reduced(6,0),Justification::centredLeft,true);
+        for(const auto& cell:cells){
+            const float x=xAt(cell.tick),width=xAt(cell.end)-x;
+            if(width<=2.f)continue;
+            const Rectangle<float> bounds(x+1.f,float(y+1),width-2.f,float(noteHeight-2));
+            const auto found=hits.find({key,cell.tick});
+            const auto base=(cell.index/4)%2?Colour(0xff26333e):Colour(0xff334554);
+            g.setColour(base);g.fillRoundedRectangle(bounds,2.5f);
+            if(cell.index%4==0){
+                g.setColour(Colour(0xff617b90));
+                g.drawVerticalLine(roundToInt(x),float(y+2),float(y+noteHeight-2));
+            }
+            if(found!=hits.end()){
+                const float height=bounds.getHeight()*jlimit(.28f,1.f,found->second/127.f);
+                g.setColour(found->second<0?Colour(0xff758093):Colour(0xff80dfbf));
+                g.fillRoundedRectangle(bounds.withY(bounds.getBottom()-height).withHeight(height).reduced(1.f),2.f);
+            }
+        }
+    }
+    if(head>=0){
+        const float x=xAt(head);
+        g.setColour(Colour(0xffbbf9df));g.fillRect(x,float(area.getY()),1.5f,float(area.getHeight()));
     }
 }
 void Roll::paint(Graphics& g) {
@@ -606,9 +779,10 @@ void Roll::paint(Graphics& g) {
         g.drawText("Choose a plug-in parameter or use Last Tweak.",v.reduced(14,0),Justification::centredLeft);
     }
     if(pattern && displayMode==Display::staff)paintStaff(g);
+    if(pattern && displayMode==Display::steps)paintSteps(g);
     if (pattern) {
         const auto noteClip=a.getIntersection(dirty).toFloat();
-        if(!noteClip.isEmpty() && displayMode!=Display::staff){
+        if(!noteClip.isEmpty() && displayMode==Display::piano){
             Graphics::ScopedSaveState clip(g);
             g.reduceClipRegion(a);
             if (ghost) {
@@ -637,11 +811,6 @@ void Roll::paint(Graphics& g) {
                 const bool selected=!generatorPreview && selection.contains(index);
                 auto fill=n.muted?Colour(0xffb3b7be):generatorPreview?Colour(0xff80cbaf):selected?Colour(0xffffdf8c):rollColour;
                 if(!selected && !n.muted && !generatorPreview)fill=ui::tone(fill,ui::surface(0xff292a2e),3.f);
-                if(displayMode==Display::steps){
-                    const float size=std::min(14.f,rect.getHeight());
-                    g.setColour(fill);g.fillRoundedRectangle({rect.getX()+1.f,rect.getCentreY()-size*.5f,size,size},2.f);
-                    continue;
-                }
                 g.setColour(fill); g.fillRoundedRectangle(rect,3.f);
                 const auto ink=ui::inkOn(fill);
                 g.setColour(ui::lightTheme?(selected?text:fill.darker(.65f)):selected?text:rollColour.brighter(.16f));
@@ -872,19 +1041,7 @@ void Roll::mouseMove(const MouseEvent& e) {
     }else if(hit>=0 && hit!=hoverNote){
         const auto& note=notes()[size_t(hit)];
         hint=noteName(note.key)+"  /  Velocity "+String(note.velocity);
-        if(trackName){
-            StringArray overlaps;
-            for(int i=0;i<tracks;++i)if(i!=lane){
-                const auto& source=pattern->lanes[size_t(i)];
-                if(std::any_of(source.begin(),source.end(),[&](const Note& n){
-                    return !n.muted && n.key==note.key && n.tick<note.tick+note.length && n.tick+n.length>note.tick;
-                })){
-                    auto name=trackName(i);
-                    if(name.isNotEmpty())overlaps.add(name);
-                }
-            }
-            if(!overlaps.isEmpty())hint+="  /  Overlap: "+overlaps.joinIntoString(", ");
-        }
+
     }
     if(drumPads && hasPitchAt(pos.y) && pos.x<keyboardWidth() && pos.y>=ruler && pos.y<grid().getBottom())
         if(auto it=drumPads->find(keyAt(pos.y));it!=drumPads->end())hint=it->second->name;
@@ -983,7 +1140,9 @@ void Roll::mouseDown(const MouseEvent& e) {
         const auto [origin,step]=gridAt(raw);
         const int at=jlimit(0,length()-1,alignGrid(raw,origin,step,false));
         const int key=keyAt(e.y);
-        const auto note=std::find_if(notes().begin(),notes().end(),[&](const Note& n){return n.tick==at && n.key==key;});
+        const auto note=std::find_if(notes().begin(),notes().end(),[&](const Note& n){
+            return n.tick>=at && n.tick<at+step && n.key==key;
+        });
         if(note!=notes().end())notes().erase(note);
         else if(addRollNote(notes(),{at,std::min(step,length()-at),key,96}))listen(key);
         selection.clear();edited(std::move(old));return;
@@ -1559,44 +1718,6 @@ void Roll::nudge(int direction,bool resize) {
     edited(std::move(old));
 }
 
-String Roll::detectChord() const {
-    if(!pattern || selection.empty())return {};
-    unsigned pitches=0;
-    int bass=128;
-    for(auto index:selection){
-        if(index>=notes().size())continue;
-        const auto key=notes()[index].key;
-        pitches|=1u<<(key%12);
-        bass=std::min(bass,key);
-    }
-    if(bass>=128)return {};
-    if((pitches & (pitches-1))==0)return pitchNames()[bass%12];
-    if(std::popcount(pitches)==2){
-        StringArray notes;
-        for(int pitch=0;pitch<12;++pitch)if(pitches&(1u<<pitch))notes.add(pitchNames()[pitch]);
-        return notes.joinIntoString(" + ");
-    }
-    constexpr unsigned root=1u;
-    constexpr auto bit=[](unsigned i){return 1u<<i;};
-    const std::pair<unsigned,const char*> chords[]{
-        {root|bit(4)|bit(7),""},{root|bit(3)|bit(7),"m"},{root|bit(3)|bit(6),"dim"},
-        {root|bit(4)|bit(8),"aug"},{root|bit(2)|bit(7),"sus2"},{root|bit(5)|bit(7),"sus4"},
-        {root|bit(4)|bit(7)|bit(10),"7"},{root|bit(4)|bit(7)|bit(11),"maj7"},
-        {root|bit(3)|bit(7)|bit(10),"m7"},{root|bit(3)|bit(7)|bit(11),"mMaj7"},
-        {root|bit(3)|bit(6)|bit(10),"m7b5"},{root|bit(3)|bit(6)|bit(9),"dim7"},
-        {root|bit(4)|bit(7)|bit(9),"6"},{root|bit(3)|bit(7)|bit(9),"m6"}
-    };
-    for(int i=0;i<12;++i){
-        const int pitch=(bass+i)%12;
-        const unsigned intervals=((pitches>>pitch)|(pitches<<(12-pitch)))&0xfffu;
-        for(const auto& [patternIntervals,suffix]:chords)if(intervals==patternIntervals){
-            auto name=pitchNames()[pitch]+suffix;
-            if(pitch!=bass%12)name+="/"+pitchNames()[bass%12];
-            return name;
-        }
-    }
-    return "No matching chord";
-}
 
 void Roll::toggleNotes() {
     if (!pattern || selection.empty()) return;

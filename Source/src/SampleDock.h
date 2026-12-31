@@ -1,4 +1,5 @@
 #pragma once
+#include "TransportReadout.h"
 #include "Engine.h"
 #include "Icons.h"
 
@@ -9,7 +10,8 @@ class SampleDock final : public Component, public SettableTooltipClient {
     SampleEdit edit;
     TakeDisplay capture;
     TextButton source,play,stop,record,reverse,loop,mode,reset,zero;
-    ComboBox rootNote,fadePreset;
+    TransportReadout rootNote{1,false};
+    TextButton fadeView{"Fade"};
     struct ResettableSlider final : Slider {
         void mouseDown(const MouseEvent& event) override {
             if(!event.mods.isPopupMenu()){Slider::mouseDown(event);return;}
@@ -21,10 +23,12 @@ class SampleDock final : public Component, public SettableTooltipClient {
                 });
         }
     };
-    ResettableSlider gain,tune,fade;
+    ResettableSlider gain,tune;
     Rectangle<int> wave,caption,rangeLabel;
-    std::array<Rectangle<int>,3> labels;
-    bool isTake=false,busy=false,editable=false,gate=false,hasTake=false,hasInstrument=false;
+    std::array<Rectangle<int>,2> labels;
+    bool editingFades=false;
+    float curveAtPress=0;
+    bool isTake=false;busy=false,editable=false,gate=false,hasTake=false,hasInstrument=false;
     int anchor=0,drag=0;
     float progress=-1;
     int frames() const {return sample?sample->audio.getNumSamples():0;}
@@ -50,20 +54,17 @@ class SampleDock final : public Component, public SettableTooltipClient {
         record.setToggleState(busy,dontSendNotification);
         stop.setEnabled(busy || sample!=nullptr);
         record.setButtonText(busy?"Keep take":"Record");
-        for(Component* c:std::array<Component*,8>{&gain,&tune,&fade,&fadePreset,&reverse,&loop,&reset,&zero})
+        for(Component* c:std::array<Component*,7>{&gain,&tune,&fadeView,&reverse,&loop,&reset,&zero})
             c->setEnabled(!busy && editable && sample!=nullptr);
         mode.setEnabled(!busy && editable && sample && !isTake);
         rootNote.setEnabled(!busy && editable && sample && !isTake);
-        rootNote.setSelectedId(edit.rootNote+1,dontSendNotification);
+        rootNote.display({noteName(edit.rootNote),{}, {}});
+        fadeView.setToggleState(editingFades,dontSendNotification);
         mode.setButtonText(isTake?"Clip":edit.loop?"Sustain":gate?"Gate":"One-shot");
         reverse.setToggleState(edit.reverse,dontSendNotification);
         loop.setToggleState(edit.loop,dontSendNotification);
         gain.setValue(edit.gain,dontSendNotification);
         tune.setValue(edit.tune,dontSendNotification);
-        fade.setValue(edit.fade,dontSendNotification);
-        fadePreset.setSelectedId(int(edit.fadeMode)+1,dontSendNotification);
-        const bool custom=edit.fadeMode==SampleFade::custom;
-        if(fade.isVisible()!=custom){fade.setVisible(custom);resized();}
         repaint();
     }
 public:
@@ -109,19 +110,33 @@ public:
         };
         control(gain,-60,12," dB",&SampleEdit::gain);
         control(tune,-24,24," st",&SampleEdit::tune);
-        control(fade,0,500," ms",&SampleEdit::fade);
-        addAndMakeVisible(fadePreset);
-        fadePreset.addItemList({"Custom","Off","No bleeding","Transient","Smooth"},1);
-        fadePreset.onChange=[this]{
-            if(fadePreset.getSelectedId()<1)return;
-            edit.fadeMode=SampleFade(fadePreset.getSelectedId()-1);
-            fade.setVisible(edit.fadeMode==SampleFade::custom);
-            resized();commit();
-        };
+        add(fadeView,"Fade","Edit fade handles and loop crossfade on the waveform");
+        fadeView.getProperties().set("solid",true);
+        fadeView.onClick=[this]{editingFades=!editingFades;sync();};
         addAndMakeVisible(rootNote);
-        for(int note=0;note<128;++note)rootNote.addItem(noteName(note),note+1);
-        rootNote.setTooltip("Sample root note: this MIDI note plays at the original pitch");
-        rootNote.onChange=[this]{if(rootNote.getSelectedId()>0){edit.rootNote=rootNote.getSelectedId()-1;commit();}};
+        rootNote.setTitle("Sample root note");
+        rootNote.setTooltip("Drag to transpose the root note. Double-click to enter a note or its MIDI number.");
+        rootNote.allowText("ABCDEFGabcdefg#b0123456789-♯♭");
+        rootNote.dragValue=[this](int,int delta,bool){
+            edit.rootNote=jlimit(0,127,edit.rootNote+delta);
+            rootNote.display({noteName(edit.rootNote),{}, {}});
+            commit();
+        };
+        rootNote.inputValue=[this](int,const String& entry){
+            auto input=entry.trim().replaceCharacter(L'♯','#').replaceCharacter(L'♭','b');
+            if(input.isNotEmpty() && input.containsOnly("0123456789")){
+                edit.rootNote=jlimit(0,127,input.getIntValue());commit();return;
+            }
+            constexpr std::array<int,7> pitches{9,11,0,2,4,5,7};
+            if(input.length()<2)return;
+            const auto letter=int(CharacterFunctions::toUpperCase(input[0]))-'A';
+            if(!isPositiveAndBelow(letter,int(pitches.size())))return;
+            const int alteration=input[1]=='#'?1:input[1]=='b'?-1:0;
+            const auto octave=input.substring(alteration==0?1:2);
+            if(octave.isEmpty() || octave=="-" || !octave.containsOnly("-0123456789"))return;
+            edit.rootNote=jlimit(0,127,(octave.getIntValue()+1)*12+pitches[size_t(letter)]+alteration);
+            commit();
+        };
         setTooltip("Drag a range or either flag. Double-click for the full range. Right-click to audition here.");
     }
     void bind(std::shared_ptr<Sample> instrument,std::shared_ptr<Sample> take,bool selectTake,bool canEdit,bool recording,bool gated){
@@ -151,9 +166,7 @@ public:
             slider->setBounds(lower.removeFromLeft(getWidth()<690?72:89).reduced(1,1));
             lower.removeFromLeft(4);
         }
-        labels[2]=lower.removeFromLeft(34);
-        fadePreset.setBounds(lower.removeFromLeft(std::min(104,lower.getWidth())).reduced(1));
-        if(fade.isVisible())fade.setBounds(lower.removeFromLeft(std::min(75,lower.getWidth())).reduced(1));
+        fadeView.setBounds(lower.removeFromLeft(std::min(57,lower.getWidth())).reduced(1));
         rootNote.setBounds(lower.removeFromLeft(std::min(65,lower.getWidth())).reduced(1));
         rangeLabel=lower;
         wave=area.reduced(2,3);
@@ -165,7 +178,7 @@ public:
         const String title=busy?(capture.lead>0?"Count-in":"Recording"):sample?sample->name:String{};
         g.drawText(title,caption,Justification::centredLeft,true);
         g.setFont(font(12));g.setColour(subtle);
-        for(int i=0;i<3;++i)g.drawText(std::array{"Gain","Pitch","Fade"}[size_t(i)],labels[size_t(i)],Justification::centredLeft);
+        for(int i=0;i<2;++i)g.drawText(std::array{"Gain","Pitch"}[size_t(i)],labels[size_t(i)],Justification::centredLeft);
         if(busy && capture.rate>0){
             g.setColour(Colours::salmon);
             g.drawText(String((capture.position-capture.start)/capture.rate,2)+" s   "+Decibels::toString(Decibels::gainToDecibels(capture.level),1),
@@ -205,24 +218,96 @@ public:
                 g.fillRect(x-(side?7:0),wave.getY(),8,8);
             }
         }
+        if(editingFades && !busy && sample)paintFades(g);
         float pos=busy?float(capture.position)/std::max(1,capture.limit):progress;
         if(pos>=0){g.setColour(text);g.fillRect(wave.getX()+roundToInt(pos*(w-1)),wave.getY(),1,wave.getHeight());}
     }
+    int fadeHandleAt(Point<int> point) const {
+        if(!sample || !editingFades)return 0;
+        const auto handles=fadeHandles();
+        for(int i=0;i<int(handles.size());++i){
+            if(i==4 && !edit.loop)continue;
+            if(handles[size_t(i)].getDistanceFrom(point.toFloat())<=8.f)return i+4;
+        }
+        return 0;
+    }
+    std::array<Point<float>,5> fadeHandles() const {
+        const SamplePlayback playback(*sample,edit);
+        const float start=float(xAt(edit.reverse?edit.end:edit.start));
+        const float end=float(xAt(edit.reverse?edit.start:edit.end));
+        const auto x=[&](float frames){return start+(end-start)*frames/std::max(1,edit.end-edit.start);};
+        const float top=float(wave.getY()+7),bottom=float(wave.getBottom()-8),height=std::max(1.f,bottom-top);
+        return {{{x(playback.fadeIn),top},{x(playback.length-playback.fadeOut),top},
+                 {x(playback.fadeIn*.5f),bottom-height*SamplePlayback::fadeCurve(.5f,edit.fadeInCurve)},
+                 {x(playback.length-playback.fadeOut*.5f),bottom-height*SamplePlayback::fadeCurve(.5f,edit.fadeOutCurve)},
+                 {x(playback.length-playback.crossfade),bottom}}};
+    }
+    void paintFades(Graphics& g) const {
+        const SamplePlayback playback(*sample,edit);
+        const auto points=fadeHandles();
+        const float start=float(xAt(edit.reverse?edit.end:edit.start));
+        const float end=float(xAt(edit.reverse?edit.start:edit.end));
+        const float top=float(wave.getY()+7),bottom=float(wave.getBottom()-8),height=std::max(1.f,bottom-top);
+        const auto curve=[&](float from,float to,float bend,Colour colour){
+            Path line;
+            line.startNewSubPath(from,bottom);
+            for(int i=1;i<=24;++i){
+                const float t=i/24.f;
+                line.lineTo(from+(to-from)*t,bottom-height*SamplePlayback::fadeCurve(t,bend));
+            }
+            g.setColour(colour);
+            g.strokePath(line,PathStrokeType(2.f));
+        };
+        curve(start,points[0].x,edit.fadeInCurve,Colour(0xff8cddbc));
+        curve(end,points[1].x,edit.fadeOutCurve,Colour(0xff8cddbc));
+        const auto cross=Colour(0xffe7ad68);
+        if(edit.loop && playback.crossfade>0){
+            const float x=points[4].x;
+            curve(x,end,edit.fadeOutCurve,cross);
+            curve(end,x,-edit.fadeOutCurve,cross.withAlpha(.65f));
+        }
+        for(int i=0;i<int(points.size());++i){
+            if(i==4 && !edit.loop)continue;
+            const auto at=points[size_t(i)];
+            g.setColour(i==4?cross:Colour(0xffd0f3e5));
+            if(i<2 || i==4)g.fillRoundedRectangle(at.x-4,at.y-4,8,8,2);
+            else g.fillEllipse(at.x-3,at.y-3,6,6);
+        }
+    }
     void mouseMove(const MouseEvent& e)override{
         const bool handle=sample && wave.contains(e.getPosition()) && std::min(std::abs(e.x-xAt(edit.start)),std::abs(e.x-xAt(edit.end)))<8;
-        setMouseCursor(editable && handle?MouseCursor::LeftRightResizeCursor:MouseCursor::NormalCursor);
+        const int fade=editable?fadeHandleAt(e.getPosition()):0;
+        setMouseCursor(fade==6 || fade==7?MouseCursor::UpDownResizeCursor:
+            fade || (editable && handle)?MouseCursor::LeftRightResizeCursor:MouseCursor::NormalCursor);
     }
     void mouseDown(const MouseEvent& e)override{
         if(busy || !sample || !wave.contains(e.getPosition()))return;
         anchor=frameAt(e.x);
         if(e.mods.isPopupMenu()){listen(anchor);return;}
         if(!editable)return;
+        if(const int fade=fadeHandleAt(e.getPosition());fade){
+            drag=fade;
+            curveAtPress=drag==6?edit.fadeInCurve:edit.fadeOutCurve;
+            return;
+        }
         if(e.getNumberOfClicks()>1){edit.start=0;edit.end=frames();commit();return;}
         const int left=std::abs(e.x-xAt(edit.start)),right=std::abs(e.x-xAt(edit.end));
         drag=std::min(left,right)<8?(left<right?1:2):3;
     }
     void mouseDrag(const MouseEvent& e)override{
         if(!drag || !sample || busy || !editable || !e.mouseWasDraggedSinceMouseDown())return;
+        if(drag>=4){
+            const float travel=std::abs(frameAt(e.x)-((drag==4)!=edit.reverse?edit.start:edit.end));
+            const auto ms=std::min(travel,float(edit.end-edit.start)*.5f)*1000.f/float(sample->rate);
+            if(drag==4)edit.fadeInMs=ms;
+            else if(drag==5)edit.fadeOutMs=ms;
+            else if(drag==8)edit.crossfadeMs=ms;
+            else {
+                auto& curve=drag==6?edit.fadeInCurve:edit.fadeOutCurve;
+                curve=jlimit(-1.f,1.f,curveAtPress-4.f*e.getDistanceFromDragStartY()/std::max(12,wave.getHeight()-15));
+            }
+            repaint(wave);return;
+        }
         const int at=crossing(frameAt(e.x));
         if(drag==1)edit.start=std::min(at,edit.end-1);
         else if(drag==2)edit.end=std::max(at,edit.start+1);

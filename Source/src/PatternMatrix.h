@@ -13,12 +13,11 @@ public:
     struct LaneRange {int pattern=-1,lane=-1;LoopRegion ticks;};
     LaneRange range;
     std::function<void(LaneRange,int,int,int)> duplicateRange;
-    std::function<void(LaneRange)> focusRange;
     bool showLoop=false,showMarkers=true;
     Grid gridMode=Grid::sixteenth;
     std::function<void(int,int,bool,const ModifierKeys&)> onCell;
     std::function<void(int)> audition;
-    std::function<void(int,bool)> choosePattern;
+    std::function<void(int,const ModifierKeys&)> choosePattern;
     std::function<void(int,int)> reorderPattern,resizePattern;
     std::function<void()> addPattern;
     std::function<void(int,Point<int>)> onPatternMenu;
@@ -126,6 +125,12 @@ public:
             g.setColour(ui::raised);g.fillRoundedRectangle(add.toFloat(),4.f);
             ui::drawIcon(g,"Add",add.withSizeKeepingCentre(20,20).toFloat(),ui::mint);
         }
+        if(const auto preview=rangeBounds(clonePreview);!preview.isEmpty() && clip.intersects(preview)){
+            g.setColour(Colour(0xff6ca7dd).withAlpha(.28f));g.fillRect(preview);
+            g.setColour(Colour(0xff9fd2ff));g.drawRect(preview,2);
+            g.setFont(ui::font(11,true));
+            if(preview.getWidth()>46)g.drawText("Copy",preview.reduced(5,0),Justification::centredLeft);
+        }
         // The names stay readable when the pattern columns move horizontally.
         g.setColour(ui::surface(0xff222427));g.fillRect(side,clip.getY(),labelWidth,clip.getHeight());
         g.setFont(ui::font(11));g.setColour(ui::subtle);
@@ -216,7 +221,10 @@ public:
             const int x=e.x-patternX(id);
             if(x<24){if(audition)audition(id);return;}
             if(e.getNumberOfClicks()==2 && !e.mods.isShiftDown()){toggleFit(id);return;}
-            if(e.mods.isShiftDown()){if(choosePattern)choosePattern(id,true);return;}
+            if(e.mods.isShiftDown() || e.mods.isAltDown()){
+                if(choosePattern)choosePattern(id,e.mods);
+                return;
+            }
             titleDrag=id;
             lengthDrag=x>=patternWidth(id)-7;
             startBars=nextBars=project->patterns[size_t(id)].bars;
@@ -240,37 +248,57 @@ public:
             return;
         }
         if(!isPositiveAndBelow(lane,project->count))return;
-        const int at=rangeTick(id,lane,e);
+        const int at=tickAt(id,e.x,false);
         if(e.getNumberOfClicks()>1 && !e.mods.isShiftDown() && !e.mods.isAltDown()){
-            if(range.pattern==id && range.lane==lane && range.ticks.valid() &&
-               at>=range.ticks.start && at<=range.ticks.end && focusRange)focusRange(range);
-            else if(onCell)onCell(id,lane,true,e.mods);
+            if(onCell)onCell(id,lane,true,e.mods);
             return;
         }
-        if(onCell)onCell(id,lane,false,e.mods);
+        const bool sameCell=range.pattern==id && range.lane==lane && range.ticks.valid();
+        const auto left=sameCell?xAt(id,range.ticks.start):0.f;
+        const auto right=sameCell?xAt(id,range.ticks.end):0.f;
+        const bool inside=sameCell && e.x>=left-5 && e.x<=right+5;
+        cloneRange=e.mods.isAltDown() && inside && !e.mods.isShiftDown();
+        if(!cloneRange && onCell)onCell(id,lane,false,e.mods);
+        const auto oldBounds=rangeBounds(range);
         const auto& p=project->patterns[size_t(id)];
-        const bool inside=range.pattern==id && range.lane==lane && range.ticks.valid() &&
-            e.x>=roundToInt(xAt(id,range.ticks.start))-5 && e.x<=roundToInt(xAt(id,range.ticks.end))+5;
-        if(!inside){
+        auto ticks=fitLoop(range.ticks,p.length());
+        if(!ticks.valid()){
             const int bar=p.barAt(at);
-            range={id,lane,{p.barTick(bar),p.barTick(bar+1)}};
+            ticks={p.barTick(bar),p.barTick(bar+1)};
         }
+        range={id,lane,ticks};
         rangeAnchor=at;
         originalRange=range;
         rangeDragging=true;
-        cloneRange=e.mods.isAltDown() && inside && !e.mods.isShiftDown();
         rangeEdge=!inside?LoopHandle::none:
-            std::abs(e.x-xAt(id,range.ticks.start))<=5?LoopHandle::left:
-            std::abs(e.x-xAt(id,range.ticks.end))<=5?LoopHandle::right:LoopHandle::body;
-        repaint();
+            std::abs(e.x-left)<=5?LoopHandle::left:
+            std::abs(e.x-right)<=5?LoopHandle::right:LoopHandle::body;
+        repaint(oldBounds.getUnion(rangeBounds(range)).expanded(2));
+
     }
     void mouseDrag(const MouseEvent& e) override {
         if(rangeDragging){
-            if(cloneRange || !e.mouseWasDraggedSinceMouseDown() || !valid(originalRange.pattern))return;
+            if(!e.mouseWasDraggedSinceMouseDown() || !valid(originalRange.pattern))return;
+            if(cloneRange){
+                const auto previous=rangeBounds(clonePreview);
+                clonePreview=cloneDestination(e);
+                repaint(previous.getUnion(rangeBounds(clonePreview)).expanded(3));
+                setMouseCursor(clonePreview.ticks.valid()?MouseCursor(MouseCursor::CopyingCursor):ui::prohibitedCursor());
+                return;
+            }
             const auto p=originalRange.pattern;
-            const int tick=rangeTick(p,originalRange.lane,e);
-            auto next=dragLoop(originalRange.ticks,rangeEdge,rangeAnchor,tick,project->patterns[size_t(p)].length());
-            if(next.valid()){range.ticks=next;repaint();}
+            const int raw=tickAt(p,e.x,false);
+            int tick=rangeTick(p,originalRange.lane,e);
+            if(rangeEdge==LoopHandle::body && e.mods.isShiftDown()){
+                const int start=originalRange.ticks.start+raw-rangeAnchor;
+                tick=rangeAnchor+snapRangeTick(p,originalRange.lane,start,e.mods)-originalRange.ticks.start;
+            }
+            const auto next=dragLoop(originalRange.ticks,rangeEdge,rangeAnchor,tick,project->patterns[size_t(p)].length());
+            if(next.valid() && next!=range.ticks){
+                const auto previous=rangeBounds(range);
+                range.ticks=next;
+                repaint(previous.getUnion(rangeBounds(range)).expanded(3));
+            }
             return;
         }
         if(panning){
@@ -312,11 +340,13 @@ public:
     }
     void mouseUp(const MouseEvent& e) override {
         if(std::exchange(rangeDragging,false)){
-            const int id=patternAtX(e.x),lane=laneAt(e.y);
-            if(cloneRange && e.mouseWasDraggedSinceMouseDown() && valid(id) &&
-               isPositiveAndBelow(lane,project->count) && duplicateRange)
-                duplicateRange(originalRange,id,lane,tickAt(id,e.x,snapEnabled));
-            cloneRange=false;
+            const auto target=cloneDestination(e);
+            repaint(rangeBounds(clonePreview).expanded(3));
+            clonePreview={};
+            const bool copy=std::exchange(cloneRange,false) && e.mouseWasDraggedSinceMouseDown();
+            mouseMove(e);
+            if(copy && target.ticks.valid() && duplicateRange)
+                duplicateRange(originalRange,target.pattern,target.lane,target.ticks.start);
             return;
         }
         if(valid(titleDrag)){
@@ -325,7 +355,7 @@ public:
             else if(draggedTitle && dropPattern>=0){
                 const int to=dropPattern-(dropPattern>from?1:0);
                 if(to!=from && reorderPattern)reorderPattern(from,to);
-            }else if(!lengthDrag && choosePattern){range={};choosePattern(from,false);}
+            }else if(!lengthDrag && choosePattern){range={};choosePattern(from,e.mods);}
             repaint();return;
         }
         if(dragMarker && markerMoved && valid(dragPattern) && markerDraftTick!=dragMarker->tick){
@@ -350,13 +380,41 @@ private:
     int rowHeight(const TrackRow& row) const {return roundToInt((row.top+row.height)*verticalZoom)-roundToInt(row.top*verticalZoom);}
     bool rangeDragging=false,cloneRange=false;
     int rangeAnchor=0;
-    LaneRange originalRange;
+    LaneRange originalRange,clonePreview;
     LoopHandle rangeEdge=LoopHandle::none;
+    Rectangle<int> rangeBounds(const LaneRange& item) const {
+        if(!valid(item.pattern) || !layout || !item.ticks.valid())return {};
+        if(const auto* row=layout->forLane(item.lane)){
+            const int x=roundToInt(xAt(item.pattern,item.ticks.start));
+            const int right=roundToInt(xAt(item.pattern,item.ticks.end));
+            return {x,rowTop(*row)+2,std::max(2,right-x),rowHeight(*row)-4};
+        }
+        return {};
+    }
+    LaneRange cloneDestination(const MouseEvent& e) const {
+        const int id=patternAtX(e.x),lane=laneAt(e.y);
+        if(!cloneRange || !valid(id) || !isPositiveAndBelow(lane,project->count) ||
+           e.y<visibleY()+header)return {};
+        const auto& p=project->patterns[size_t(id)];
+        auto at=tickAt(id,e.x,false)-(rangeAnchor-originalRange.ticks.start);
+        at=snapRangeTick(id,lane,at,e.mods);
+        const int duration=std::min(p.length(),originalRange.ticks.end-originalRange.ticks.start);
+        at=jlimit(0,p.length()-duration,at);
+        return {id,lane,{at,at+duration}};
+    }
     int rangeTick(int id,int lane,const MouseEvent& e) const {
-        const int raw=tickAt(id,e.x,e.mods.isShiftDown() && !e.mods.isAltDown());
-        if(!e.mods.isShiftDown() || !e.mods.isAltDown())return raw;
+        return snapRangeTick(id,lane,tickAt(id,e.x,false),e.mods);
+    }
+    int snapRangeTick(int id,int lane,int raw,const ModifierKeys& mods) const {
+        const auto& p=project->patterns[size_t(id)];
+        raw=jlimit(0,p.length(),raw);
+        if(!mods.isShiftDown())return raw;
+        if(!mods.isAltDown()){
+            const int bar=p.barAt(raw);
+            return jlimit(0,p.length(),alignGrid(raw,p.barTick(bar),gridDivision(gridMode,p.meterForBar(bar)),true));
+        }
         int closest=raw,distance=std::numeric_limits<int>::max();
-        for(const auto& note:project->patterns[size_t(id)].lanes[size_t(lane)])
+        for(const auto& note:p.lanes[size_t(lane)])
             for(const int edge:{note.tick,note.tick+note.length}){
                 const int next=std::abs(raw-edge);
                 if(next<distance){closest=edge;distance=next;}

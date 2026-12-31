@@ -71,7 +71,6 @@ public:
     void setFolded(bool enabled);
     void setDisplayScale(MusicalScale, bool enabled);
     void fit();
-    void focusRange(LoopRegion);
     void zoom(float ratio);
     void zoomHeight(float ratio);
     void fitHeight();
@@ -97,8 +96,10 @@ public:
     bool notePreviewEnabled=true,lockScale=false,frozen=false;
     bool zoomOutTool=false;
     std::optional<MusicalScale> detectScale() const;
-    String detectChord() const;
-    std::function<String(int)> trackName;
+    bool staffNames=true,staffLight=false;
+    Colour staffTint{Colours::transparentBlack};
+    void setStepGrid(Grid grid){stepGrid=grid;repaint();}
+    void resetPencilLength(){lastLength=ppq/2;}
     bool parameterHasFocus() const {return envelopeFocused;}
     enum class ParameterTool { select, pencil, erase };
     enum class EnvelopeCommand { erase, flip, clone, invert, simplify, smooth };
@@ -165,10 +166,10 @@ private:
     struct PreviewView {int top,height,foldOffset;};
     std::optional<PreviewView> previewView;
     int lane = 0, root = 0, scale = 0;
-    Grid gridMode=Grid::sixteenth;
+    Grid gridMode=Grid::eighth,stepGrid=Grid::sixteenth;
     bool snapEnabled=true;
     int noteHeight = 20, topKey = 76, head = -1, anchor = 0, previewed = -1;
-    int guide = -1, lastLength = 48, cursor=0;
+    int guide = -1, lastLength = ppq/2, cursor=0;
     int hoverNote=-1;
     String hoverHint;
     std::vector<int> foldedPitches;
@@ -279,6 +280,7 @@ private:
     void zoomHeightAt(float ratio,int y);
     void finishZoom();
     void paintStaff(Graphics&);
+    void paintSteps(Graphics&);
     void updateCursor(Point<int>,const ModifierKeys&,int activeNote=-2);
     void auditionAt(int index,int tick);
     Rectangle<int> grid() const;

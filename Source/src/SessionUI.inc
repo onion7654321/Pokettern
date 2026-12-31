@@ -1,3 +1,4 @@
+ComboBox parameterTakeSelector;
 TextButton inspectorTab,samplePoolTab,fxTab,parameterOptions,parameterSelect,parameterPencil,parameterErase,lastTweak;
 TextButton envelopeSnap;
 struct ParameterComboBox final : ComboBox {
@@ -273,6 +274,7 @@ void initPanels() {
     lastTweak.getProperties().set("smallIcon",true);
     label(*this,parameterValue,"",12,subtle);
     parameterOptions.getProperties().set("envelopeBadge",true);
+    menu(*this,parameterTakeSelector,{},[this](int id){chooseParameterTake(id);},"Automation take for the selected parameter");
     button(*this,envelopeSnap,"Snap time",[this]{
         roll.snapParameterTime=!roll.snapParameterTime;updateParameterSnap();savePreferences();
     },"Snap Parameter points to time grid. Alt bypasses snap.");
@@ -465,7 +467,7 @@ void previewPoolSelection() {
 }
 void placePoolSample(std::shared_ptr<Sample> sample,int dest,int) {
     if(!sample || recLane>=0)return;
-    if(isPositiveAndBelow(dest,project.count) && project.channels[dest].sound==Sound::plug){
+    if(isPositiveAndBelow(dest,project.count) && rejectsSample(project.channels[dest])){
         setStatus("Use an empty track or a sample track to keep your instrument intact.");return;
     }
     poolQueued=false;
@@ -535,6 +537,8 @@ void parameterMenuDots(ComboBox& box,const std::function<bool(int)>& active) {
     }
 }
 void showParameterChoices() {
+    refreshParameterTakeSelector();
+    if(!matrixShown)layoutRollTools();
     const auto& target=roll.envelopeTarget();
     parameterOptions.setToggleState(parameterFxMode,dontSendNotification);
     parameterSource.setSelectedId(target.builtin==4?parameterPlugins.indexOf(target.fx.plugin)+3:2,dontSendNotification);
@@ -817,23 +821,49 @@ void storeParameterIdea(const EnvelopeTarget& target,int lane,int pat,Automation
         setStatus("Parameter idea saved.");
     });
 }
+void refreshParameterTakeSelector() {
+    const auto target=roll.envelopeTarget();
+    const auto& banks=patternData().automation[size_t(currentLane())].parameterTakes;
+    const auto bank=banks.find(target);
+    const int count=bank==banks.end()?1:int(bank->second.takes.size());
+    const int selected=bank==banks.end()?0:bank->second.selected;
+    if(parameterTakeSelector.getNumItems()!=count+1){
+        parameterTakeSelector.clear(dontSendNotification);
+        for(int i=1;i<=count;++i)parameterTakeSelector.addItem("Take "+String(i),i);
+        parameterTakeSelector.addSeparator();
+        parameterTakeSelector.addItem("Add take",100);
+    }
+    parameterTakeSelector.setItemEnabled(100,count<int(maxParameterIdeas));
+    parameterTakeSelector.setSelectedId(selected+1,dontSendNotification);
+    parameterTakeSelector.setEnabled(roll.hasEnvelope() && !roll.readOnly);
+}
+
+void chooseParameterTake(int id) {
+    if(id<=0)return;
+    const auto target=roll.envelopeTarget();
+    if(!roll.hasEnvelope() || roll.readOnly){refreshParameterTakeSelector();return;}
+    const int lane=currentLane();
+    auto& idea=patternData();
+    const bool changedTake=id==100?idea.addParameterTake(lane,target):idea.selectParameterTake(lane,target,id-1);
+    if(changedTake){
+        const auto touchesLane=[&](const Edit& edit){
+            if(edit.pattern!=pattern)return false;
+            if(edit.track==lane)return true;
+            return edit.loopBefore && std::any_of(edit.loopBefore->lanes.begin(),edit.loopBefore->lanes.end(),
+                [lane](const auto& entry){return entry.index==lane;});
+        };
+        std::erase_if(history,touchesLane);std::erase_if(future,touchesLane);
+        updateUndo();roll.clearEnvelopeSelection();changed();showParameterChoices();
+    }
+    refreshGhostParameter();
+}
 void parameterMenu() {
     PopupMenu menu,ideaMenu;
     const auto target=roll.envelopeTarget();
     const int lane=currentLane(),take=patternData().takes[lane].selected;
     const auto curve=patternData().viewEnvelope(lane,target);
     const bool editable=roll.hasEnvelope() && !curve.points.empty() && !roll.readOnly;
-    const auto& takes=patternData().takes[lane];
-    PopupMenu takeMenu;
-    if(isMidiTakeTrack()){
-        int alternative=0;
-        for(int i=0;i<=int(takes.alternatives.size());++i){
-            const auto name=i==take?takes.name:takes.alternatives[size_t(alternative++)].name;
-            takeMenu.addItem(500+i,name,!roll.readOnly,i==take);
-        }
-        menu.addSubMenu("Edit take",takeMenu);
-        menu.addItem(12,"Ghost parameter from another take",!takes.alternatives.empty(),roll.ghostParameter);
-    }
+    menu.addItem(12,"Ghost parameter from another take",true,roll.ghostParameter);
     menu.addItem(1,"Show only active envelopes",parameterFxMode,showActiveEnvelopes);
     menu.addSeparator();
     menu.addItem(2,"Clear envelope",editable);
@@ -858,7 +888,6 @@ void parameterMenu() {
         if(id==1){showActiveEnvelopes=!showActiveEnvelopes;showParameterChoices();return;}
         if(revision!=trackRevision || lane!=currentLane() || pat!=pattern || roll.envelopeTarget()!=target ||
            take!=patternData().takes[lane].selected || roll.readOnly)return;
-        if(id>=500){selectTake(id-500);return;}
         if(id==12){roll.ghostParameter=!roll.ghostParameter;refreshGhostParameter();return;}
         if(id==10)storeParameterIdea(target,lane,pat,patternData().envelopeSnapshot(lane,target));
         if(id>=100){

@@ -698,17 +698,18 @@ public:
             if(enter && !mods.isShiftDown() && !mods.isCommandDown())showMatrix(false);
         };
         matrix.audition=[this](int p){matrix.pickedPatterns=uint64_t{1}<<p;auditionPattern(p);};
-        matrix.choosePattern=[this](int p,bool add){
+        matrix.choosePattern=[this](int p,const ModifierKeys& mods){
             const auto bit=uint64_t{1}<<p;
-            if(add){
-                if(!matrix.pickedPatterns)matrix.pickedPatterns=uint64_t{1}<<pattern;
-                matrix.pickedPatterns^=bit;
-            }else matrix.pickedPatterns=bit;
+            auto& picked=matrix.pickedPatterns;
+            if((mods.isAltDown() || mods.isShiftDown()) && !picked)picked=uint64_t{1}<<pattern;
+            if(mods.isAltDown()){
+                if(mods.isShiftDown())picked|=bit;
+                else{picked&=~bit;matrix.repaint();return;}
+            }else if(mods.isShiftDown()){
+                const auto [first,last]=std::minmax(patternAnchor>=0?patternAnchor:pattern,p);
+                for(int i=first;i<=last;++i)picked|=uint64_t{1}<<i;
+            }else{picked=bit;patternAnchor=p;}
             selectPattern(p);matrix.repaint();
-        };
-        matrix.focusRange=[this](PatternMatrix::LaneRange range){
-            selectPattern(range.pattern);selectTrack(range.lane);
-            showMatrix(false);roll.focusRange(range.ticks);
         };
         matrix.duplicateRange=[this](PatternMatrix::LaneRange range,int p,int lane,int at){
             if(recLane>=0 || range.pattern!=pattern)return;
@@ -762,7 +763,6 @@ public:
         roll.regionShortcut=[this](const KeyPress& key){return loopKey(key);};
         roll.rulerFocused=[this]{loopFocus=true;};
         roll.toolShortcut=[this](const KeyPress& key){return userShortcut(key,true);};
-        roll.trackName=[this](int lane){return lane<project.count?project.channels[lane].name:String{};};
         roll.onHint=[this](const String& s){setStatus(s);};
         addKeyListener(this);
         refresh();
@@ -881,8 +881,13 @@ public:
         tempo.removeFromLeft(7);rowPlace(tempo,bpmLabel,38);rowPlace(tempo,bpm,76);
         tempo.removeFromLeft(5);rowPlace(tempo,signature,68);
         keyLabel.setVisible(false);
-        root.setVisible(!matrixShown);scale.setVisible(!matrixShown);
-        rollDisplay.setVisible(!matrixShown);
+        root.setVisible(false);scale.setVisible(false);
+        const bool rollShown=!matrixShown;
+        const bool canSteps=laneTrack().sound==Sound::drumRack;
+        pianoViewButton.setVisible(rollShown);
+        staffViewButton.setVisible(rollShown);
+        stepViewButton.setVisible(rollShown && canSteps);
+        stepRateBox.setVisible(rollShown && roll.displayMode==Roll::Display::steps);
         const int switchGap=getWidth()>=1040?14:8;
         const int utilityStep=getWidth()>=1040?38:34;
         const int utilityWidth=142+3*utilityStep+switchGap;
@@ -956,24 +961,28 @@ public:
                 rowPlace(tools,*item,compact?26:34);
             rowPlaceRight(tools,quickExport,compact?61:82);
             rowPlaceRight(tools,quickImport,compact?28:35);
-            rowPlaceRight(tools,chordDetect,48);
+
             for(auto* item:std::array<TextButton*,3>{&freezeBtn,&ghost,&addMarkerButton})
                 rowPlaceRight(tools,*item,compact?27:32);
             const int buttonWidth=compact?26:32;
-            rowPlaceRight(tools,sampleDockButton,buttonWidth);
-            rowPlaceRight(tools,pitchTool,buttonWidth);
-            auto rollSettings=tools;
-            const int available=rollSettings.getWidth();
-            rowPlace(rollSettings,root,std::min(46,available/4));
-            rowPlace(rollSettings,scale,std::min(120,available*45/100));
-            rowPlace(rollSettings,rollDisplay,rollSettings.getWidth());
+            auto viewControls=tools.removeFromRight(std::min(tools.getWidth(),canSteps?111:75));
+            rowPlace(viewControls,pianoViewButton,36);
+            rowPlace(viewControls,staffViewButton,39);
+            if(canSteps)rowPlace(viewControls,stepViewButton,36);
+            const int gapLeft=tools.getX();
+            const int middle=jlimit(gapLeft,std::max(gapLeft,tools.getRight()-buttonWidth*2),
+                                    topCentre.getCentreX()-buttonWidth);
+            auto centreTools=Rectangle<int>(middle,tools.getY(),buttonWidth*2,tools.getHeight());
+            rowPlace(centreTools,pitchTool,buttonWidth);
+            rowPlace(centreTools,sampleDockButton,buttonWidth);
+            if(roll.displayMode==Roll::Display::steps)
+                rowPlace(tools,stepRateBox,std::min(62,std::max(0,middle-gapLeft)));
         }else{
             rowPlaceRight(tools,bars,98);
             rowPlaceRight(tools,matrixAddButton,104);
             rowPlaceRight(tools,matrixFitButton,35);
             rowPlaceRight(tools,matrixGrid,61);
         }
-        chordDetect.setVisible(!matrixShown);
         matrixGrid.setVisible(matrixShown);
         editorTitle.setBounds(tools.reduced(5,0));
         editorTitle.setVisible(matrixShown);
@@ -981,6 +990,7 @@ public:
             &addMarkerButton,&ghost,&freezeBtn,&quickExport,&quickImport,&showRollMenu,
             &notePreview,&parameterOptions,&envelopeSnap,&parameterSelect,&parameterPencil,&parameterErase};
         for(auto* item:rollControls)item->setVisible(!matrixShown);
+        if(roll.displayMode==Roll::Display::staff)notePreview.setVisible(false);
         sampleDockButton.setVisible(!matrixShown);
         quickExport.setVisible(!matrixShown);
         for(auto* item:{&muteTool,&highlightBtn,static_cast<TextButton*>(&foldBtn)})item->setVisible(false);
@@ -1026,7 +1036,7 @@ public:
             trackList.hovered=target;trackList.repaint();
             return;
         }
-        updateDrop(pos.x,pos.y);
+        updateDrop(pos.x,pos.y,true);
     }
     void itemDragExit(const SourceDetails&) override {clearDrop();}
     void itemDropped(const SourceDetails& source) override {
@@ -1044,7 +1054,11 @@ public:
             if(type && target>=0)loadDescription(*type,target,{});
             return;
         }
-        updateDrop(at.x,at.y);const int target=dropTrack;clearDrop();
+        updateDrop(at.x,at.y,true);
+        const int target=dropTrack;
+        const bool reject=blockedSampleDrop;
+        clearDrop();
+        if(reject){setStatus("Drop the sample on an empty or sample track.");return;}
         std::shared_ptr<Sample> sample;
         const File file(descriptor.fromFirstOccurrenceOf("PocketSample:",false,false));
         sample=file==poolSelectedFile()?poolWaveform.material():std::shared_ptr<Sample>{};
@@ -1068,13 +1082,18 @@ public:
         for (const auto& path : files) if (File(path).hasFileExtension("wav;aif;aiff;flac;ogg;mp3;vst3;pocket;mid;midi")) return true;
         return false;
     }
-    void fileDragEnter(const StringArray&,int x,int y) override { updateDrop(x,y); }
-    void fileDragMove(const StringArray&,int x,int y) override { updateDrop(x,y); }
+    static bool isSampleFile(const String& path) {return File(path).hasFileExtension("wav;aif;aiff;flac;ogg;mp3");}
+    void fileDragEnter(const StringArray& files,int x,int y) override {fileDragMove(files,x,y);}
+    void fileDragMove(const StringArray& files,int x,int y) override {
+        updateDrop(x,y,!files.isEmpty() && std::all_of(files.begin(),files.end(),isSampleFile));
+    }
     void fileDragExit(const StringArray&) override { clearDrop(); }
     void filesDropped(const StringArray& files,int x,int y) override {
-        updateDrop(x,y);
+        fileDragMove(files,x,y);
         const int first=dropTrack;
+        const bool reject=blockedSampleDrop;
         clearDrop();
+        if(reject){setStatus("Drop the sample on an empty or sample track.");return;}
         if (files.isEmpty()) return;
         if (File(files[0]).hasFileExtension("pocket")) { openProject(File(files[0]),true); return; }
         int trigger=roll.isVisible() ? roll.dropTick(roll.getLocalPoint(this,Point<int>{x,y})) : -1;
@@ -1098,8 +1117,8 @@ public:
             }
             if(midi)importMidi(file,dest,std::max(0,trigger));
             if(plugin)loadVst(file,dest);
-            if(audio && project.channels[dest].sound==Sound::plug){
-                setStatus("Choose an empty or sample track. This track has a VST instrument.");
+            if(audio && rejectsSample(project.channels[dest])){
+                setStatus("Choose an empty or sample track. This track has an instrument.");
             }else if(audio){
                 auto stream=file.createInputStream();
                 auto sample=stream?decodeSample(*stream,file.getFileName()):nullptr;
@@ -1177,7 +1196,8 @@ private:
     String deviceError;
     bool dirty=false, song=false, matrixShown=false, snapGhost=true, dragging=false;
     bool snapEnabled=true;
-    Grid gridChoice=Grid::sixteenth;
+    Grid gridChoice=Grid::eighth;
+    int patternAnchor=-1;
     int track=0,pattern=0,rollLane=0,chainSelection=0,dropTrack=0;
     int inspectorGroup=0,inspectorReturn=-1,sendChoice=0;
     int synthEditorLane=-1;
@@ -1200,9 +1220,8 @@ private:
     std::deque<Edit> history, future;
     Rectangle<int> left,right,topCentre,bottomCentre,viewSwitch;
     Label cpuStatus;
-    std::unique_ptr<BubbleMessageComponent> chordPopup;
-    TextButton chordDetect,matrixGrid;
-    ComboBox rollDisplay;
+    TextButton pianoViewButton,staffViewButton,stepViewButton,matrixGrid;
+    ComboBox stepRateBox;
     float audioCpu=0.f;
     TextButton fileButton,saveButton,undoButton,redoButton,playButton,stopButton,modeButton,audioButton;
     TextButton masterButton,sendChannelsButton,patternButton,rollButton,addPattern,patternMenuButton;
@@ -1270,8 +1289,12 @@ private:
         auto showArea=roll.getBounds();
         auto keyHead=showArea.removeFromTop(Roll::ruler).removeFromLeft(roll.keyboardWidth());
         auto keyTools=keyHead.withSizeKeepingCentre(66,27);
-        notePreview.setBounds(keyTools.removeFromLeft(33));
-        showRollMenu.setBounds(keyTools);
+        if(roll.displayMode==Roll::Display::staff){
+            showRollMenu.setBounds(keyHead.withSizeKeepingCentre(33,27));
+        }else{
+            notePreview.setBounds(keyTools.removeFromLeft(33));
+            showRollMenu.setBounds(keyTools);
+        }
         auto parameterLane=roll.parameterBounds().translated(roll.getX(),roll.getY());
         parameterGrip.setBounds(parameterLane.getX(),parameterLane.getY()-3,parameterLane.getWidth()-Roll::sideGutter,7);
         parameterGrip.setVisible(!matrixShown);
@@ -1282,9 +1305,12 @@ private:
         rowPlace(parameterTools,envelopeSnap,27);
         for(auto* tool:{&parameterSelect,&parameterPencil,&parameterErase})rowPlace(parameterTools,*tool,28);
         parameterTools.removeFromLeft(6);
-        const int parameterWidth=jlimit(94,156,(parameterTools.getWidth()-69)/2);
+        const bool showTakes=!matrixShown && roll.hasEnvelope() && !sampleDockWanted;
+        if(showTakes)rowPlaceRight(parameterTools,parameterTakeSelector,88);
+        parameterTakeSelector.setVisible(showTakes);
+        const int parameterWidth=jlimit(65,145,(parameterTools.getWidth()-74)/2);
         if(parameterFxMode)rowPlace(parameterTools,parameterSource,parameterWidth);
-        rowPlace(parameterTools,parameterBox,parameterFxMode?parameterWidth+11:145);
+        rowPlace(parameterTools,parameterBox,parameterFxMode?parameterWidth:145);
         rowPlace(parameterTools,lastTweak,28);
         parameterValue.setBounds(parameterTools.reduced(4,0));
         parameterSource.setVisible(!matrixShown && parameterFxMode);
@@ -1331,11 +1357,7 @@ private:
         label(*this,audioStatus,"Audio",12,subtle,true);
         audioStatus.setJustificationType(Justification::centredRight);
         label(*this,trackTitle,"TRACKS",13,subtle,true);
-        button(*this,addTrackButton,"Add",[this]{
-            const int count=project.count;
-            addTrack();
-            if(project.count>count)replaceInstrument(&addTrackButton);
-        },"Add a track and choose its instrument");
+        button(*this,addTrackButton,"Add",[this]{addTrack();},"Add an empty track");
         addTrackButton.getProperties().set("moduleAdd",true);
         addTrackButton.getProperties().set("smallIcon",true);
         masterButton.getProperties().set("solid",true);
@@ -1352,23 +1374,24 @@ private:
         button(*this,sendChannelsButton,"Sends",[this]{returnChannelsMenu();},"Open or add a send return");
         sendChannelsButton.getProperties().set("solid",true);
     }
-    void showDetectedChord() {
-        const auto name=roll.detectChord();
-        AttributedString message;
-        message.append(name.isEmpty()?"Select notes to detect a chord.":name,ui::font(13,true),ui::text);
-        chordPopup=std::make_unique<BubbleMessageComponent>();
-        addChildComponent(*chordPopup);
-        chordPopup->setInterceptsMouseClicks(false,false);
-        chordPopup->showAt(&chordDetect,message,3000,true,false);
-        chordPopup->toFront(false);
+    void setRollDisplay(Roll::Display mode) {
+        roll.stopAudition();
+        roll.displayMode=mode;
+        pianoViewButton.setToggleState(mode==Roll::Display::piano,dontSendNotification);
+        staffViewButton.setToggleState(mode==Roll::Display::staff,dontSendNotification);
+        stepViewButton.setToggleState(mode==Roll::Display::steps,dontSendNotification);
+        resized();roll.repaint();
     }
     void patternControls() {
-        menu(*this,rollDisplay,{"Roll","Staff"},[this](int id){
-            roll.displayMode=id==2?Roll::Display::staff:id==3?Roll::Display::steps:Roll::Display::piano;
-            roll.stopAudition();roll.repaint();
-        },"Switch between Piano Roll, staff, and drum steps");
-        rollDisplay.setSelectedId(1,dontSendNotification);
-        button(*this,chordDetect,"Chord",[this]{showDetectedChord();},"Detect the chord in the selected notes");
+        button(*this,pianoViewButton,"Roll",[this]{setRollDisplay(Roll::Display::piano);},"Piano Roll");
+        button(*this,staffViewButton,"Staff",[this]{setRollDisplay(Roll::Display::staff);},"Staff (Shift+F6)");
+        button(*this,stepViewButton,"Step",[this]{setRollDisplay(Roll::Display::steps);},"Drum Step Sequencer");
+        for(auto* b:{&pianoViewButton,&staffViewButton,&stepViewButton})b->getProperties().set("solid",true);
+        pianoViewButton.setToggleState(true,dontSendNotification);
+        menu(*this,stepRateBox,{"1/8","1/16","1/32"},[this](int id){
+            if(id>0)roll.setStepGrid(std::array{Grid::eighth,Grid::sixteenth,Grid::thirtySecond}[size_t(id-1)]);
+        },"Drum step rate");
+        stepRateBox.setSelectedId(2,dontSendNotification);
         button(*this,matrixGrid,"Grid",[this]{snapMenu(&matrixGrid);},"Pattern grid");
         button(*this,patternButton,"Pattern",[this]{showMatrix(true);},"Open the pattern matrix");
         button(*this,rollButton,"Piano roll",[this]{showMatrix(false);},"Open the current piano roll");
@@ -1581,12 +1604,7 @@ private:
         if(!keyFollowing && highlightRoot<0)roll.highlight=false;
         const bool drums=laneTrack().sound==Sound::drumRack;
         roll.setDrumPads(drums?&laneTrack().drumPads:nullptr);
-        if(drums && rollDisplay.getNumItems()==2)rollDisplay.addItem("Steps",3);
-        else if(!drums && rollDisplay.getNumItems()==3){
-            if(roll.displayMode==Roll::Display::steps){roll.displayMode=Roll::Display::piano;rollDisplay.setSelectedId(1,dontSendNotification);}
-            rollDisplay.clear(dontSendNotification);rollDisplay.addItemList({"Roll","Staff"},1);
-            rollDisplay.setSelectedId(roll.displayMode==Roll::Display::staff?2:1,dontSendNotification);
-        }
+        if(!drums && roll.displayMode==Roll::Display::steps)setRollDisplay(Roll::Display::piano);
         roll.view(&patternData(),currentLane(),highlightRoot<0?patternData().tonic:highlightRoot,highlightRoot<0?patternData().mode:highlightScale,preserve);
         validateFxEnvelope();
         editorTitle.setText(matrixShown?"PATTERNS":laneTrack().name+"  /  "+String(patternData().bars)+" BAR",
@@ -1851,7 +1869,7 @@ private:
         for(auto& edit:history)edit.pattern=remap(edit.pattern);
         for(auto& edit:future)edit.pattern=remap(edit.pattern);
         ++trackRevision;
-        matrix.range={};matrix.pickedPatterns=uint64_t{1}<<pattern;
+        matrix.range={};matrix.pickedPatterns=uint64_t{1}<<pattern;patternAnchor=pattern;
         matrix.resetZoom();changed(true);refresh();matrix.revealPattern(to);
     }
     bool fitsPattern(const Pattern& candidate) const {
@@ -1987,7 +2005,7 @@ private:
         if(project.rackPattern==p)switchPatternRack(p>0?p-1:1);
         project.patterns.erase(project.patterns.begin()+p);
         if(project.rackPattern>p)--project.rackPattern;
-        matrix.range={};matrix.pickedPatterns=0;
+        matrix.range={};matrix.pickedPatterns=0;patternAnchor=-1;
         std::erase(project.chain,p);
         for(auto& i:project.chain) if(i>p) --i;
         pattern=project.rackPattern>=0?project.rackPattern:jlimit(0,(int)project.patterns.size()-1,p);
@@ -2057,6 +2075,16 @@ private:
         }
         if(sidebarShortcut(key)){cycleSidebar();return true;}
         if (dynamic_cast<TextEditor*>(Component::getCurrentlyFocusedComponent())) return false;
+        const auto keyMods=key.getModifiers();
+        if(keyMods.isCommandDown() && !keyMods.isShiftDown() && !keyMods.isAltDown() &&
+           CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode())=='g'){
+            newTrackGroup(trackList.picked);return true;
+        }
+        if(key.getKeyCode()==KeyPress::F6Key && keyMods.isShiftDown() && !keyMods.isCommandDown() && !keyMods.isAltDown()){
+            if(matrixShown)showMatrix(false);
+            setRollDisplay(roll.displayMode==Roll::Display::staff?Roll::Display::piano:Roll::Display::staff);
+            return true;
+        }
         if(userShortcut(key,true))return true;
         if(matrixShown && key.getModifiers().isCommandDown()){
             const auto ch=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
@@ -2231,16 +2259,30 @@ private:
         setStatus(file.getFileName()+" loaded");
         return true;
     }
-    void updateDrop(int x,int y) {
-        dragAt={x,y}; dragging=true; dropTrack=currentLane();
+    static bool rejectsSample(const Track& target) {
+        return target.sound!=Sound::sample && target.sound!=Sound::empty;
+    }
+    bool blockedSampleDrop=false;
+    void updateDrop(int x,int y,bool sample=false) {
+        dragAt={x,y};
+        dropTrack=currentLane();
+        int destinationPattern=pattern;
         if(trackView.getBounds().contains(x,y)) {
             const auto pos=trackList.getLocalPoint(this,Point<int>{x,y});
             dropTrack=trackList.layout.laneAt(pos.y);
-        } else if(matrixShown && matrixView.getBounds().contains(x,y)) {
+        }else if(matrixShown && matrixView.getBounds().contains(x,y)){
             const auto pos=matrix.getLocalPoint(this,Point<int>{x,y});
             if(pos.y>=PatternMatrix::header)dropTrack=matrix.laneAt(pos.y);
+            if(const int id=matrix.patternAtX(pos.x);id>=0)destinationPattern=id;
         }
-        trackList.hovered=dropTrack; trackList.repaint(); repaint();
+        const bool blocked=sample && isPositiveAndBelow(dropTrack,project.count) &&
+            rejectsSample(project.rackAt(destinationPattern,dropTrack));
+        if(blocked || blockedSampleDrop!=blocked)
+            Desktop::getInstance().getMainMouseSource().showMouseCursor(
+                blocked?ui::prohibitedCursor():MouseCursor(MouseCursor::NormalCursor));
+        blockedSampleDrop=blocked;
+        dragging=!blocked;
+        trackList.hovered=blocked?-1:dropTrack;trackList.repaint();repaint();
     }
     int pluginDropTarget(Point<int> at) const {
         if(trackView.getBounds().contains(at)){
@@ -2254,7 +2296,11 @@ private:
         if(!matrixShown && roll.getBounds().contains(at))return track;
         return -1;
     }
-    void clearDrop() { dragging=false; trackList.hovered=-1; trackList.repaint(); repaint(); }
+    void clearDrop() {
+        if(std::exchange(blockedSampleDrop,false))
+            Desktop::getInstance().getMainMouseSource().showMouseCursor(MouseCursor(MouseCursor::NormalCursor));
+        dragging=false;trackList.hovered=-1;trackList.repaint();repaint();
+    }
     void selectSound(int id) {
         if(id<=0 || track<0 || trackIsLocked())return;
         const auto desired=(Sound)(id-1);
@@ -2892,7 +2938,8 @@ private:
         pendingPatternPlugins=0;
         project=std::move(p); projectPath=target;recoveredFrom=File{};sessionOpened=true;
         currentRecoveryId=Uuid().toString();hasNewRecordings=false;
-        matrix.resetZoom();matrix.pickedPatterns=0;matrix.range={};marker=0;
+        if(target==File{} && !demo){setGridChoice(Grid::eighth,true);roll.resetPencilLength();}
+        matrix.resetZoom();matrix.pickedPatterns=0;patternAnchor=-1;matrix.range={};marker=0;
         track=rollLane=chainSelection=0;song=false;
         pattern=project.rackPattern>=0?project.rackPattern:0;
         project.enablePatternRacks(pattern);
@@ -2959,7 +3006,7 @@ private:
 class PocketPatternApp final : public JUCEApplication {
 public:
     const String getApplicationName() override { return "Pocket Pattern"; }
-    const String getApplicationVersion() override { return "0.9.20"; }
+    const String getApplicationVersion() override { return "0.9.21"; }
     void initialise(const String& args) override {
         StringArray tokens;
         tokens.addTokens(args,true);
