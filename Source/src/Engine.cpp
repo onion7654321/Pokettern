@@ -752,9 +752,21 @@ struct Engine::Runtime : AudioPlayHead {
         currentPos.setTimeInSeconds(time);
         currentPos.setPpqPosition(quarters);
         currentPos.setPpqPositionOfLastBarStart((meterStart+std::floor(std::max(0.,tick-meterStart)/meter.measure())*meter.measure())/ppq);
+        const int clipFrom=renderPosition,clipTo=renderPosition+n;
+        std::array<const ClipEvent*,tracks> audio{};
+        if(sequence) {
+            auto start=std::lower_bound(plan.clips.begin(),plan.clips.end(),clipFrom,
+                                       [this](const ClipEvent& clip,int frame){return frameAt(clip.end)<=frame;});
+            for(auto it=start;it!=plan.clips.end() && frameAt(it->start)<clipTo;++it) audio[it->track]=&*it;
+        }
+        auto isFrozen=[&](int lane){
+            return sequence?audio[size_t(lane)] && audio[size_t(lane)]->frozen:
+                !offline && (frozenIdle&(TrackMask{1}<<lane))!=0;
+        };
         for (int lane=0;lane<activeCount;++lane) {
             auto& s=slots[size_t(lane)];
             s.events.clear();
+            if(isFrozen(lane) && (offline || s.auditionFrames<=0)){s.live.clear();continue;}
             if (s.panic) {
                 for(int channel=1;channel<=((s.mpe || s.clearMpeZone)?16:1);++channel){
                     s.events.addEvent(MidiMessage::allSoundOff(channel),0);
@@ -788,13 +800,6 @@ struct Engine::Runtime : AudioPlayHead {
                 ++nextEvent;
             }
         }
-        const int clipFrom=renderPosition,clipTo=renderPosition+n;
-        std::array<const ClipEvent*,tracks> audio{};
-        if(sequence) {
-            auto start=std::lower_bound(plan.clips.begin(),plan.clips.end(),clipFrom,
-                                       [this](const ClipEvent& clip,int frame){return frameAt(clip.end)<=frame;});
-            for(auto it=start;it!=plan.clips.end() && frameAt(it->start)<clipTo;++it) audio[it->track]=&*it;
-        }
         std::array<const ControlCurve*,tracks> envelopes{};
         const int envelopeFrame=offline?std::min(clipFrom,timelineFrames-1):clipFrom;
         const double automationTick=sequence && !plan.controls.empty()?plan.tickAt(double(envelopeFrame)/rate):0.;
@@ -806,10 +811,6 @@ struct Engine::Runtime : AudioPlayHead {
         }
         std::array<int,tracks> latency{};
         int longest=0;
-        auto isFrozen=[&](int lane){
-            return sequence?audio[size_t(lane)] && audio[size_t(lane)]->frozen:
-                !offline && (frozenIdle&(TrackMask{1}<<lane))!=0;
-        };
         if(!reduceLatency || offline)for(int i=0;i<activeCount;++i){
             if(slots[i].audible && !slots[i].deactivated && !isFrozen(i))
                 latency[size_t(i)]=slots[i].latency();
@@ -1407,7 +1408,8 @@ void Engine::preview(int track, int pitch, int velocity, bool on) {
     auto& slot=runtime->slots[size_t(track)];
     if(runtime->isPlaying){
         slot.previewDuckFrames=roundToInt(runtime->rate*(on?.9:.1));
-        if(runtime->plannedHeld[size_t(track)].velocity[0][size_t(pitch)]!=0)return;
+        const auto& channels=runtime->plannedHeld[size_t(track)].velocity;
+        if(std::any_of(channels.begin(),channels.end(),[pitch](const auto& notes){return notes[size_t(pitch)]!=0;}))return;
     }
     slot.live.addEvent(on ? MidiMessage::noteOn(1,pitch,(uint8)velocity) : MidiMessage::noteOff(1,pitch),0);
     slot.auditionFrames=std::max(slot.auditionFrames,roundToInt(runtime->rate*(on?2.0:.35)));

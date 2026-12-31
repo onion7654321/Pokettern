@@ -278,7 +278,7 @@ void exportSettings(bool quick=false) {
                 for(const auto& note:p.lanes[size_t(lane)])if(!note.muted)end=std::max(end,note.tick+note.length);
                 if(p.recordings[size_t(lane)] || p.frozenAudio[size_t(lane)])end=p.length();
             }
-            timeline.end=std::max(timeline.end,timeline.length+std::min(p.length(),end));
+            if(end>0)timeline.end=timeline.length+std::min(p.length(),end);
             timeline.length+=p.length();
         }
         if(timeline.end<=0)timeline.end=timeline.length;
@@ -484,6 +484,12 @@ void customExport(ExportSettingsData spec,bool quick,const File& target,const st
     renderer->sync(copy,exportPattern,sequence,true);
     String issue;
     for(int lane=0;lane<copy.count;++lane){
+        const bool needsLiveRack=std::any_of(plan.spans.begin(),plan.spans.end(),[&](const Span& span){
+            const auto& source=copy.patterns[size_t(span.pattern)];
+            return !source.deactivated && !source.frozenAudio[size_t(lane)] &&
+                (!source.lanes[size_t(lane)].empty() || source.recordings[size_t(lane)]!=nullptr);
+        });
+        if(!needsLiveRack)continue;
         const auto& channel=copy.channels[size_t(lane)];
         if(channel.sound==Sound::plug && channel.plugin.name.isNotEmpty() && !channel.instrumentBypassed &&
            !renderer->loadPlugin(lane,channel.plugin,channel.state,issue,channel.instrumentAutomationId)){

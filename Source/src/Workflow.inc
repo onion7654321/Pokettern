@@ -120,7 +120,7 @@ void refreshGhostParameter() {
             break;
         }
     }
-    roll.repaint();
+    roll.repaint(roll.parameterBounds());
 }
 
 void updateTake() {

@@ -500,7 +500,7 @@ public:
             resizing=index;resizeOrigin=e.getScreenY();startingHeight=row->height;
             return;
         }
-        if(e.mods.isShiftDown()){pickLane(index,e.mods);return;}
+        if(e.mods.isShiftDown() || e.mods.isAltDown()){pickLane(index,e.mods);return;}
         if(e.x<22){if(toggleActive)toggleActive(index);return;}
         const auto offset=getWidth()-e.x;
         if(getWidth()>=112 && offset<=24){if(solo)solo(index);}
@@ -711,6 +711,7 @@ public:
             showMatrix(false);roll.focusRange(range.ticks);
         };
         matrix.duplicateRange=[this](PatternMatrix::LaneRange range,int p,int lane,int at){
+            if(recLane>=0 || range.pattern!=pattern)return;
             loopEdit(2,-1,range.lane,range.ticks);
             selectPattern(p);selectTrack(lane);loopEdit(4,at,lane);
         };
@@ -1459,7 +1460,7 @@ private:
             refreshRoll(false);refreshTakes();applyLoop();
         }
         const int tick=engine.tick()>=0?engine.tick():marker;
-        roll.playhead(active==pattern?tick:!engine.playing()?marker:-1,follow);
+        if(roll.isShowing())roll.playhead(active==pattern?tick:!engine.playing()?marker:-1,follow);
         updatePositionDisplay();
         if(matrixShown)matrix.updateHead(active>=0?active:pattern,tick,engine.playing(),follow);
         bool drawLevels=false;
@@ -1482,17 +1483,18 @@ private:
         else if (!engine.devices.getCurrentAudioDevice()) { setStatus("Choose an output in Settings > Audio."); }
         else {
             ensurePatternPlugins();
+            std::vector<int> selection;
             if(matrixShown && std::popcount(matrix.pickedPatterns)>1 && !playbackComparison){
-                std::vector<int> selection;
                 for(int i=0;i<int(project.patterns.size());++i)
                     if((matrix.pickedPatterns&(uint64_t{1}<<i)) && !project.patterns[i].deactivated)selection.push_back(i);
-                if(selection.size()>1 && (!song || project.chain!=selection)){
-                    auto old=std::exchange(project.chain,selection);
-                    if(!allowSongRacks()){project.chain=std::move(old);return;}
-                    song=true;marker=0;
-                    engine.sync(project,pattern,true,true);applyLoop();engine.seek(0);
-                }
-            }else if(song && matrixShown){
+            }
+            if(selection.size()>1 && (!song || project.chain!=selection)){
+                selectPattern(selection.front());
+                auto old=std::exchange(project.chain,selection);
+                if(!allowSongRacks()){project.chain=std::move(old);return;}
+                song=true;marker=0;
+                engine.sync(project,pattern,true,true);applyLoop();engine.seek(0);
+            }else if(selection.size()<2 && song && matrixShown && !playbackComparison){
                 song=false;marker=0;engine.sync(project,pattern,false,true);applyLoop();engine.seek(0);
             }
             if(generatorPlayback)syncGeneratorPlayback();
@@ -2020,7 +2022,10 @@ private:
         if(!key.getModifiers().isCommandDown() || key.getModifiers().isShiftDown() || key.getModifiers().isAltDown())return false;
         const auto ch=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
         if(ch!='c' && ch!='x' && ch!='v')return false;
-        if(ch=='v' && clipboardLoop && loopClipboardActive){loopEdit(4);return true;}
+        if(ch=='v' && clipboardLoop && loopClipboardActive){
+            if(rangeClipboardLane>=0 && track<0)return false;
+            loopEdit(4,-1,rangeClipboardLane>=0?track:-1);return true;
+        }
         if(ch!='v' && (loopFocus || matrixShown) && viewLoopRegion().valid()){
             loopEdit(ch=='c'?2:3);return true;
         }
@@ -2053,12 +2058,19 @@ private:
         if(sidebarShortcut(key)){cycleSidebar();return true;}
         if (dynamic_cast<TextEditor*>(Component::getCurrentlyFocusedComponent())) return false;
         if(userShortcut(key,true))return true;
-        if(matrixShown && matrix.hasKeyboardFocus(true) && key.getModifiers().isCommandDown()){
+        if(matrixShown && key.getModifiers().isCommandDown()){
             const auto ch=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
             const auto range=matrix.range;
-            if(ch=='v' && rangeClipboardLane>=0 && track>=0){loopEdit(4,-1,track);return true;}
-            if((ch=='c' || ch=='x') && range.pattern==pattern && range.lane==track && range.ticks.valid()){
+            if(ch=='v' && loopClipboardActive && rangeClipboardLane>=0 && track>=0 &&
+               (matrix.hasKeyboardFocus(true) || trackList.hasKeyboardFocus(true))){
+                loopEdit(4,-1,track);return true;
+            }
+            if((ch=='c' || ch=='x') && matrix.hasKeyboardFocus(true) &&
+               range.pattern==pattern && range.lane==track && range.ticks.valid()){
                 loopEdit(ch=='c'?2:3,-1,track,range.ticks);return true;
+            }
+            if((ch=='c' || ch=='x') && trackList.hasKeyboardFocus(true)){
+                loopClipboardActive=false;rangeClipboardLane=-1;
             }
         }
         if(!trackList.hasKeyboardFocus(true) && !(roll.hasKeyboardFocus(true) && roll.parameterHasFocus()) && loopKey(key))return true;

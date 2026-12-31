@@ -36,7 +36,7 @@ public:
     bool snapEnabled=true;
 
     PatternMatrix() {
-        setTooltip("Click Play to start. Drag the title to reorder, or drag the right edge to resize.");
+        setTooltip("Shift-click pattern titles to select several. Alt-scroll to zoom track height. Drag a track range to edit it.");
     }
     void resetZoom() { fitted=-1; zoomFactor=verticalZoom=1.f; restoreX=0; }
     void zoomHeight(float ratio) {
@@ -144,8 +144,8 @@ public:
                 const auto group=std::find_if(project->groups.begin(),project->groups.end(),[&](const auto& g){return g.id==entry.group;});
                 if(group!=project->groups.end()){
                     g.setColour(ui::mint);
-                    g.drawText(group->collapsed?">":"v",side+5,y+1,14,entry.height-2,Justification::centred);
-                    g.drawText(group->name,side+22,y+1,labelWidth-26,entry.height-2,Justification::centredLeft,true);
+                    g.drawText(group->collapsed?">":"v",side+5,y+1,14,height-2,Justification::centred);
+                    g.drawText(group->name,side+22,y+1,labelWidth-26,height-2,Justification::centredLeft,true);
                 }
             }
         }
@@ -164,6 +164,10 @@ public:
         const int id=patternAtX(e.x);
         const bool onTitle=e.y-visibleY()<titleHeight && valid(id);
         if(onTitle && e.x>=patternX(id)+patternWidth(id)-7){
+            setMouseCursor(MouseCursor::LeftRightResizeCursor);return;
+        }
+        if(range.pattern==id && range.lane==laneAt(e.y) && range.ticks.valid() && e.y>=visibleY()+header &&
+           (std::abs(e.x-xAt(id,range.ticks.start))<=5 || std::abs(e.x-xAt(id,range.ticks.end))<=5)){
             setMouseCursor(MouseCursor::LeftRightResizeCursor);return;
         }
         setMouseCursor(handle==LoopHandle::left || handle==LoopHandle::right?MouseCursor::LeftRightResizeCursor
@@ -321,7 +325,7 @@ public:
             else if(draggedTitle && dropPattern>=0){
                 const int to=dropPattern-(dropPattern>from?1:0);
                 if(to!=from && reorderPattern)reorderPattern(from,to);
-            }else if(!lengthDrag && choosePattern)choosePattern(from,false);
+            }else if(!lengthDrag && choosePattern){range={};choosePattern(from,false);}
             repaint();return;
         }
         if(dragMarker && markerMoved && valid(dragPattern) && markerDraftTick!=dragMarker->tick){

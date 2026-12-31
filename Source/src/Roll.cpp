@@ -635,7 +635,7 @@ void Roll::paint(Graphics& g) {
                 const auto index=i++;
                 if(n.length<=0 || !rect.intersects(noteClip))continue;
                 const bool selected=!generatorPreview && selection.contains(index);
-                auto fill=n.muted?dim:generatorPreview?Colour(0xff80cbaf):selected?Colour(0xffffdf8c):rollColour;
+                auto fill=n.muted?Colour(0xffb3b7be):generatorPreview?Colour(0xff80cbaf):selected?Colour(0xffffdf8c):rollColour;
                 if(!selected && !n.muted && !generatorPreview)fill=ui::tone(fill,ui::surface(0xff292a2e),3.f);
                 if(displayMode==Display::steps){
                     const float size=std::min(14.f,rect.getHeight());
@@ -1082,7 +1082,7 @@ void Roll::mouseDown(const MouseEvent& e) {
         }
         return;
     }
-    if(!hasPitchAt(e.y)){
+    if(!hasPitchAt(e.y) || (drumPads && tool==0 && e.mods.isShiftDown())){
         if(tool<=1 && e.getNumberOfClicks()==1){
             initialSelection=e.mods.isShiftDown()?selection:std::set<size_t>{};
             selection=initialSelection;mode=Mode::select;repaint();
