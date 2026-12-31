@@ -28,7 +28,7 @@ class SampleDock final : public Component, public SettableTooltipClient {
     std::array<Rectangle<int>,2> labels;
     bool editingFades=false;
     float curveAtPress=0;
-    bool isTake=false;busy=false,editable=false,gate=false,hasTake=false,hasInstrument=false;
+    bool isTake=false,busy=false,editable=false,gate=false,hasTake=false,hasInstrument=false;
     int anchor=0,drag=0;
     float progress=-1;
     int frames() const {return sample?sample->audio.getNumSamples():0;}

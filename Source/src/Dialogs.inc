@@ -142,7 +142,7 @@ void savePreferences() {
     xml.setAttribute("computerKeys",computerKeys);xml.setAttribute("displayZoom",displayZoom);
     xml.setAttribute("staffLight",roll.staffLight);
     xml.setAttribute("staffNames",roll.staffNames);
-    xml.setAttribute("staffTint",int64(roll.staffTint.getARGB()));
+    xml.setAttribute("staffTint",String::toHexString(int64(roll.staffTint.getARGB())));
     xml.setAttribute("parameterHeight",roll.preferredParameterHeight);
     xml.setAttribute("drumLabelWidth",roll.drumLabelWidth);
     xml.setAttribute("trackWidth",preferredTrackWidth);xml.setAttribute("inspectorWidth",preferredInspectorWidth);
@@ -202,7 +202,7 @@ void loadPreferences() {
     displayZoom=jlimit(80,150,xml->getIntAttribute("displayZoom",100));
     roll.staffLight=xml->getBoolAttribute("staffLight");
     roll.staffNames=xml->getBoolAttribute("staffNames",true);
-    roll.staffTint=Colour(uint32(xml->getLargeIntAttribute("staffTint",0)));
+    roll.staffTint=Colour(uint32(xml->getStringAttribute("staffTint").getHexValue64()));
     roll.preferredParameterHeight=jlimit(90,410,xml->getIntAttribute("parameterHeight",Roll::defaultParameterHeight));
     roll.drumLabelWidth=jlimit(Roll::minDrumLabelWidth,Roll::maxDrumLabelWidth,
                                xml->getIntAttribute("drumLabelWidth",Roll::defaultDrumLabelWidth));
