@@ -1,5 +1,6 @@
 #include "Roll.h"
 #include <numeric>
+#include <bit>
 #include "RangeEditing.h"
 #include "Icons.h"
 #include <algorithm>
@@ -106,6 +107,19 @@ void Roll::playhead(int tick,bool follow) {
     redraw(head);
     head=tick;
     redraw(head);
+}
+void Roll::focusRange(LoopRegion range) {
+    if(!range.valid())return;
+    autoFit=false;
+    pixelsPerTick=jlimit(.01f,20.f,float(grid().getWidth())/float(range.end-range.start));
+    leftTick=float(range.start);
+    cursor=range.start;
+    selection.clear();
+    for(size_t i=0;i<notes().size();++i){
+        const auto& note=notes()[i];
+        if(visiblePitch(note.key) && note.tick<range.end && note.tick+note.length>range.start)selection.insert(i);
+    }
+    adjustScroll();repaint();
 }
 void Roll::fitHeight() {
     if(compactPitches()) {
@@ -387,6 +401,45 @@ int Roll::velocityPointAt(Point<int> pos) const {
     }
     return nearest;
 }
+void Roll::paintStaff(Graphics& g) {
+    const auto area=grid().withLeft(0);
+    Graphics::ScopedSaveState state(g);
+    g.reduceClipRegion(area);
+    g.setColour(ui::surface(0xff25262a));g.fillRect(area);
+    const int gap=jlimit(5,12,area.getHeight()/18);
+    const int treble=area.getCentreY()-gap*2,bass=area.getCentreY()+gap*4;
+    const int x0=area.getX()+8;
+    g.setColour(ui::line);
+    for(int bottom:{treble,bass})for(int i=0;i<5;++i)
+        g.drawHorizontalLine(bottom-i*gap,float(x0),float(area.getRight()));
+    g.setFont(ui::font(11,true));g.setColour(ui::subtle);
+    g.drawText("Treble",x0,treble-4*gap-18,60,16,Justification::centredLeft);
+    g.drawText("Bass",x0,bass-4*gap-18,60,16,Justification::centredLeft);
+    constexpr std::array<int,12> degree{0,0,1,1,2,3,3,4,4,5,5,6};
+    constexpr unsigned accidental=(1u<<1)|(1u<<3)|(1u<<6)|(1u<<8)|(1u<<10);
+    for(size_t i=0;i<notes().size();++i){
+        const auto& note=notes()[i];
+        const float x=xAt(note.tick)+5.f;
+        if(x<keyboardWidth()-10 || x>=area.getRight()+10)continue;
+        const int pitch=note.key%12;
+        const int diatonic=note.key/12*7+degree[size_t(pitch)];
+        const bool high=note.key>=60;
+        const auto bottom=high?treble:bass;
+        const int position=diatonic-(high?37:25);
+        const float y=float(bottom)-position*gap*.5f;
+        if(y<area.getY()+2 || y>area.getBottom()-2)continue;
+        g.setColour(note.muted?ui::dim:selection.contains(i)?Colours::gold:ui::text);
+        if(position<0 || position>8)for(int ledger=position<0?-2:10;position<0?ledger>=position:ledger<=position;ledger+=position<0?-2:2)
+            g.drawLine(x-3.f,float(bottom)-ledger*gap*.5f,x+9.f,float(bottom)-ledger*gap*.5f);
+        g.fillEllipse(x,y-3.f,8.f,6.f);
+        if(note.length<ppq*4)g.drawLine(x+7.f,y,x+7.f,y-gap*2.4f,1.f);
+        if(accidental&(1u<<pitch))g.drawText("#",int(x)-10,int(y)-7,9,14,Justification::centred);
+    }
+    if(head>=0){
+        g.setColour(ui::mint);
+        g.drawVerticalLine(roundToInt(xAt(head)),float(area.getY()),float(area.getBottom()));
+    }
+}
 void Roll::paint(Graphics& g) {
     g.fillAll(ui::surface(0xff191a1d));
     const auto a=grid(), v=velocityArea();
@@ -552,9 +605,10 @@ void Roll::paint(Graphics& g) {
         g.setColour(subtle);
         g.drawText("Choose a plug-in parameter or use Last Tweak.",v.reduced(14,0),Justification::centredLeft);
     }
+    if(pattern && displayMode==Display::staff)paintStaff(g);
     if (pattern) {
         const auto noteClip=a.getIntersection(dirty).toFloat();
-        if(!noteClip.isEmpty()){
+        if(!noteClip.isEmpty() && displayMode!=Display::staff){
             Graphics::ScopedSaveState clip(g);
             g.reduceClipRegion(a);
             if (ghost) {
@@ -583,6 +637,11 @@ void Roll::paint(Graphics& g) {
                 const bool selected=!generatorPreview && selection.contains(index);
                 auto fill=n.muted?dim:generatorPreview?Colour(0xff80cbaf):selected?Colour(0xffffdf8c):rollColour;
                 if(!selected && !n.muted && !generatorPreview)fill=ui::tone(fill,ui::surface(0xff292a2e),3.f);
+                if(displayMode==Display::steps){
+                    const float size=std::min(14.f,rect.getHeight());
+                    g.setColour(fill);g.fillRoundedRectangle({rect.getX()+1.f,rect.getCentreY()-size*.5f,size,size},2.f);
+                    continue;
+                }
                 g.setColour(fill); g.fillRoundedRectangle(rect,3.f);
                 const auto ink=ui::inkOn(fill);
                 g.setColour(ui::lightTheme?(selected?text:fill.darker(.65f)):selected?text:rollColour.brighter(.16f));
@@ -759,7 +818,7 @@ LoopHandle Roll::loopHandleFor(Point<int> pos) const {
 }
 void Roll::updateCursor(Point<int> pos,const ModifierKeys& mods,int activeNote) {
     if(mode==Mode::hand){setMouseCursor(MouseCursor::DraggingHandCursor);return;}
-    if(mode==Mode::erase || (tool==noteEraserTool && grid().contains(pos)) || (mods.isRightButtonDown() && tool==0 && !readOnly && grid().contains(pos))){
+    if(tool==noteEraserTool && grid().contains(pos)){
         setMouseCursor(parameterCursor(true));return;
     }
     if(mode==Mode::point || mode==Mode::segment || mode==Mode::bend
@@ -813,6 +872,19 @@ void Roll::mouseMove(const MouseEvent& e) {
     }else if(hit>=0 && hit!=hoverNote){
         const auto& note=notes()[size_t(hit)];
         hint=noteName(note.key)+"  /  Velocity "+String(note.velocity);
+        if(trackName){
+            StringArray overlaps;
+            for(int i=0;i<tracks;++i)if(i!=lane){
+                const auto& source=pattern->lanes[size_t(i)];
+                if(std::any_of(source.begin(),source.end(),[&](const Note& n){
+                    return !n.muted && n.key==note.key && n.tick<note.tick+note.length && n.tick+n.length>note.tick;
+                })){
+                    auto name=trackName(i);
+                    if(name.isNotEmpty())overlaps.add(name);
+                }
+            }
+            if(!overlaps.isEmpty())hint+="  /  Overlap: "+overlaps.joinIntoString(", ");
+        }
     }
     if(drumPads && hasPitchAt(pos.y) && pos.x<keyboardWidth() && pos.y>=ruler && pos.y<grid().getBottom())
         if(auto it=drumPads->find(keyAt(pos.y));it!=drumPads->end())hint=it->second->name;
@@ -856,7 +928,14 @@ void Roll::mouseDown(const MouseEvent& e) {
         return;
     }
     if(e.y>=ruler && e.y<grid().getBottom() && e.x<keyboardWidth()){
-        if(e.mods.isLeftButtonDown() && hasPitchAt(e.y)){mode=Mode::key;listen(keyAt(e.y));}
+        if(!hasPitchAt(e.y))return;
+        const int pitch=keyAt(e.y);
+        if(e.mods.isPopupMenu() && !readOnly){
+            auto old=notes();
+            const bool mute=std::any_of(old.begin(),old.end(),[pitch](const Note& note){return note.key==pitch && !note.muted;});
+            for(auto& note:notes())if(note.key==pitch)note.muted=mute;
+            if(old!=notes())edited(std::move(old));
+        }else if(e.mods.isLeftButtonDown()){mode=Mode::key;listen(pitch);}
         return;
     }
     if(e.x>=keyboardWidth() && e.x<grid().getRight() && e.y<ruler){
@@ -895,6 +974,19 @@ void Roll::mouseDown(const MouseEvent& e) {
     if(grid().contains(pos))cursor=raw;
     if(tool==3 && grid().contains(pos) && e.mods.isLeftButtonDown()){
         mode=Mode::audition;auditionAt(index,raw);return;
+    }
+    if(grid().contains(pos) && displayMode==Display::staff)return;
+    if(grid().contains(pos) && displayMode==Display::steps && e.mods.isLeftButtonDown() &&
+       !e.mods.isPopupMenu() && !readOnly && hasPitchAt(e.y)){
+        if(editStarted)editStarted();
+        auto old=notes();
+        const auto [origin,step]=gridAt(raw);
+        const int at=jlimit(0,length()-1,alignGrid(raw,origin,step,false));
+        const int key=keyAt(e.y);
+        const auto note=std::find_if(notes().begin(),notes().end(),[&](const Note& n){return n.tick==at && n.key==key;});
+        if(note!=notes().end())notes().erase(note);
+        else if(addRollNote(notes(),{at,std::min(step,length()-at),key,96}))listen(key);
+        selection.clear();edited(std::move(old));return;
     }
     if(tool==1 && grid().contains(pos) && e.mods.isPopupMenu()){
         mode=Mode::selectMenu;
@@ -969,7 +1061,6 @@ void Roll::mouseDown(const MouseEvent& e) {
         // Defer a pencil click so a double-right-click can quantize the same note.
         else if(tool==0 && e.getNumberOfClicks()==1){
             mode=Mode::erase;
-            setMouseCursor(parameterCursor(true));
             initialSelection.clear();lastEnvelopePointer=pos;
             if(index>=0)initialSelection.insert(size_t(index));
         }
@@ -991,7 +1082,13 @@ void Roll::mouseDown(const MouseEvent& e) {
         }
         return;
     }
-    if(!hasPitchAt(e.y))return;
+    if(!hasPitchAt(e.y)){
+        if(tool<=1 && e.getNumberOfClicks()==1){
+            initialSelection=e.mods.isShiftDown()?selection:std::set<size_t>{};
+            selection=initialSelection;mode=Mode::select;repaint();
+        }
+        return;
+    }
     const int key=lockScale && !drumPads?scaleKey(keyAt(e.y),anchor):keyAt(e.y);
     if(tool==1 && !ctrl && !e.mods.isAltDown() && e.getNumberOfClicks()==2){
         if(index>=0){notes().erase(notes().begin()+index);selection.clear();}
@@ -1460,6 +1557,45 @@ void Roll::nudge(int direction,bool resize) {
     }
     if(old!=notes())overwriteNotes(notes(),selection);
     edited(std::move(old));
+}
+
+String Roll::detectChord() const {
+    if(!pattern || selection.empty())return {};
+    unsigned pitches=0;
+    int bass=128;
+    for(auto index:selection){
+        if(index>=notes().size())continue;
+        const auto key=notes()[index].key;
+        pitches|=1u<<(key%12);
+        bass=std::min(bass,key);
+    }
+    if(bass>=128)return {};
+    if((pitches & (pitches-1))==0)return pitchNames()[bass%12];
+    if(std::popcount(pitches)==2){
+        StringArray notes;
+        for(int pitch=0;pitch<12;++pitch)if(pitches&(1u<<pitch))notes.add(pitchNames()[pitch]);
+        return notes.joinIntoString(" + ");
+    }
+    constexpr unsigned root=1u;
+    constexpr auto bit=[](unsigned i){return 1u<<i;};
+    const std::pair<unsigned,const char*> chords[]{
+        {root|bit(4)|bit(7),""},{root|bit(3)|bit(7),"m"},{root|bit(3)|bit(6),"dim"},
+        {root|bit(4)|bit(8),"aug"},{root|bit(2)|bit(7),"sus2"},{root|bit(5)|bit(7),"sus4"},
+        {root|bit(4)|bit(7)|bit(10),"7"},{root|bit(4)|bit(7)|bit(11),"maj7"},
+        {root|bit(3)|bit(7)|bit(10),"m7"},{root|bit(3)|bit(7)|bit(11),"mMaj7"},
+        {root|bit(3)|bit(6)|bit(10),"m7b5"},{root|bit(3)|bit(6)|bit(9),"dim7"},
+        {root|bit(4)|bit(7)|bit(9),"6"},{root|bit(3)|bit(7)|bit(9),"m6"}
+    };
+    for(int i=0;i<12;++i){
+        const int pitch=(bass+i)%12;
+        const unsigned intervals=((pitches>>pitch)|(pitches<<(12-pitch)))&0xfffu;
+        for(const auto& [patternIntervals,suffix]:chords)if(intervals==patternIntervals){
+            auto name=pitchNames()[pitch]+suffix;
+            if(pitch!=bass%12)name+="/"+pitchNames()[bass%12];
+            return name;
+        }
+    }
+    return "No matching chord";
 }
 
 void Roll::toggleNotes() {

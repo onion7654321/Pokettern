@@ -26,11 +26,14 @@ public:
     std::function<void()> menuAction;
     void mouseDown(const MouseEvent& e) override {
         openingMenu=menuAction && (e.mods.isPopupMenu() || (e.mods.isLeftButtonDown() && getProperties().contains("dropdown") && e.x>=getWidth()-13));
-        if(openingMenu){menuAction();return;}
+        if(openingMenu)return;
         TextButton::mouseDown(e);
     }
     void mouseUp(const MouseEvent& e) override {
-        if(std::exchange(openingMenu,false))return;
+        if(std::exchange(openingMenu,false)){
+            if(menuAction && getLocalBounds().contains(e.getPosition()) && e.getDistanceFromDragStart()<=12)menuAction();
+            return;
+        }
         TextButton::mouseUp(e);
     }
 private:

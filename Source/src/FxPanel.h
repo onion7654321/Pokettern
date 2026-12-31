@@ -6,7 +6,7 @@ class FxPanel final : public Component, private ListBoxModel {
 public:
     enum Filter { all=1,effects,instruments,favourites,creators };
     std::function<void(const PluginDescription&)> load;
-    std::function<void()> scan,browse,favouritesChanged;
+    std::function<void()> scan,favouritesChanged;
 
     FxPanel() {
         heading.setFont(ui::font(11,true));
@@ -240,13 +240,11 @@ private:
     void askToBrowse(){
         PopupMenu menu;
         menu.addItem(1,"Scan plug-ins",bool(scan));
-        menu.addItem(2,"Open VST file...",canLoad && bool(browse));
         menu.setLookAndFeel(&getLookAndFeel());
         menu.showMenuAsync(PopupMenu::Options().withTargetComponent(scanButton),
             [safe=Component::SafePointer<FxPanel>(this)](int choice){
                 if(!safe)return;
                 if(choice==1 && safe->scan)safe->scan();
-                if(choice==2 && safe->canLoad && safe->browse)safe->browse();
             });
     }
 };

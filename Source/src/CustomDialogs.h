@@ -113,31 +113,61 @@ private:
 };
 
 struct ExportSettingsData {
-    int format=1,scope=1,firstBar=1,lastBar=2,rate=48000;
+    int format=1,scope=1,startTick=0,endTick=0,rate=44100,source=0;
     bool mono=false,normalize=false,effects=true;
+};
+
+struct ExportTimeline {
+    String name;
+    std::vector<int> patterns;
+    std::vector<std::pair<int,Meter>> bars;
+    int length=0,start=0,end=0;
+    String position(int tick) const {
+        if(tick==length)return String(int(bars.size())+1)+".1.0";
+        auto next=std::upper_bound(bars.begin(),bars.end(),tick,[](int t,const auto& bar){return t<bar.first;});
+        if(next==bars.begin())return "1.1.0";
+        const auto& [at,meter]=*std::prev(next);
+        return String(int(next-bars.begin()))+"."+String((tick-at)/meter.beat()+1)+"."+String((tick-at)%meter.beat());
+    }
+    std::optional<int> tick(String input) const {
+        const auto parts=StringArray::fromTokens(input.trim(),".","");
+        if(parts.size()!=3)return {};
+        for(const auto& part:parts)if(part.isEmpty() || part.length()>7 || !part.containsOnly("0123456789"))return {};
+        const auto bar=parts[0].getIntValue(),beat=parts[1].getIntValue(),sub=parts[2].getIntValue();
+        if(bar==int(bars.size())+1 && beat==1 && sub==0)return length;
+        if(!isPositiveAndBelow(bar-1,int(bars.size())))return {};
+        const auto [at,meter]=bars[size_t(bar-1)];
+        if(!isPositiveAndBelow(beat-1,meter.numerator) || !isPositiveAndBelow(sub,meter.beat()))return {};
+        return at+(beat-1)*meter.beat()+sub;
+    }
 };
 
 class ExportSettingsPanel final : public Component {
 public:
-    ExportSettingsPanel(bool quick,int bars,String sourceName,std::function<void(ExportSettingsData)> submit) {
-        static const StringArray captions{"Source","Tracks","Start bar","End bar","Sample rate","Channels","Export type"};
+    ExportSettingsPanel(bool quick,std::vector<ExportTimeline> options,std::function<void(ExportSettingsData)> submit)
+        : timelines(std::move(options)) {
+        static const StringArray captions{"Source","Tracks","Start position","End position","Sample rate","Channels","Export type"};
         for(int i=0;i<captions.size();++i){
             labels[size_t(i)].setText(captions[i],dontSendNotification);
             labels[size_t(i)].setFont(ui::font(13));
             addAndMakeVisible(labels[size_t(i)]);
         }
-        source.setText(sourceName,dontSendNotification);
-        source.setFont(ui::font(13,true));
-        source.setColour(Label::backgroundColourId,ui::raised);
-        source.setTooltip(sourceName);
+        for(int i=0;i<int(timelines.size());++i)source.addItem(timelines[size_t(i)].name,i+1);
+        source.setSelectedId(1,dontSendNotification);
+        source.onChange=[this]{setRange();};
+        for(auto* position:{&first,&last}){
+            position->setFont(ui::font(13));
+            position->setInputRestrictions(24,"0123456789.");
+            position->setTooltip("Enter bar.beat.tick, for example 2.1.0");
+        }
+        addAndMakeVisible(rangeError);
+        rangeError.setFont(ui::font(11));
+        rangeError.setColour(Label::textColourId,Colours::salmon);
+        setRange();
         for(auto* c:std::array<Component*,9>{&source,&scope,&first,&last,&rate,&channels,&normalize,&effects,&save})
             addAndMakeVisible(*c);
-        for(int i=1;i<=bars;++i){first.addItem(String(i),i);last.addItem(String(i),i);}
-        first.setSelectedId(1,dontSendNotification);last.setSelectedId(bars,dontSendNotification);
-        first.onChange=[this]{if(first.getSelectedId()>last.getSelectedId())last.setSelectedId(first.getSelectedId(),dontSendNotification);};
-        last.onChange=[this]{if(last.getSelectedId()<first.getSelectedId())first.setSelectedId(last.getSelectedId(),dontSendNotification);};
         for(int h:{44100,48000,88200,96000})rate.addItem(String(h)+" Hz",h);
-        rate.setSelectedId(48000,dontSendNotification);
+        rate.setSelectedId(44100,dontSendNotification);
         channels.addItemList({"Stereo","Mono"},1);channels.setSelectedId(1,dontSendNotification);
         effects.setToggleState(true,dontSendNotification);
         const StringArray names{"WAV","MP3","MIDI","OGG"};
@@ -158,11 +188,18 @@ public:
         save.setColour(TextButton::buttonColourId,ui::surface(0xff2d6042));
         save.onClick=[this,submit=std::move(submit)]{
             const bool audio=format!=3;
-            submit({format,scope.getSelectedId(),first.getSelectedId(),last.getSelectedId(),
-                    rate.getSelectedId(),channels.getSelectedId()==2,audio && normalize.getToggleState(),
+            const auto index=std::max(0,source.getSelectedId()-1);
+            const auto& timeline=timelines[size_t(index)];
+            const auto from=timeline.tick(first.getText()),to=timeline.tick(last.getText());
+            if(!from || !to || *from>=*to){
+                rangeError.setText("Enter a valid start and end as bar.beat.tick.",dontSendNotification);
+                return;
+            }
+            submit({format,scope.getSelectedId(),*from,*to,rate.getSelectedId(),index,
+                    channels.getSelectedId()==2,audio && normalize.getToggleState(),
                     !audio || effects.getToggleState()});
         };
-        setSize(488,345);
+        setSize(501,367);
     }
     void resized() override {
         auto rows=getLocalBounds().reduced(23,15);
@@ -174,17 +211,19 @@ public:
         field(1,scope);
         auto time=rows.removeFromTop(36).reduced(0,4);
         labels[2].setBounds(time.removeFromLeft(117));first.setBounds(time.removeFromLeft(98));
-        time.removeFromLeft(12);labels[3].setBounds(time.removeFromLeft(74));last.setBounds(time.removeFromLeft(98));
+        time.removeFromLeft(12);labels[3].setBounds(time.removeFromLeft(88));last.setBounds(time.removeFromLeft(98));
         auto checkboxes=rows.removeFromTop(36);
-        effects.setBounds(checkboxes.removeFromLeft(197));
-        normalize.setBounds(checkboxes.removeFromLeft(160));
+        effects.setBounds(checkboxes.removeFromLeft(155).withSizeKeepingCentre(155,24));
+        normalize.setBounds(checkboxes.removeFromLeft(130).withSizeKeepingCentre(130,24));
         field(4,rate);
         field(5,channels);
         auto choices=rows.removeFromTop(41).reduced(0,2);
         labels[6].setBounds(choices.removeFromLeft(117));
         const int optionWidth=choices.getWidth()/4;
         for(auto& option:formats)option.setBounds(choices.removeFromLeft(optionWidth));
-        save.setBounds(rows.removeFromBottom(33).removeFromRight(112));
+        auto bottom=rows.removeFromBottom(33);
+        save.setBounds(bottom.removeFromRight(112));
+        rangeError.setBounds(bottom);
     }
 private:
     void updateFormat(bool quick,int selectedScope) {
@@ -198,8 +237,16 @@ private:
     }
     int format=1;
     std::array<Label,7> labels;
-    Label source;
-    ComboBox scope,first,last,rate,channels;
+    std::vector<ExportTimeline> timelines;
+    Label rangeError;
+    ComboBox source,scope,rate,channels;
+    TextEditor first,last;
+    void setRange(){
+        const auto& timeline=timelines[size_t(std::max(0,source.getSelectedId()-1))];
+        first.setText(timeline.position(timeline.start),false);
+        last.setText(timeline.position(timeline.end),false);
+        rangeError.setText({},dontSendNotification);
+    }
     std::array<ToggleButton,4> formats;
     ToggleButton normalize{"Normalize"},effects{"Include effects"};
     TextButton save{"Export..."};

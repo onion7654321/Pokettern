@@ -300,7 +300,8 @@ struct Slot {
     bool audible = true, gate = false, panic = false, deactivated=false, instrumentBypassed=false;
     bool midiMonitor=true,audioMonitor=false;
     int64 midiInput=0;
-    int auditionFrames=0;
+    int auditionFrames=0,previewDuckFrames=0;
+    float previewDuckGain=1.f;
     int bus=-1;
     bool mpe=false,clearMpeZone=false;
     std::array<float,maxSends> sends{};
@@ -348,7 +349,7 @@ struct Slot {
     }
     void reset() {
         resetAutomation();
-        bendRatio.fill(1.);sustain=false;auditionFrames=0;for(auto& v:voices)v={};
+        bendRatio.fill(1.);sustain=false;auditionFrames=previewDuckFrames=0;previewDuckGain=1.f;for(auto& v:voices)v={};
         live.clear();events.clear();fx.reset();
         if(delayActive){compensation.reset();delayActive=false;}
         panic=true;
@@ -561,6 +562,7 @@ struct Engine::Runtime : AudioPlayHead {
     std::vector<Span> timing;
     double rate = exportRate, bpm = 118;
     int activeCount=2;
+    TrackMask frozenIdle=0;
     double clickPhase=0;
     int clickBeat=0,clickRhythmLast=-1;
     Meter clickMeterLast;
@@ -588,18 +590,23 @@ struct Engine::Runtime : AudioPlayHead {
         }
     }
     void cacheLoopNotes(){readHeld(loopHeld,loopStart());}
-    void reconcileNotes(const std::array<HeldMidi,tracks>& desired,bool resumeSamples=false) {
+    void reconcileNotes(const std::array<HeldMidi,tracks>& desired,bool resumeSamples=false,bool restart=false) {
         for(int i=0;i<activeCount;++i){
             auto& slot=slots[size_t(i)];
             const auto& old=plannedHeld[size_t(i)];
             const auto& next=desired[size_t(i)];
-            const bool retrigger=resumeSamples || (slot.sound!=Sound::sample && slot.sound!=Sound::drums && slot.sound!=Sound::drumRack);
+            const bool oneShot=slot.sound==Sound::sample || slot.sound==Sound::drums || slot.sound==Sound::drumRack;
+            const bool retrigger=resumeSamples || !oneShot || (restart && slot.sound==Sound::sample && slot.sampler.loop);
+            if(restart && oneShot){
+                for(auto& voice:slot.voices)voice={};
+                slot.sustain=false;
+            }
             for(int c=0;c<((slot.mpe || slot.clearMpeZone)?16:1);++c){
                 if(old.bend[c]!=next.bend[c])slot.live.addEvent(MidiMessage::pitchWheel(c+1,next.bend[c]),0);
                 for(int key=0;key<128;++key){
                     const auto before=old.velocity[c][key],after=next.velocity[c][key];
-                    if(before && !after)slot.live.addEvent(MidiMessage::noteOff(c+1,key),0);
-                    if(!before && after && retrigger && !slot.deactivated)
+                    if(before && (!after || restart))slot.live.addEvent(MidiMessage::noteOff(c+1,key),0);
+                    if((!before || restart) && after && retrigger && !slot.deactivated)
                         slot.live.addEvent(MidiMessage::noteOn(c+1,key,after),0);
                 }
             }
@@ -611,7 +618,7 @@ struct Engine::Runtime : AudioPlayHead {
         reconcileNotes(desiredHeld,resumeSamples);
     }
     void wrapLoop(){
-        reconcileNotes(loopHeld);
+        reconcileNotes(loopHeld,false,true);
         jumpTo(loopStart());
         joinOutput=lastOutput;
         joinRemaining=std::max(1,roundToInt(rate*.0015));
@@ -797,12 +804,17 @@ struct Engine::Runtime : AudioPlayHead {
             for(auto it=start;it!=plan.controls.end() && frameAt(it->start)<=envelopeFrame;++it)
                 envelopes[it->track]=&*it;
         }
-        auto latency=[&](int i){
-            const auto* clip=audio[i];
-            return slots[i].audible && !(clip && clip->frozen)?slots[i].latency():0;
-        };
+        std::array<int,tracks> latency{};
         int longest=0;
-        if(!reduceLatency || offline) for(int i=0;i<activeCount;++i)longest=std::max(longest,latency(i));
+        auto isFrozen=[&](int lane){
+            return sequence?audio[size_t(lane)] && audio[size_t(lane)]->frozen:
+                !offline && (frozenIdle&(TrackMask{1}<<lane))!=0;
+        };
+        if(!reduceLatency || offline)for(int i=0;i<activeCount;++i){
+            if(slots[i].audible && !slots[i].deactivated && !isFrozen(i))
+                latency[size_t(i)]=slots[i].latency();
+            longest=std::max(longest,latency[size_t(i)]);
+        }
         sum.clear();
         for(int i=0;i<groupCount;++i)groups[size_t(i)].buffer.clear();
         for(int i=0;i<returnCount;++i)returns[size_t(i)].buffer.clear();
@@ -811,13 +823,16 @@ struct Engine::Runtime : AudioPlayHead {
             if(i>=(size_t)activeCount)break;
             if(s.deactivated) continue;
             const auto* clip=audio[i];
-            const bool frozen=clip && clip->frozen;
+            const bool frozen=isFrozen(int(i));
             const auto* curve=frozen?nullptr:envelopes[i];
             const auto localTick=curve?std::max(0.,automationTick-curve->start):0.;
-            if(s.watch)s.watch->advance(s.instrumentBypassed?nullptr:curve,localTick);
-            for(auto& effect:s.inserts)if(effect.watch)effect.watch->advance(effect.bypassed?nullptr:curve,localTick);
+            const bool previewFrozen=frozen && !offline && s.auditionFrames>0;
+            if(!frozen || previewFrozen){
+                if(s.watch)s.watch->advance(s.instrumentBypassed?nullptr:curve,localTick);
+                for(auto& effect:s.inserts)if(effect.watch)effect.watch->advance(effect.bypassed?nullptr:curve,localTick);
+            }
             if(frozen) {
-                if(!offline && (s.auditionFrames>0 || s.events.getNumEvents()>0)) {
+                if(previewFrozen) {
                     s.process(n);
                     s.processMix(n);
                 } else {
@@ -855,7 +870,14 @@ struct Engine::Runtime : AudioPlayHead {
                 }
             }
             if(!frozen)s.processMix(n);
-            const int delay=std::max(0,longest-latency((int)i));
+            const float duck=sequence && s.previewDuckFrames>0?.45f:1.f;
+            if(duck!=s.previewDuckGain || duck<1.f){
+                const auto next=s.previewDuckGain+(duck-s.previewDuckGain)*std::min(1.f,float(n)/(float(rate)*.008f));
+                s.buffer.applyGainRamp(0,n,s.previewDuckGain,next);
+                s.previewDuckGain=std::abs(next-duck)<.001f?duck:next;
+            }
+            s.previewDuckFrames=std::max(0,s.previewDuckFrames-n);
+            const int delay=std::max(0,longest-latency[i]);
             if(longest>0){
                 s.delayActive=true;
                 s.compensation.setDelay((float)delay);
@@ -919,7 +941,7 @@ struct Engine::Runtime : AudioPlayHead {
             int size = looping && isPlaying && timelineFrames > 0
                 ? std::min(n-offset,loopEnd()-renderPosition) : n-offset;
             if(isPlaying){
-                if(!plan.controls.empty() && renderPosition<timelineFrames)size=std::min(size,64);
+                if(!plan.controls.empty() && renderPosition<timelineFrames)size=std::min(size,128);
                 auto next=std::upper_bound(plan.spans.begin(),plan.spans.end(),renderPosition,
                     [this](int pos,const Span& span){return pos<frameAt(span.start);});
                 if(next!=plan.spans.end())size=std::min(size,frameAt(next->start)-renderPosition);
@@ -1022,6 +1044,9 @@ void Engine::sync(const Project& p, int pattern, bool song, bool restart) {
     }
     const auto tick = runtime->fractionTick();
     runtime->configure(p);
+    runtime->frozenIdle=0;
+    if(isPositiveAndBelow(pattern,int(p.patterns.size())))for(int lane=0;lane<p.count;++lane)
+        if(p.patterns[size_t(pattern)].frozenAudio[size_t(lane)])runtime->frozenIdle|=TrackMask{1}<<lane;
     runtime->setPlan(std::move(plan),tick,restart,differentNotes);
     if(!runtime->plan.spans.empty())runtime->bpm=runtime->plan.spans.front().bpm;
 }
@@ -1378,8 +1403,12 @@ void Engine::previewSample(std::shared_ptr<Sample> sample,int first,int last,int
 }
 void Engine::preview(int track, int pitch, int velocity, bool on) {
     const ScopedLock hold(lock);
+    if(!isPositiveAndBelow(track,runtime->activeCount) || !isPositiveAndBelow(pitch,128))return;
     auto& slot=runtime->slots[size_t(track)];
-    if(runtime->isPlaying)return;
+    if(runtime->isPlaying){
+        slot.previewDuckFrames=roundToInt(runtime->rate*(on?.9:.1));
+        if(runtime->plannedHeld[size_t(track)].velocity[0][size_t(pitch)]!=0)return;
+    }
     slot.live.addEvent(on ? MidiMessage::noteOn(1,pitch,(uint8)velocity) : MidiMessage::noteOff(1,pitch),0);
     slot.auditionFrames=std::max(slot.auditionFrames,roundToInt(runtime->rate*(on?2.0:.35)));
 }

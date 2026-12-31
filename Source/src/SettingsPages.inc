@@ -356,9 +356,6 @@ std::unique_ptr<SettingsForm> settingsPage(int pageIndex) {
         folder(1,"MP3 export (FFmpeg)",ffmpegTool,[this]{selectExecutable("Choose FFmpeg executable",ffmpegTool);});
     }else{
         page->section(0,"INTERFACE");
-        page->select(0,"Theme",{"Dark","Light"},ui::lightTheme?1:0,[this](int choice){
-            setWorkspaceTheme(choice==1);restartSettingsPage();
-        });
         page->readout(0,"Font",[]{return "Lexend";});
         page->number(0,"Interface zoom (%)","80 to 150",displayZoom,80,150,[this](int i){displayZoom=i;
             MessageManager::callAsync([i]{Desktop::getInstance().setGlobalScaleFactor(i/100.f);});
@@ -472,7 +469,7 @@ bool applyMappedKnob(int id,int value,float& target,float lower,float upper) {
 }
 File recoveryFolder() const {return prefsFile().getSiblingFile("Recovery");}
 File backupFolder(const File& path) const {
-    return path.getSiblingFile(path.getFileNameWithoutExtension()+" Backups");
+    return path.getParentDirectory();
 }
 static void pruneBackups(const File& folder,const String& filter,int keep) {
     auto files=folder.findChildFiles(File::findFiles,false,filter);

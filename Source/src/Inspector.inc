@@ -190,7 +190,7 @@ void instrumentSlotMenu() {
     });
 }
 
-void replaceInstrument() {
+void replaceInstrument(Component* anchor=nullptr) {
     if(track<0 || trackIsLocked())return;
     const int target=track;
     const auto revision=trackRevision;
@@ -199,12 +199,10 @@ void replaceInstrument() {
     menu.addItem(11,"Drum Rack",true,laneTrack().sound==Sound::drumRack);
     menu.addSeparator();
     menu.addItem(1,"Browse VST instruments");
-    menu.addItem(2,"Open VST file...");
     menu.addItem(3,"Load sample...");
-    popup(menu,patchButton,[this,target,revision](int id){
+    popup(menu,anchor?*anchor:patchButton,[this,target,revision](int id){
         if(track!=target || revision!=trackRevision || trackIsLocked() || recLane==target)return;
         if(id==1)openFxBrowser(FxPanel::instruments);
-        else if(id==2)chooseVst(target,1);
         else if(id==3)chooseSample(target);
         else if(id==10)installPocketSynth(target);
         else if(id==11)installDrumRack(target);

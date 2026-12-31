@@ -556,7 +556,7 @@ void initStudio(){
         popup(menu,previewTool,[this](int id){setRollTool(id==1?3:2);});
     });
     ghost.setTooltip("Ghost notes");
-    ghost.onClick=[this]{PopupMenu m;m.addItem(1,"Show ghost notes",true,snapGhost);m.addSectionHeader("Sources for "+laneTrack().name);
+    ghost.menuAction=[this]{PopupMenu m;m.addItem(1,"Show ghost notes",true,snapGhost);m.addSectionHeader("Sources for "+laneTrack().name);
         for(int i=0;i<project.count;++i)if(i!=currentLane())m.addItem(10+i,project.channels[i].name,true,roll.ghostMask[currentLane()]&(TrackMask{1}<<i));
         popup(m,ghost,[this](int id){if(id==1)snapGhost=!snapGhost;else{roll.ghostMask[currentLane()]^=TrackMask{1}<<(id-10);snapGhost=true;}roll.setGhost(snapGhost);ghost.setToggleState(snapGhost,dontSendNotification);});};
     button(*this,highlightBtn,"Scale highlight",[this]{PopupMenu m;m.addItem(1,"Off");m.addItem(2,"Follow pattern key");for(int r=0;r<12;++r){PopupMenu sub;for(int j=0;j<6;++j)sub.addItem(10+r*6+j,scaleNames()[j]);m.addSubMenu(pitchNames()[r],sub);}

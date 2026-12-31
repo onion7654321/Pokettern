@@ -150,7 +150,6 @@ void savePreferences() {
     xml.setAttribute("peakLabels",peakLabels);xml.setAttribute("meterFloor",meterFloor);
     xml.setAttribute("editor",sampleEditor.getFullPathName());xml.setAttribute("sampleFolder",workspaceSamples.getFullPathName());
     for(const auto& folder:sampleRoots)xml.createNewChildElement("sampleRoot")->setAttribute("path",folder.getFullPathName());
-    xml.setAttribute("lightTheme",ui::lightTheme);
     xml.setAttribute("ffmpeg",ffmpegTool.getFullPathName());
     xml.setAttribute("inspectorEffectsOpen",effectsOpen);
     xml.setAttribute("parameterSnapTime",roll.snapParameterTime);
@@ -222,7 +221,6 @@ void loadPreferences() {
     }
     if(sampleRoots.isEmpty() && workspaceSamples!=File())sampleRoots.add(workspaceSamples);
     if(!sampleRoots.isEmpty())sampleFiles.openRoot(sampleRoots.getFirst());
-    setWorkspaceTheme(xml->getBoolAttribute("lightTheme"));
     effectsOpen=xml->getBoolAttribute("inspectorEffectsOpen",true);
     roll.snapParameterTime=xml->getBoolAttribute("parameterSnapTime",true);
     updateParameterSnap();
@@ -267,10 +265,45 @@ void refreshInterface(){
 }
 
 void exportSettings(bool quick=false) {
-    const auto spans=quick?makePlan(project,pattern,false).spans:makePlan(project,pattern,song).spans;
-    int count=0;for(auto span:spans)count+=project.patterns[span.pattern].bars;
-    const auto source=!quick && song && !project.chain.empty()?String("Pattern chain"):patternData().name;
-    showDialog("Export settings",std::make_unique<ExportSettingsPanel>(quick,std::max(1,count),source,[this,quick](ExportSettingsData data){
+    std::vector<ExportTimeline> timelines;
+    const auto add=[&](String name,std::vector<int> patterns,bool useLoop){
+        ExportTimeline timeline;
+        timeline.name=name;timeline.patterns=std::move(patterns);
+        for(const auto id:timeline.patterns){
+            const auto& p=project.patterns[size_t(id)];
+            for(int bar=0;bar<p.bars;++bar)timeline.bars.emplace_back(timeline.length+p.barTick(bar),p.meterForBar(bar));
+            int end=0;
+            const int firstLane=quick?currentLane():0,lastLane=quick?firstLane+1:project.count;
+            for(int lane=firstLane;lane<lastLane;++lane){
+                for(const auto& note:p.lanes[size_t(lane)])if(!note.muted)end=std::max(end,note.tick+note.length);
+                if(p.recordings[size_t(lane)] || p.frozenAudio[size_t(lane)])end=p.length();
+            }
+            timeline.end=std::max(timeline.end,timeline.length+std::min(p.length(),end));
+            timeline.length+=p.length();
+        }
+        if(timeline.end<=0)timeline.end=timeline.length;
+        if(useLoop && viewLoopEnabled()){
+            const auto loop=fitLoop(viewLoopRegion(),timeline.length);
+            if(loop.valid()){timeline.start=loop.start;timeline.end=loop.end;}
+        }
+        timelines.push_back(std::move(timeline));
+    };
+    add(patternData().name,{pattern},true);
+    if(!quick && project.patterns.size()>1){
+        std::vector<int> selected,all;
+        for(int id=0;id<int(project.patterns.size());++id)if(!project.patterns[id].deactivated){
+            all.push_back(id);
+            if(matrix.pickedPatterns&(uint64_t{1}<<id))selected.push_back(id);
+        }
+        if(selected.size()>1 && selected!=all)add("Selected patterns",std::move(selected),false);
+        if(all.size()>1)add("All active patterns",std::move(all),false);
+    }
+    std::vector<std::vector<int>> sources;
+    for(const auto& timeline:timelines)sources.push_back(timeline.patterns);
+    showDialog("Export settings",std::make_unique<ExportSettingsPanel>(quick,std::move(timelines),
+        [this,quick,sources=std::move(sources),revision=trackRevision](ExportSettingsData data){
+        if(revision!=trackRevision)return;
+        const auto selected=sources[size_t(data.source)];
         if(data.format==4 && !ffmpegTool.existsAsFile()){setStatus("Choose FFmpeg in Settings > File to encode MP3.");return;}
         if(quick && track<0){setStatus("Choose a track first.");return;}
         const String ext=StringArray{"wav","ogg","mid","mp3"}[data.format-1];
@@ -279,12 +312,14 @@ void exportSettings(bool quick=false) {
         if(batchMidi || data.scope==3){
             choose(batchMidi?"Choose folder for MIDI tracks":"Export individual tracks",workingDirectory(),"*",
                 FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,
-                [this,data,quick,batchMidi](File folder){
-                    customExport(data,quick,batchMidi?folder:folder.getNonexistentChildFile("PocketPattern-Stems",""));
+                [this,data,quick,batchMidi,selected,revision](File folder){
+                    if(revision==trackRevision)customExport(data,quick,batchMidi?folder:folder.getNonexistentChildFile("PocketPattern-Stems",""),selected);
                 });
         }else choose("Export "+ext.toUpperCase(),workingDirectory().getChildFile(baseName()+"."+ext),"*."+ext,
             FileBrowserComponent::saveMode|FileBrowserComponent::canSelectFiles|FileBrowserComponent::warnAboutOverwriting,
-            [this,data,quick,ext](File file){customExport(data,quick,file.withFileExtension(ext));});
+            [this,data,quick,ext,selected,revision](File file){
+                if(revision==trackRevision)customExport(data,quick,file.withFileExtension(ext),selected);
+            });
     }));
 }
 
@@ -346,7 +381,7 @@ static bool transcodeExport(const File& source,const File& target,ExportSettings
     if(!writeWave(wav.getFile(),false))return false;
     TemporaryFile result(target,TemporaryFile::useHiddenFile);
     ChildProcess convert;
-    if(!convert.start({encoder.getFullPathName(),"-y","-v","error","-i",wav.getFile().getFullPathName(),"-q:a","2","-f","mp3",result.getFile().getFullPathName()},0))return false;
+    if(!convert.start({encoder.getFullPathName(),"-y","-v","error","-i",wav.getFile().getFullPathName(),"-c:a","libmp3lame","-q:a","2","-f","mp3",result.getFile().getFullPathName()},0))return false;
     if(!convert.waitForProcessToFinish(120000)){convert.kill();return false;}
     return convert.getExitCode()==0 && result.overwriteTargetFileWithTemporary();
 }
@@ -363,14 +398,21 @@ void beginExport(ExportProgress::Task task) {
     });
     exportTask->launchThread();
 }
-void customExport(ExportSettingsData spec,bool quick,const File& target) {
-    if(song && !quick && spec.format!=3 && !allowSongRacks())return;
+void customExport(ExportSettingsData spec,bool quick,const File& target,const std::vector<int>& sources) {
+    if(sources.empty())return;
     if(exportTask)return;
     if(recLane>=0)finishRecording();
     const bool midi=spec.format==3;
     const bool batchMidi=midi && (spec.scope==3 || (!quick && spec.scope==2));
     if(!midi)engine.snapshotPlugins(project);
     auto copy=project;
+    copy.chain=sources;
+    const bool sequence=sources.size()>1;
+    const int exportPattern=sources.front();
+    copy.activatePatternRack(exportPattern);
+    if(sequence && !midi && !copy.chainRackCompatible()){
+        setStatus("For audio export, freeze tracks with different instruments or effects across the selected patterns.");return;
+    }
     TrackMask mask=(TrackMask{1}<<copy.count)-1;
     if(spec.scope==2) {
         if(track<0){setStatus("Choose a track first.");return;}
@@ -385,13 +427,10 @@ void customExport(ExportSettingsData spec,bool quick,const File& target) {
         copy.master.fx.fill(false);
         for(auto& p:copy.patterns)for(auto& f:p.frozenAudio)f.reset();
     }
-    auto plan=makePlan(copy,pattern,quick?false:song,spec.format!=3);
-    std::vector<int> bars;
-    for(auto span:plan.spans){const auto& p=copy.patterns[span.pattern];for(int i=0;i<p.bars;++i)bars.push_back(span.start+p.barTick(i));}
-    if(bars.empty()){setStatus("No pattern available for export.");return;}
-    const int from=bars[jlimit(0,(int)bars.size()-1,spec.firstBar-1)];
-    const int to=spec.lastBar>=(int)bars.size()?plan.length:bars[spec.lastBar];
-    if(from>=to)return;
+    auto plan=makePlan(copy,exportPattern,sequence,!midi);
+    const int from=jlimit(0,plan.length,spec.startTick);
+    const int to=jlimit(0,plan.length,spec.endTick);
+    if(from>=to){setStatus("Select a non-empty export range.");return;}
     if(spec.format==3){
         Plan slice; slice.length=to-from;
         for(auto span:plan.spans)if(span.start+span.length>from && span.start<to){
@@ -442,18 +481,18 @@ void customExport(ExportSettingsData spec,bool quick,const File& target) {
         return;
     }
     auto renderer=std::make_shared<Engine>();
-    renderer->sync(copy,pattern,song,true);
+    renderer->sync(copy,exportPattern,sequence,true);
     String issue;
     for(int lane=0;lane<copy.count;++lane){
         const auto& channel=copy.channels[size_t(lane)];
-        if(channel.sound==Sound::plug && engine.instance(lane) && !channel.instrumentBypassed &&
+        if(channel.sound==Sound::plug && channel.plugin.name.isNotEmpty() && !channel.instrumentBypassed &&
            !renderer->loadPlugin(lane,channel.plugin,channel.state,issue,channel.instrumentAutomationId)){
             setStatus("Export could not initialize "+channel.plugin.name+". "+issue);
             return;
         }
         for(int index=0;index<int(channel.externalEffects.size());++index){
             const auto& effect=channel.externalEffects[size_t(index)];
-            if(!effect.bypassed && engine.effectInstance(lane,index) &&
+            if(!effect.bypassed &&
                !renderer->loadEffect(lane,index,effect,issue)){
                 setStatus("Export could not initialize "+effect.description.name+". "+issue);
                 return;
@@ -486,6 +525,8 @@ void customExport(ExportSettingsData spec,bool quick,const File& target) {
             staged.getFile().deleteRecursively();
         }else done=transcodeExport(staged.getFile(),target,spec,first,count,encoder,
                                    [&](double ratio){task.setProgress(.78+.22*ratio);});
-        return done?"Exported "+target.getFileName():String("Unable to encode the requested export.");
+        return done?"Exported "+target.getFileName():spec.format==4
+            ?String("MP3 encoding failed. Check Settings > File and verify FFmpeg includes libmp3lame.")
+            :String("Unable to encode the requested export.");
     });
 }

@@ -71,6 +71,7 @@ public:
     void setFolded(bool enabled);
     void setDisplayScale(MusicalScale, bool enabled);
     void fit();
+    void focusRange(LoopRegion);
     void zoom(float ratio);
     void zoomHeight(float ratio);
     void fitHeight();
@@ -96,6 +97,8 @@ public:
     bool notePreviewEnabled=true,lockScale=false,frozen=false;
     bool zoomOutTool=false;
     std::optional<MusicalScale> detectScale() const;
+    String detectChord() const;
+    std::function<String(int)> trackName;
     bool parameterHasFocus() const {return envelopeFocused;}
     enum class ParameterTool { select, pencil, erase };
     enum class EnvelopeCommand { erase, flip, clone, invert, simplify, smooth };
@@ -113,6 +116,8 @@ public:
     bool hasEnvelope() const { return target.builtin>0 && target.builtin<5; }
     Notes ghostTake;
     AutomationCurve ghostEnvelope;
+    enum class Display { piano, staff, steps };
+    Display displayMode=Display::piano;
     int tool=0;
     bool folded=false, highlight=false;
     std::array<TrackMask,tracks> ghostMask{};
@@ -273,6 +278,7 @@ private:
     void zoomAt(float ratio,int x);
     void zoomHeightAt(float ratio,int y);
     void finishZoom();
+    void paintStaff(Graphics&);
     void updateCursor(Point<int>,const ModifierKeys&,int activeNote=-2);
     void auditionAt(int index,int tick);
     Rectangle<int> grid() const;

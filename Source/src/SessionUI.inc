@@ -161,7 +161,6 @@ void initPanels() {
     for(auto* tab:{&inspectorTab,&samplePoolTab,&fxTab})tab->getProperties().set("solid",true);
     addChildComponent(fxPanel);
     fxPanel.scan=[this]{scanPlugins();};
-    fxPanel.browse=[this]{if(track>=0)chooseVst(track,0);};
     fxPanel.load=[this](const PluginDescription& type){if(track>=0)loadDescription(type,track,{});};
     fxPanel.favouritesChanged=[this]{savePreferences();};
     addChildComponent(sampleOverlay);
@@ -824,6 +823,17 @@ void parameterMenu() {
     const int lane=currentLane(),take=patternData().takes[lane].selected;
     const auto curve=patternData().viewEnvelope(lane,target);
     const bool editable=roll.hasEnvelope() && !curve.points.empty() && !roll.readOnly;
+    const auto& takes=patternData().takes[lane];
+    PopupMenu takeMenu;
+    if(isMidiTakeTrack()){
+        int alternative=0;
+        for(int i=0;i<=int(takes.alternatives.size());++i){
+            const auto name=i==take?takes.name:takes.alternatives[size_t(alternative++)].name;
+            takeMenu.addItem(500+i,name,!roll.readOnly,i==take);
+        }
+        menu.addSubMenu("Edit take",takeMenu);
+        menu.addItem(12,"Ghost parameter from another take",!takes.alternatives.empty(),roll.ghostParameter);
+    }
     menu.addItem(1,"Show only active envelopes",parameterFxMode,showActiveEnvelopes);
     menu.addSeparator();
     menu.addItem(2,"Clear envelope",editable);
@@ -848,6 +858,8 @@ void parameterMenu() {
         if(id==1){showActiveEnvelopes=!showActiveEnvelopes;showParameterChoices();return;}
         if(revision!=trackRevision || lane!=currentLane() || pat!=pattern || roll.envelopeTarget()!=target ||
            take!=patternData().takes[lane].selected || roll.readOnly)return;
+        if(id>=500){selectTake(id-500);return;}
+        if(id==12){roll.ghostParameter=!roll.ghostParameter;refreshGhostParameter();return;}
         if(id==10)storeParameterIdea(target,lane,pat,patternData().envelopeSnapshot(lane,target));
         if(id>=100){
             auto& ideas=patternData().automation[lane].ideas;
@@ -893,7 +905,7 @@ void setGridChoice(Grid grid,bool enabled) {
     matrix.gridMode=grid;matrix.snapEnabled=enabled;matrix.repaint();
     snapButton.setToggleState(enabled,dontSendNotification);
 }
-void snapMenu() {
+void snapMenu(Component* anchor=nullptr) {
     PopupMenu menu,fixed,triplets;
     menu.addItem(1,"Snap to grid",true,snapEnabled);
     menu.addSeparator();
@@ -901,7 +913,7 @@ void snapMenu() {
     for(auto grid:tripletGrids)triplets.addItem(10+int(grid),gridLabels[size_t(grid)],true,gridChoice==grid);
     menu.addSubMenu("Fixed grid",fixed);
     menu.addSubMenu("Triplets",triplets);
-    popup(menu,snapButton,[this](int id){
+    popup(menu,anchor?*anchor:snapButton,[this](int id){
         if(id==1)setGridChoice(gridChoice,!snapEnabled);
         else setGridChoice(Grid(id-10),true);
     });
@@ -1258,11 +1270,12 @@ void contextEdit(int id) {
 }
 
 bool canPastePatternLoop() const {return clipboardLoop.has_value() && loopTracks!=0;}
-void loopEdit(int command,int destination=-1) {
+int rangeClipboardLane=-1;
+void loopEdit(int command,int destination=-1,int onlyLane=-1,LoopRegion range={}) {
     if(recLane>=0)return;
     auto& data=patternData();
     const int total=data.length();
-    auto edit=fitLoop(viewLoopRegion(),total);
+    auto edit=fitLoop(onlyLane>=0?range:viewLoopRegion(),total);
     if(command==4){
         if(!canPastePatternLoop())return;
         const int at=jlimit(0,total-1,destination>=0?destination:localPlayhead());
@@ -1270,20 +1283,22 @@ void loopEdit(int command,int destination=-1) {
     }
     if(!edit.valid())return;
     const auto [first,last]=edit;
-    const TrackMask mask=(TrackMask{1}<<project.count)-1;
+    const TrackMask mask=onlyLane>=0?TrackMask{1}<<onlyLane:(TrackMask{1}<<project.count)-1;
+    const int pasteSource=onlyLane>=0 && rangeClipboardLane>=0?rangeClipboardLane:-1;
     const bool copy=command==2 || command==3;
     const bool remove=command==1 || command==3;
     const double secondsPerTick=60./(data.tempo(project.bpm)*ppq);
     std::map<int,std::shared_ptr<Sample>> recordings;
     if(remove || command==4)for(int lane=0;lane<project.count;++lane){
-        if(project.channels[lane].locked || data.frozenAudio[lane] || (command==4 && !(loopTracks&(TrackMask{1}<<lane))))continue;
+        if(!(mask&(TrackMask{1}<<lane)) || project.channels[lane].locked || data.frozenAudio[lane] ||
+           (command==4 && pasteSource<0 && !(loopTracks&(TrackMask{1}<<lane))))continue;
         const auto& current=data.recordings[size_t(lane)];
         const auto next=editRecordedRange(current,first*secondsPerTick,last*secondsPerTick,
-            command==4?loopAudio[size_t(lane)]:AudioExcerpt{},total*secondsPerTick);
+            command==4?loopAudio[size_t(pasteSource>=0?pasteSource:lane)]:AudioExcerpt{},total*secondsPerTick);
         if(!next){setStatus("This loop would exceed the recorded clip size limit.");return;}
         if(*next!=current)recordings.emplace(lane,*next);
     }
-    if(copy){clipboardLoop=LoopRegion{0,last-first};loopTracks=mask;loopClipboardActive=true;}
+    if(copy){clipboardLoop=LoopRegion{0,last-first};loopTracks=mask;rangeClipboardLane=onlyLane;loopClipboardActive=true;}
     Edit change{pattern,currentLane(),{},{}};
     if(command!=2){
         change.loopInRoll=!matrixShown;
@@ -1291,15 +1306,29 @@ void loopEdit(int command,int destination=-1) {
         change.loopAfter=Edit::LoopState{};
     }
     for(int lane=0;lane<project.count;++lane){
-        auto& clip=loopMaterial[lane];
+        if(!(mask&(TrackMask{1}<<lane)))continue;
+        auto& clip=loopMaterial[pasteSource>=0?pasteSource:lane];
         if(copy){
             clip=copyTakeRange(data,lane,edit,true);
             loopAudio[size_t(lane)]=excerptFrom(data.recordings[size_t(lane)],first*secondsPerTick,last*secondsPerTick);
         }
         if(project.channels[lane].locked || data.frozenAudio[lane])continue;
-        if(command==4 && !(loopTracks&(TrackMask{1}<<lane)))continue;
+        if(command==4 && pasteSource<0 && !(loopTracks&(TrackMask{1}<<lane)))continue;
         if(change.loopBefore)change.loopBefore->lanes.push_back({lane,data.currentTake(lane),data.recordings[size_t(lane)]});
         auto& notes=data.lanes[lane];
+        if(command==5){
+            const bool mute=std::any_of(notes.begin(),notes.end(),[&](const Note& n){return !n.muted && n.tick<last && n.tick+n.length>first;});
+            Notes pieces;
+            for(const auto& note:notes){
+                const int end=note.tick+note.length;
+                if(end<=first || note.tick>=last){pieces.push_back(note);continue;}
+                if(note.tick<first)pieces.push_back(sliceNote(note,note.tick,first));
+                auto middle=sliceNote(note,std::max(note.tick,first),std::min(end,last));
+                middle.muted=mute;pieces.push_back(std::move(middle));
+                if(end>last)pieces.push_back(sliceNote(note,last,end));
+            }
+            if(pieces.size()<=maxRollNotes)notes=std::move(pieces);
+        }
         if(remove){
             Notes kept;
             for(const auto& note:notes){
@@ -1316,7 +1345,7 @@ void loopEdit(int command,int destination=-1) {
             for(auto& [key,curve]:data.automation[lane].fx){erase(curve.points);erase(curve.shapes);}
             std::erase_if(data.automation[lane].fx,[](auto& pair){return pair.second.points.empty();});
         }
-        if(command==4 && (loopTracks&(TrackMask{1}<<lane))){
+        if(command==4 && (pasteSource>=0 || (loopTracks&(TrackMask{1}<<lane)))){
             std::set<size_t> pasted;
             for(const auto& note:clip.notes){
                 if(note.tick>=last-first || notes.size()>=maxRollNotes)continue;
@@ -1332,8 +1361,9 @@ void loopEdit(int command,int destination=-1) {
         if(const auto edited=recordings.find(lane);edited!=recordings.end())data.recordings[size_t(lane)]=edited->second;
         if(change.loopAfter)change.loopAfter->lanes.push_back({lane,data.currentTake(lane),data.recordings[size_t(lane)]});
     }
-    if(remove){viewLoopRegion()={};viewLoopEnabled()=false;}
-    if(command==4){viewLoopRegion()=edit;viewLoopEnabled()=true;}
+    if(remove && onlyLane<0){viewLoopRegion()={};viewLoopEnabled()=false;}
+    if(command==4 && onlyLane<0){viewLoopRegion()=edit;viewLoopEnabled()=true;}
+    if(command==4 && onlyLane>=0)matrix.range={pattern,onlyLane,edit};
     if(change.loopAfter){
         change.loopAfter->region=viewLoopRegion();change.loopAfter->enabled=viewLoopEnabled();
         history.push_back(std::move(change));
@@ -1341,7 +1371,7 @@ void loopEdit(int command,int destination=-1) {
         future.clear();updateUndo();changed();roll.deselect();refreshRoll();refreshTakes();showParameterChoices();
     }
     applyLoop();
-    setStatus(command==1?"Loop contents deleted.":command==2?"Loop contents copied.":command==3?"Loop contents cut.":"Loop contents pasted.");
+    setStatus(command==5?"MIDI range mute updated.":command==1?"Range contents deleted.":command==2?"Loop contents copied.":command==3?"Loop contents cut.":"Loop contents pasted.");
 }
 
 int learningMidi=0,lastMidiPacket=0;

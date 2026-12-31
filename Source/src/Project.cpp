@@ -263,7 +263,7 @@ static void writeSampleEdit(XmlElement& node,const Sample& sample) {
     auto* e=node.createNewChildElement("playback");
     const auto& p=sample.edit;
     e->setAttribute("start",p.start);e->setAttribute("end",p.end);
-    e->setAttribute("gain",p.gain);e->setAttribute("tune",p.tune);e->setAttribute("fade",p.fade);
+    e->setAttribute("gain",p.gain);e->setAttribute("tune",p.tune);e->setAttribute("fade",p.fade);e->setAttribute("fadeMode",int(p.fadeMode));
     e->setAttribute("root",p.rootNote);
     if(p.pan!=0)e->setAttribute("pan",p.pan);
     if(p.mono)e->setAttribute("mono",true);
@@ -276,6 +276,7 @@ static void readSampleEdit(const XmlElement& node,const std::shared_ptr<Sample>&
         p.start=e->getIntAttribute("start");p.end=e->getIntAttribute("end");
         p.gain=float(e->getDoubleAttribute("gain"));p.tune=float(e->getDoubleAttribute("tune"));
         p.fade=float(e->getDoubleAttribute("fade"));
+        p.fadeMode=SampleFade(jlimit(0,int(SampleFade::smooth),e->getIntAttribute("fadeMode")));
         p.rootNote=e->getIntAttribute("root",60);
         p.pan=float(e->getDoubleAttribute("pan",0));p.mono=e->getBoolAttribute("mono");
         p.reverse=e->getBoolAttribute("reverse");p.loop=e->getBoolAttribute("loop");

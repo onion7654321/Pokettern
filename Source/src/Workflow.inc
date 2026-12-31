@@ -25,7 +25,7 @@ void applyLoop() {
     const bool enabled=viewLoopEnabled() && region.valid();
     const auto start=patternTransportStart();
     if(start && region.valid()){region.start+=*start;region.end+=*start;}
-    engine.loopEnabled=enabled && start.has_value();
+    engine.loopEnabled=!song && enabled && start.has_value();
     engine.setLoopRegion(start?region:LoopRegion{});
     loopBtn.setToggleState(enabled,dontSendNotification);
     loopBtn.setTooltip(matrixShown?"Loop Pattern":"Loop Piano Roll");
@@ -95,17 +95,32 @@ void refreshTakes() {
     roll.frozen=patternData().frozenAudio[size_t(currentLane())]!=nullptr;
     roll.readOnly=laneTrack().locked || roll.frozen || recLane>=0;
     refreshSampleDock();
-    if(roll.ghostParameter && enabled && !patternData().takes[track].alternatives.empty()){
-        auto& other=patternData().takes[track].alternatives.front();
-        roll.ghostTake=other.notes;roll.ghostEnvelope={};
+    refreshGhostParameter();
+}
+
+void refreshGhostParameter() {
+    roll.ghostTake.clear();roll.ghostEnvelope={};
+    if(roll.ghostParameter && isMidiTakeTrack()){
         const auto target=roll.envelopeTarget();
-        if(target.builtin==4){
-            if(auto at=other.automation.fx.find(target.fx);at!=other.automation.fx.end())roll.ghostEnvelope=at->second;
-        }else if(target.builtin>0 && target.builtin<=3){
-            roll.ghostEnvelope={target.builtin==1?other.bends:target.builtin==2?other.pan:other.gain,
-                                other.automation.shapes[size_t(target.builtin-1)],!other.automation.disabled[size_t(target.builtin-1)]};
+        const auto& alternatives=patternData().takes[track].alternatives;
+        for(const auto& other:alternatives){
+            if(target.builtin==0 || target.builtin==5){
+                if(other.notes.empty())continue;
+                roll.ghostTake=other.notes;
+            }else if(target.builtin==4){
+                const auto at=other.automation.fx.find(target.fx);
+                if(at==other.automation.fx.end() || at->second.points.empty())continue;
+                roll.ghostEnvelope=at->second;
+            }else if(target.builtin>0 && target.builtin<=3){
+                const auto& points=target.builtin==1?other.bends:target.builtin==2?other.pan:other.gain;
+                if(points.empty())continue;
+                roll.ghostEnvelope={points,other.automation.shapes[size_t(target.builtin-1)],
+                                         !other.automation.disabled[size_t(target.builtin-1)]};
+            }
+            break;
         }
-    }else{roll.ghostTake.clear();roll.ghostEnvelope={};}
+    }
+    roll.repaint();
 }
 
 void updateTake() {
@@ -463,8 +478,9 @@ void prepareWorkflow() {
     roll.editStarted=[this]{editDomain=0;loopFocus=false;closePianoGenerator();};
     menu(*this,takeBox,{},[this](int i){if(i>0)selectTake(i-1);},"Ideas for this track in this pattern");
     button(*this,takeMove,"Move MIDI...",[this]{moveMidiDialog();},"Choose a destination pattern and MIDI track");
-    button(*this,showRollMenu,"Show options",[this]{openRollShowMenu();},
-        "Show key names, scale highlighting or folded notes. Right-click a scale choice to keep the menu open.");
+    button(*this,showRollMenu,"Show options",[this]{roll.setDisplayScale({highlightRoot<0?patternData().tonic:highlightRoot,
+                              highlightRoot<0?patternData().mode:highlightScale},!roll.highlight);},
+        "Toggle scale highlighting. Right-click for Piano Roll display options.");
     showRollMenu.menuAction=[this]{openRollShowMenu();};
     button(*this,notePreview,"Keyboard preview",[this]{
         roll.notePreviewEnabled=!roll.notePreviewEnabled;

@@ -9,10 +9,16 @@ class PatternMatrix final : public Component, public SettableTooltipClient {
 public:
     Project* project=nullptr;
     int selected=0,track=0;
+    uint64_t pickedPatterns=0;
+    struct LaneRange {int pattern=-1,lane=-1;LoopRegion ticks;};
+    LaneRange range;
+    std::function<void(LaneRange,int,int,int)> duplicateRange;
+    std::function<void(LaneRange)> focusRange;
     bool showLoop=false,showMarkers=true;
     Grid gridMode=Grid::sixteenth;
     std::function<void(int,int,bool,const ModifierKeys&)> onCell;
-    std::function<void(int)> audition,choosePattern;
+    std::function<void(int)> audition;
+    std::function<void(int,bool)> choosePattern;
     std::function<void(int,int)> reorderPattern,resizePattern;
     std::function<void()> addPattern;
     std::function<void(int,Point<int>)> onPatternMenu;
@@ -25,14 +31,22 @@ public:
     std::function<void(int)> compactTrack,inspectTrack;
     static constexpr int titleHeight=31,markerTop=titleHeight+25,header=markerTop+3*markerHeight;
     const TrackLayout* layout=nullptr;
-    int laneAt(int y) const {return layout?layout->laneAt(y-header):-1;}
+    int laneAt(int y) const {return layout?layout->laneAt(layoutY(y)):-1;}
     int labelWidth=91;
     bool snapEnabled=true;
 
     PatternMatrix() {
         setTooltip("Click Play to start. Drag the title to reorder, or drag the right edge to resize.");
     }
-    void resetZoom() { fitted=-1; zoomFactor=1.f; restoreX=0; }
+    void resetZoom() { fitted=-1; zoomFactor=verticalZoom=1.f; restoreX=0; }
+    void zoomHeight(float ratio) {
+        auto* v=viewport();
+        const auto pos=v?v->getViewPosition():Point<int>{};
+        const float prior=verticalZoom;
+        verticalZoom=jlimit(.65f,3.f,verticalZoom*ratio);
+        updateSize(viewWidth,viewHeight);
+        if(v)v->setViewPosition(pos.x,roundToInt(pos.y*verticalZoom/prior));
+    }
     void updateSize(int width,int height) {
         viewWidth=std::max(120,width);
         viewHeight=std::max(1,height);
@@ -95,17 +109,18 @@ public:
         const auto clip=g.getClipBounds();
         const int side=visibleX(),top=visibleY();
         if(layout)for(const auto& entry:layout->visible()){
-            const int y=header+entry.top;
+            const int y=rowTop(entry),height=rowHeight(entry);
             const auto tint=entry.lane>=0?project->channels[size_t(entry.lane)].tint:0;
             auto row=ui::surface(entry.lane<0?0xff303a39:entry.lane%2?0xff222426:0xff282a2d);
             if(tint)row=row.interpolatedWith(Colour(tint),.24f);
             g.setColour(row);
-            g.fillRect(clip.getX(),y,clip.getWidth(),entry.height-1);
+            g.fillRect(clip.getX(),y,clip.getWidth(),height-1);
         }
-        for(int id=0;id<int(project->patterns.size());++id) {
-            const int x=patternX(id),w=patternWidth(id);
-            if(x+w<clip.getX() || x>=clip.getRight())continue;
-            paintPattern(g,id,{x,top,w,header},clip);
+        for(int id=0,x=labelWidth;id<int(project->patterns.size());++id){
+            const int w=patternWidth(id);
+            if(x>=clip.getRight())break;
+            if(x+w>=clip.getX())paintPattern(g,id,{x,top,w,header},clip);
+            x+=w+spacing;
         }
         if(auto add=addBounds();clip.intersects(add)) {
             g.setColour(ui::raised);g.fillRoundedRectangle(add.toFloat(),4.f);
@@ -115,16 +130,16 @@ public:
         g.setColour(ui::surface(0xff222427));g.fillRect(side,clip.getY(),labelWidth,clip.getHeight());
         g.setFont(ui::font(11));g.setColour(ui::subtle);
         if(layout)for(const auto& entry:layout->visible()){
-            const int y=header+entry.top;
-            if(y+entry.height<=top+header)continue;
+            const int y=rowTop(entry),height=rowHeight(entry);
+            if(y+height<=top+header)continue;
             if(entry.lane>=0){
                 const auto tint=project->channels[size_t(entry.lane)].tint;
                 if(tint){
-                    g.setColour(Colour(tint).withAlpha(.26f));g.fillRect(side,y+1,labelWidth,entry.height-2);
+                    g.setColour(Colour(tint).withAlpha(.26f));g.fillRect(side,y+1,labelWidth,height-2);
                 }
                 g.setColour(entry.lane==track?ui::text:tint?Colour(tint).interpolatedWith(ui::text,.5f):ui::subtle);
                 const int inset=entry.group>0?15:8;
-                g.drawText(project->channels[entry.lane].name,side+inset,y+1,labelWidth-inset-5,entry.height-2,Justification::centredLeft,true);
+                g.drawText(project->channels[entry.lane].name,side+inset,y+1,labelWidth-inset-5,height-2,Justification::centredLeft,true);
             }else{
                 const auto group=std::find_if(project->groups.begin(),project->groups.end(),[&](const auto& g){return g.id==entry.group;});
                 if(group!=project->groups.end()){
@@ -168,10 +183,10 @@ public:
         }
         if(e.mods.isLeftButtonDown() && std::abs(e.x-visibleX()-labelWidth)<=4){labelDragWidth=labelWidth;return;}
         if(layout && e.x<visibleX()+labelWidth && e.y>=visibleY()+header && e.mods.isLeftButtonDown()){
-            const auto* row=layout->at(e.y-header);
+            const auto* row=layout->at(layoutY(e.y));
             if(row && row->lane<0 && foldGroup)foldGroup(row->group);
             if(row && row->lane>=0 && e.getNumberOfClicks()==2){
-                if(e.y-header>=row->top+row->height-5){if(compactTrack)compactTrack(row->lane);}
+                if(e.y>=rowTop(*row)+rowHeight(*row)-5){if(compactTrack)compactTrack(row->lane);}
                 else if(inspectTrack)inspectTrack(row->lane);
             }
             return;
@@ -196,7 +211,8 @@ public:
         if(atY<titleHeight){
             const int x=e.x-patternX(id);
             if(x<24){if(audition)audition(id);return;}
-            if(e.getNumberOfClicks()==2){toggleFit(id);return;}
+            if(e.getNumberOfClicks()==2 && !e.mods.isShiftDown()){toggleFit(id);return;}
+            if(e.mods.isShiftDown()){if(choosePattern)choosePattern(id,true);return;}
             titleDrag=id;
             lengthDrag=x>=patternWidth(id)-7;
             startBars=nextBars=project->patterns[size_t(id)].bars;
@@ -219,9 +235,40 @@ public:
             }
             return;
         }
-        if(isPositiveAndBelow(lane,project->count) && onCell)onCell(id,lane,e.getNumberOfClicks()>1,e.mods);
+        if(!isPositiveAndBelow(lane,project->count))return;
+        const int at=rangeTick(id,lane,e);
+        if(e.getNumberOfClicks()>1 && !e.mods.isShiftDown() && !e.mods.isAltDown()){
+            if(range.pattern==id && range.lane==lane && range.ticks.valid() &&
+               at>=range.ticks.start && at<=range.ticks.end && focusRange)focusRange(range);
+            else if(onCell)onCell(id,lane,true,e.mods);
+            return;
+        }
+        if(onCell)onCell(id,lane,false,e.mods);
+        const auto& p=project->patterns[size_t(id)];
+        const bool inside=range.pattern==id && range.lane==lane && range.ticks.valid() &&
+            e.x>=roundToInt(xAt(id,range.ticks.start))-5 && e.x<=roundToInt(xAt(id,range.ticks.end))+5;
+        if(!inside){
+            const int bar=p.barAt(at);
+            range={id,lane,{p.barTick(bar),p.barTick(bar+1)}};
+        }
+        rangeAnchor=at;
+        originalRange=range;
+        rangeDragging=true;
+        cloneRange=e.mods.isAltDown() && inside && !e.mods.isShiftDown();
+        rangeEdge=!inside?LoopHandle::none:
+            std::abs(e.x-xAt(id,range.ticks.start))<=5?LoopHandle::left:
+            std::abs(e.x-xAt(id,range.ticks.end))<=5?LoopHandle::right:LoopHandle::body;
+        repaint();
     }
     void mouseDrag(const MouseEvent& e) override {
+        if(rangeDragging){
+            if(cloneRange || !e.mouseWasDraggedSinceMouseDown() || !valid(originalRange.pattern))return;
+            const auto p=originalRange.pattern;
+            const int tick=rangeTick(p,originalRange.lane,e);
+            auto next=dragLoop(originalRange.ticks,rangeEdge,rangeAnchor,tick,project->patterns[size_t(p)].length());
+            if(next.valid()){range.ticks=next;repaint();}
+            return;
+        }
         if(panning){
             if(auto* v=viewport())v->setViewPosition(panPosition+panFrom-e.getScreenPosition());
             return;
@@ -260,13 +307,21 @@ public:
         if(loop.valid() && loopEdited)loopEdited(loop);
     }
     void mouseUp(const MouseEvent& e) override {
+        if(std::exchange(rangeDragging,false)){
+            const int id=patternAtX(e.x),lane=laneAt(e.y);
+            if(cloneRange && e.mouseWasDraggedSinceMouseDown() && valid(id) &&
+               isPositiveAndBelow(lane,project->count) && duplicateRange)
+                duplicateRange(originalRange,id,lane,tickAt(id,e.x,snapEnabled));
+            cloneRange=false;
+            return;
+        }
         if(valid(titleDrag)){
             const int from=std::exchange(titleDrag,-1);
             if(lengthDrag){if(nextBars!=startBars && resizePattern)resizePattern(from,nextBars);}
             else if(draggedTitle && dropPattern>=0){
                 const int to=dropPattern-(dropPattern>from?1:0);
                 if(to!=from && reorderPattern)reorderPattern(from,to);
-            }else if(!lengthDrag && choosePattern)choosePattern(from);
+            }else if(!lengthDrag && choosePattern)choosePattern(from,false);
             repaint();return;
         }
         if(dragMarker && markerMoved && valid(dragPattern) && markerDraftTick!=dragMarker->tick){
@@ -277,16 +332,36 @@ public:
         mouseMove(e.getEventRelativeTo(this));
     }
     void mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& wheel) override {
-        if(e.mods.isCommandDown()){
+        if(e.mods.isAltDown() && wheel.deltaY!=0){
+            zoomHeight(std::exp(wheel.deltaY*1.5f));
+        }else if(e.mods.isCommandDown()){
             const float delta=wheel.deltaY!=0?wheel.deltaY:wheel.deltaX;
             if(delta!=0)zoom(std::exp(1.5f*(e.mods.isShiftDown()?-std::abs(delta):delta)),e.x);
         } else Component::mouseWheelMove(e,wheel);
     }
 private:
-    int contentBottom() const {return header+(layout?layout->height():0);}
+    int contentBottom() const {return header+(layout?roundToInt(layout->height()*verticalZoom):0);}
+    int layoutY(int y) const {return int(std::floor((y-header)/verticalZoom));}
+    int rowTop(const TrackRow& row) const {return header+roundToInt(row.top*verticalZoom);}
+    int rowHeight(const TrackRow& row) const {return roundToInt((row.top+row.height)*verticalZoom)-roundToInt(row.top*verticalZoom);}
+    bool rangeDragging=false,cloneRange=false;
+    int rangeAnchor=0;
+    LaneRange originalRange;
+    LoopHandle rangeEdge=LoopHandle::none;
+    int rangeTick(int id,int lane,const MouseEvent& e) const {
+        const int raw=tickAt(id,e.x,e.mods.isShiftDown() && !e.mods.isAltDown());
+        if(!e.mods.isShiftDown() || !e.mods.isAltDown())return raw;
+        int closest=raw,distance=std::numeric_limits<int>::max();
+        for(const auto& note:project->patterns[size_t(id)].lanes[size_t(lane)])
+            for(const int edge:{note.tick,note.tick+note.length}){
+                const int next=std::abs(raw-edge);
+                if(next<distance){closest=edge;distance=next;}
+            }
+        return closest;
+    }
     static constexpr int spacing=5;
     int fitted=-1,restoreX=0,viewWidth=120,viewHeight=1,active=-1,head=0;
-    float zoomFactor=1.f;
+    float zoomFactor=1.f,verticalZoom=1.f;
     bool isPlaying=false,scrubbing=false,panning=false;
     Point<int> panFrom,panPosition;
     int labelDragWidth=0,titleDrag=-1,dropPattern=-1,dragGuide=-1,startBars=1,nextBars=1;
@@ -352,11 +427,11 @@ private:
     void paintPattern(Graphics& g,int id,Rectangle<int> tab,Rectangle<int> clip) const {
         const auto& p=project->patterns[size_t(id)];
         const int x=tab.getX(),w=tab.getWidth(),top=tab.getY();
-        const bool chosen=id==selected;
+        const bool chosen=id==selected || (pickedPatterns&(uint64_t{1}<<id));
         if(layout)for(const auto& entry:layout->visible()){
             const int lane=entry.lane;
             if(lane<0)continue;
-            auto cell=Rectangle<int>(x,header+entry.top+2,w,entry.height-4);
+            auto cell=Rectangle<int>(x,rowTop(entry)+2,w,rowHeight(entry)-4);
             if(!clip.intersects(cell) || cell.getBottom()<=top+header)continue;
             const auto& ch=project->channels[size_t(lane)];
             const auto& ns=p.lanes[size_t(lane)];
@@ -368,6 +443,13 @@ private:
             g.setColour((ns.empty() && !audio && !clipTint && !ch.tint)?(chosen?ui::surface(0xff35393e):ui::surface(0xff2a2c2f)):tint.withAlpha(.27f));
             g.fillRoundedRectangle(cell.toFloat(),4.f);
             if(clipTint || (chosen && lane==track)){g.setColour(tint.withAlpha(.85f));g.drawRoundedRectangle(cell.toFloat().reduced(.5f),4.f,1.f);}
+            if(range.pattern==id && range.lane==lane && range.ticks.valid()){
+                const float start=x+range.ticks.start*float(w)/p.length();
+                const float end=x+range.ticks.end*float(w)/p.length();
+                const Rectangle<float> bounds(start,float(cell.getY()),std::max(2.f,end-start),float(cell.getHeight()));
+                g.setColour(ui::accent.withAlpha(.21f));g.fillRect(bounds);
+                g.setColour(ui::mint);g.drawRect(bounds,1.5f);
+            }
             if(ns.empty() && !audio){ui::drawIcon(g,"Add",cell.withSizeKeepingCentre(11,11).toFloat(),ui::dim.withAlpha(.5f));continue;}
             const auto opacity=ch.deactivated || p.deactivated?.40f:.9f;
             g.setColour((ui::lightTheme?tint.darker(.9f):tint).withAlpha(opacity));
@@ -412,7 +494,16 @@ private:
             g.drawText(String(p.tempo(project->bpm),1)+" BPM",x+w-reserve-8,top+2,reserve,titleHeight-6,Justification::centredRight);
         }
         for(int bar=0;bar<p.bars;++bar){
-            const int px=roundToInt(xAt(id,p.barTick(bar)));
+            const int start=p.barTick(bar),end=p.barTick(bar+1);
+            const int px=roundToInt(x+start*float(w)/p.length());
+            const int step=gridDivision(gridMode,p.meterForBar(bar));
+            if(snapEnabled && step>0 && step*float(w)/p.length()>=6.f && x+end*float(w)/p.length()>=clip.getX() && px<clip.getRight()){
+                g.setColour(ui::line.withAlpha(.5f));
+                for(int tick=start+step;tick<end;tick+=step){
+                    const auto line=roundToInt(x+tick*float(w)/p.length());
+                    if(line>=clip.getX() && line<clip.getRight())g.drawVerticalLine(line,float(top+titleHeight),float(contentBottom()));
+                }
+            }
             g.setColour(ui::surface(0xff47494d));g.drawVerticalLine(px,float(top+titleHeight),float(contentBottom()));
             g.setColour(ui::subtle);g.setFont(ui::font(10,true));
             g.drawText(String(bar+1),px+4,top+titleHeight+6,27,19,Justification::centredLeft);

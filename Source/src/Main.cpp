@@ -367,7 +367,8 @@ public:
     }
     void pickLane(int index,const ModifierKeys& mods) {
         const TrackMask bit=TrackMask{1}<<index;
-        if(mods.isShiftDown() && mods.isCommandDown())picked&=~bit;
+        if(mods.isShiftDown() && mods.isAltDown())picked|=bit;
+        else if(mods.isAltDown() || (mods.isShiftDown() && mods.isCommandDown()))picked&=~bit;
         else if(mods.isShiftDown()){
             const auto* from=layout.forLane(anchor);
             const auto* to=layout.forLane(index);
@@ -696,17 +697,46 @@ public:
             selectPattern(p);trackList.pickLane(t,mods);
             if(enter && !mods.isShiftDown() && !mods.isCommandDown())showMatrix(false);
         };
-        matrix.audition=[this](int p){auditionPattern(p);};
-        matrix.choosePattern=[this](int p){selectPattern(p);};
+        matrix.audition=[this](int p){matrix.pickedPatterns=uint64_t{1}<<p;auditionPattern(p);};
+        matrix.choosePattern=[this](int p,bool add){
+            const auto bit=uint64_t{1}<<p;
+            if(add){
+                if(!matrix.pickedPatterns)matrix.pickedPatterns=uint64_t{1}<<pattern;
+                matrix.pickedPatterns^=bit;
+            }else matrix.pickedPatterns=bit;
+            selectPattern(p);matrix.repaint();
+        };
+        matrix.focusRange=[this](PatternMatrix::LaneRange range){
+            selectPattern(range.pattern);selectTrack(range.lane);
+            showMatrix(false);roll.focusRange(range.ticks);
+        };
+        matrix.duplicateRange=[this](PatternMatrix::LaneRange range,int p,int lane,int at){
+            loopEdit(2,-1,range.lane,range.ticks);
+            selectPattern(p);selectTrack(lane);loopEdit(4,at,lane);
+        };
         matrix.reorderPattern=[this](int from,int to){movePattern(from,to);};
         matrix.resizePattern=[this](int p,int count){selectPattern(p);changeBars(count);};
         matrix.onClipMenu=[this](int p,int t,Point<int> point){
             PopupMenu menu;
             menu.addItem(1,"Change MIDI clip colour...",!project.channels[t].sampleLane);
+            const auto range=matrix.range;
+            const bool hasRange=range.pattern==p && range.lane==t && range.ticks.valid();
+            menu.addSeparator();
+            menu.addItem(2,"Loop selected range",hasRange);
+            menu.addItem(3,"Copy range",hasRange);
+            menu.addItem(4,"Paste range at playhead",rangeClipboardLane>=0 && canPastePatternLoop());
+            menu.addItem(5,"Mute / unmute MIDI range",hasRange);
+            menu.addItem(6,"Delete range",hasRange);
             menu.setLookAndFeel(&theme);
             menu.showMenuAsync(PopupMenu::Options().withTargetScreenArea({point.x,point.y,1,1}),
-                [self=Component::SafePointer<Workstation>(this),p,t,point](int id){
-                    if(self && id==1)self->patternColours(p,t,point);
+                [self=Component::SafePointer<Workstation>(this),p,t,point,range,revision=trackRevision](int id){
+                    if(!self || !id || revision!=self->trackRevision)return;
+                    if(id==1){self->patternColours(p,t,point);return;}
+                    self->selectPattern(p);self->selectTrack(t);
+                    if(id==2){
+                        auto& pattern=self->patternData();
+                        pattern.overviewLoop=range.ticks;pattern.overviewLoopEnabled=true;self->markDirty();self->applyLoop();
+                    }else self->loopEdit(id==3?2:id==4?4:id==5?5:1,-1,t,range.ticks);
                 });
         };
         matrix.addPattern=[this]{newPattern(false);};
@@ -731,6 +761,7 @@ public:
         roll.regionShortcut=[this](const KeyPress& key){return loopKey(key);};
         roll.rulerFocused=[this]{loopFocus=true;};
         roll.toolShortcut=[this](const KeyPress& key){return userShortcut(key,true);};
+        roll.trackName=[this](int lane){return lane<project.count?project.channels[lane].name:String{};};
         roll.onHint=[this](const String& s){setStatus(s);};
         addKeyListener(this);
         refresh();
@@ -749,6 +780,7 @@ public:
         });
        #endif
         engine.sync(project,pattern,song,true);
+        label(*this,cpuStatus,"CPU 0%",11,subtle,true);
         startTimerHz(24);
         Timer::callAfterDelay(200,[safe=Component::SafePointer<Workstation>(this)]{
             if(safe){
@@ -798,6 +830,10 @@ public:
         g.setColour(line);g.drawHorizontalLine(bottomCentre.getY(),float(bottomCentre.getX()),float(bottomCentre.getRight()));
     }
     void paintOverChildren(Graphics& g) override {
+        const auto cpu=cpuStatus.getBounds().removeFromBottom(3);
+        g.setColour(ui::line);g.fillRect(cpu);
+        g.setColour(audioCpu>.85f?Colours::salmon:ui::mint);
+        g.fillRect(cpu.withWidth(roundToInt(cpu.getWidth()*audioCpu)));
         if (!dragging) return;
         const auto dest=roll.isVisible()?roll.getBounds():matrixView.getBounds();
         if (dropTrack>=0 && dest.contains(dragAt)) {
@@ -843,7 +879,9 @@ public:
         rowPlace(tempo,documentBox,148);
         tempo.removeFromLeft(7);rowPlace(tempo,bpmLabel,38);rowPlace(tempo,bpm,76);
         tempo.removeFromLeft(5);rowPlace(tempo,signature,68);
-        for(auto* c:std::array<Component*,3>{&keyLabel,&root,&scale})c->setVisible(false);
+        keyLabel.setVisible(false);
+        root.setVisible(!matrixShown);scale.setVisible(!matrixShown);
+        rollDisplay.setVisible(!matrixShown);
         const int switchGap=getWidth()>=1040?14:8;
         const int utilityStep=getWidth()>=1040?38:34;
         const int utilityWidth=142+3*utilityStep+switchGap;
@@ -861,6 +899,7 @@ public:
         for(auto* item:{&modeButton,&backBtn,&audioButton,&saveButton})item->setVisible(false);
 
         auto statusArea=all.removeFromBottom(44);
+        cpuStatus.setBounds(statusArea.removeFromLeft(102).reduced(10,10));
         status.setBounds(statusArea.reduced(12,0));
         status.setJustificationType(Justification::centred);
         audioStatus.setVisible(false);
@@ -910,24 +949,31 @@ public:
         topCentre=centre.removeFromTop(43);
         centre.removeFromTop(2);
         auto tools=topCentre.reduced(6,5);
-        const bool compact=centre.getWidth()<700;
+        const bool compact=centre.getWidth()<805;
         if(!matrixShown){
             for(auto* item:std::array<TextButton*,7>{&toolsBtn,&snapButton,&selectTool,&drawTool,&sliceTool,&previewTool,&fit})
                 rowPlace(tools,*item,compact?26:34);
             rowPlaceRight(tools,quickExport,compact?61:82);
             rowPlaceRight(tools,quickImport,compact?28:35);
-            for(auto* item:{&freezeBtn,&ghost,&addMarkerButton})
+            rowPlaceRight(tools,chordDetect,48);
+            for(auto* item:std::array<TextButton*,3>{&freezeBtn,&ghost,&addMarkerButton})
                 rowPlaceRight(tools,*item,compact?27:32);
             const int buttonWidth=compact?26:32;
-            const int middle=jlimit(tools.getX(),jmax(tools.getX(),tools.getRight()-buttonWidth*2),topCentre.getCentreX()-buttonWidth);
-            auto viewTools=Rectangle<int>(middle,tools.getY(),buttonWidth*2,tools.getHeight());
-            rowPlace(viewTools,pitchTool,buttonWidth);
-            rowPlace(viewTools,sampleDockButton,buttonWidth);
+            rowPlaceRight(tools,sampleDockButton,buttonWidth);
+            rowPlaceRight(tools,pitchTool,buttonWidth);
+            auto rollSettings=tools;
+            const int available=rollSettings.getWidth();
+            rowPlace(rollSettings,root,std::min(46,available/4));
+            rowPlace(rollSettings,scale,std::min(120,available*45/100));
+            rowPlace(rollSettings,rollDisplay,rollSettings.getWidth());
         }else{
             rowPlaceRight(tools,bars,98);
             rowPlaceRight(tools,matrixAddButton,104);
             rowPlaceRight(tools,matrixFitButton,35);
+            rowPlaceRight(tools,matrixGrid,61);
         }
+        chordDetect.setVisible(!matrixShown);
+        matrixGrid.setVisible(matrixShown);
         editorTitle.setBounds(tools.reduced(5,0));
         editorTitle.setVisible(matrixShown);
         Component* rollControls[]{&sampleDockButton,&sliceTool,&toolsBtn,&snapButton,&selectTool,&drawTool,&previewTool,&fit,&pitchTool,
@@ -1051,7 +1097,9 @@ public:
             }
             if(midi)importMidi(file,dest,std::max(0,trigger));
             if(plugin)loadVst(file,dest);
-            if(audio){
+            if(audio && project.channels[dest].sound==Sound::plug){
+                setStatus("Choose an empty or sample track. This track has a VST instrument.");
+            }else if(audio){
                 auto stream=file.createInputStream();
                 auto sample=stream?decodeSample(*stream,file.getFileName()):nullptr;
                 if(sample)placePoolSample(std::move(sample),dest,trigger>=0?trigger:0);
@@ -1150,8 +1198,14 @@ private:
     };
     std::deque<Edit> history, future;
     Rectangle<int> left,right,topCentre,bottomCentre,viewSwitch;
+    Label cpuStatus;
+    std::unique_ptr<BubbleMessageComponent> chordPopup;
+    TextButton chordDetect,matrixGrid;
+    ComboBox rollDisplay;
+    float audioCpu=0.f;
     TextButton fileButton,saveButton,undoButton,redoButton,playButton,stopButton,modeButton,audioButton;
-    TextButton masterButton,sendChannelsButton,patternButton,rollButton,addPattern,patternMenuButton,ghost;
+    TextButton masterButton,sendChannelsButton,patternButton,rollButton,addPattern,patternMenuButton;
+    ToolButton ghost;
     TextButton matrixAddButton,matrixFitButton,bars;
     ToolButton fit;
     TextButton chainAdd,chainLeft,chainRight,chainDelete;
@@ -1276,7 +1330,11 @@ private:
         label(*this,audioStatus,"Audio",12,subtle,true);
         audioStatus.setJustificationType(Justification::centredRight);
         label(*this,trackTitle,"TRACKS",13,subtle,true);
-        button(*this,addTrackButton,"Add",[this]{addTrack();},"Add track");
+        button(*this,addTrackButton,"Add",[this]{
+            const int count=project.count;
+            addTrack();
+            if(project.count>count)replaceInstrument(&addTrackButton);
+        },"Add a track and choose its instrument");
         addTrackButton.getProperties().set("moduleAdd",true);
         addTrackButton.getProperties().set("smallIcon",true);
         masterButton.getProperties().set("solid",true);
@@ -1293,7 +1351,24 @@ private:
         button(*this,sendChannelsButton,"Sends",[this]{returnChannelsMenu();},"Open or add a send return");
         sendChannelsButton.getProperties().set("solid",true);
     }
+    void showDetectedChord() {
+        const auto name=roll.detectChord();
+        AttributedString message;
+        message.append(name.isEmpty()?"Select notes to detect a chord.":name,ui::font(13,true),ui::text);
+        chordPopup=std::make_unique<BubbleMessageComponent>();
+        addChildComponent(*chordPopup);
+        chordPopup->setInterceptsMouseClicks(false,false);
+        chordPopup->showAt(&chordDetect,message,3000,true,false);
+        chordPopup->toFront(false);
+    }
     void patternControls() {
+        menu(*this,rollDisplay,{"Roll","Staff"},[this](int id){
+            roll.displayMode=id==2?Roll::Display::staff:id==3?Roll::Display::steps:Roll::Display::piano;
+            roll.stopAudition();roll.repaint();
+        },"Switch between Piano Roll, staff, and drum steps");
+        rollDisplay.setSelectedId(1,dontSendNotification);
+        button(*this,chordDetect,"Chord",[this]{showDetectedChord();},"Detect the chord in the selected notes");
+        button(*this,matrixGrid,"Grid",[this]{snapMenu(&matrixGrid);},"Pattern grid");
         button(*this,patternButton,"Pattern",[this]{showMatrix(true);},"Open the pattern matrix");
         button(*this,rollButton,"Piano roll",[this]{showMatrix(false);},"Open the current piano roll");
         menu(*this,patternBox,{},[this](int id){if(id>0) selectPattern(id-1);},"Select a pattern");
@@ -1334,6 +1409,12 @@ private:
         modeButton.setToggleState(song,dontSendNotification);
     }
     void timerCallback() override {
+        const float load=jlimit(0.f,1.f,float(engine.devices.getCpuUsage()));
+        const int percent=roundToInt(load*100.f);
+        if(percent!=roundToInt(audioCpu*100.f)){
+            audioCpu=load;cpuStatus.setText("CPU "+String(percent)+"%",dontSendNotification);
+            repaint(cpuStatus.getBounds());
+        }
         if(engine.browserRepeat.load())updatePoolRepeatTiming();
         if(recLane>=0 && engine.takeComplete())finishRecording();
         if(recLane==currentLane() && recLane>=0 && recPattern==pattern && !recIsAudio && roll.isShowing()){
@@ -1401,6 +1482,19 @@ private:
         else if (!engine.devices.getCurrentAudioDevice()) { setStatus("Choose an output in Settings > Audio."); }
         else {
             ensurePatternPlugins();
+            if(matrixShown && std::popcount(matrix.pickedPatterns)>1 && !playbackComparison){
+                std::vector<int> selection;
+                for(int i=0;i<int(project.patterns.size());++i)
+                    if((matrix.pickedPatterns&(uint64_t{1}<<i)) && !project.patterns[i].deactivated)selection.push_back(i);
+                if(selection.size()>1 && (!song || project.chain!=selection)){
+                    auto old=std::exchange(project.chain,selection);
+                    if(!allowSongRacks()){project.chain=std::move(old);return;}
+                    song=true;marker=0;
+                    engine.sync(project,pattern,true,true);applyLoop();engine.seek(0);
+                }
+            }else if(song && matrixShown){
+                song=false;marker=0;engine.sync(project,pattern,false,true);applyLoop();engine.seek(0);
+            }
             if(generatorPlayback)syncGeneratorPlayback();
             engine.play();
         }
@@ -1483,7 +1577,14 @@ private:
         trackList.patternIndex=pattern;trackList.selected=track; trackList.repaint();
         matrix.selected=pattern; matrix.track=currentLane(); matrix.repaint();
         if(!keyFollowing && highlightRoot<0)roll.highlight=false;
-        roll.setDrumPads(laneTrack().sound==Sound::drumRack?&laneTrack().drumPads:nullptr);
+        const bool drums=laneTrack().sound==Sound::drumRack;
+        roll.setDrumPads(drums?&laneTrack().drumPads:nullptr);
+        if(drums && rollDisplay.getNumItems()==2)rollDisplay.addItem("Steps",3);
+        else if(!drums && rollDisplay.getNumItems()==3){
+            if(roll.displayMode==Roll::Display::steps){roll.displayMode=Roll::Display::piano;rollDisplay.setSelectedId(1,dontSendNotification);}
+            rollDisplay.clear(dontSendNotification);rollDisplay.addItemList({"Roll","Staff"},1);
+            rollDisplay.setSelectedId(roll.displayMode==Roll::Display::staff?2:1,dontSendNotification);
+        }
         roll.view(&patternData(),currentLane(),highlightRoot<0?patternData().tonic:highlightRoot,highlightRoot<0?patternData().mode:highlightScale,preserve);
         validateFxEnvelope();
         editorTitle.setText(matrixShown?"PATTERNS":laneTrack().name+"  /  "+String(patternData().bars)+" BAR",
@@ -1610,7 +1711,7 @@ private:
     }
     bool allowSongRacks() {
         if(project.chainRackCompatible())return true;
-        setStatus("Song Chain needs matching racks. Freeze tracks with different instruments or effects first.");
+        setStatus("Sequential playback needs matching instruments and effects. Freeze the differing tracks first.");
         return false;
     }
     TrackMask pendingPatternPlugins=0;
@@ -1748,6 +1849,7 @@ private:
         for(auto& edit:history)edit.pattern=remap(edit.pattern);
         for(auto& edit:future)edit.pattern=remap(edit.pattern);
         ++trackRevision;
+        matrix.range={};matrix.pickedPatterns=uint64_t{1}<<pattern;
         matrix.resetZoom();changed(true);refresh();matrix.revealPattern(to);
     }
     bool fitsPattern(const Pattern& candidate) const {
@@ -1769,7 +1871,7 @@ private:
         menu.addItem(1,"New");menu.addItem(2,"Duplicate");
         menu.addItem(3,"Delete",project.patterns.size()>1);
         menu.addItem(4,patternData().deactivated?"Activate":"Deactivate");
-        menu.addItem(5,"Rename...");menu.addItem(6,"Change Colour...");menu.addItem(7,"Change BPM...");
+        menu.addItem(5,std::popcount(matrix.pickedPatterns)>1?"Rename selected patterns...":"Rename...");menu.addItem(6,"Change Colour...");menu.addItem(7,"Change BPM...");
         menu.addItem(11,"Pattern Length...");
         menu.addSeparator();
         menu.addItem(8,"Add Marker...");
@@ -1782,18 +1884,13 @@ private:
         if(bar>0 && patternData().timeSignatures.contains(bar))meters.addItem(29,"Remove marker at this bar");
         menu.addSubMenu("Add Time Signature Marker",meters);
         menu.addItem(9,"Consolidate All Tracks...");
-        PopupMenu chain;
-        chain.addItem(10,"Append to song chain");
-        for(int i=0;i<int(project.chain.size());++i)
-            chain.addItem(100+i,"Remove slot "+String(i+1)+" / "+project.patterns[size_t(project.chain[i])].name);
-        menu.addSubMenu("Song chain",chain);
         const auto anchor=at.value_or(patternMenuButton.isVisible()?patternMenuButton.getScreenBounds().getCentre():getScreenBounds().getCentre());
         auto opts=at?PopupMenu::Options().withTargetScreenArea({anchor.x,anchor.y,1,1}):PopupMenu::Options().withTargetComponent(patternMenuButton);
         showCommandMenu(menu,opts,[self=Component::SafePointer<Workstation>(this),anchor,bar,playhead,signatures,p=pattern,revision=trackRevision](int id){
             if(!self || revision!=self->trackRevision || p!=self->pattern || id<=0)return;
             auto& data=self->patternData();
             if(id==1 || id==2){self->newPattern(id==2);return;}
-            if(id==3){self->confirmDelete("Delete pattern","Delete "+data.name+" and its song chain entries?","Delete",
+            if(id==3){self->confirmDelete("Delete pattern","Delete "+data.name+"?","Delete",
                 [self,p,revision]{if(self && self->trackRevision==revision && self->pattern==p)self->deletePattern(p);});return;}
             if(id==4){
                 if(self->recLane>=0)self->finishRecording();
@@ -1805,7 +1902,14 @@ private:
                 const String prior=id==5?data.name:id==7?String(data.tempo(self->project.bpm),2):String("Marker");
                 self->editText(title,prior,[self,id,playhead,p,revision](String text){
                     if(!self || self->trackRevision!=revision || self->pattern!=p)return;
-                    if(id==5)self->patternData().name=text;
+                    if(id==5){
+                        const auto selected=self->matrix.pickedPatterns;
+                        if(std::popcount(selected)>1){
+                            int suffix=1;
+                            for(int i=0;i<int(self->project.patterns.size());++i)
+                                if(selected&(uint64_t{1}<<i))self->project.patterns[i].name=text+" "+String(suffix++);
+                        }else self->patternData().name=text;
+                    }
                     if(id==7){
                         if(!text.containsOnly("0123456789.") || text.getDoubleValue()<=0){self->setStatus("Enter a BPM from 40 to 240.");return;}
                         self->setBpm(text.getDoubleValue());
@@ -1816,8 +1920,6 @@ private:
             }
             if(id==6)self->patternColours(p,-1,anchor);
             if(id==9)self->consolidatePattern();
-            if(id==10)self->appendChain(p);
-            if(id>=100){self->chainSelection=id-100;self->removeChain();}
             if((id>=20 && id<20+int(signatures.size())) || id==29){
                 if(self->recLane>=0){self->setStatus("Finish recording before changing the time signature.");return;}
                 auto candidate=data;
@@ -1883,6 +1985,7 @@ private:
         if(project.rackPattern==p)switchPatternRack(p>0?p-1:1);
         project.patterns.erase(project.patterns.begin()+p);
         if(project.rackPattern>p)--project.rackPattern;
+        matrix.range={};matrix.pickedPatterns=0;
         std::erase(project.chain,p);
         for(auto& i:project.chain) if(i>p) --i;
         pattern=project.rackPattern>=0?project.rackPattern:jlimit(0,(int)project.patterns.size()-1,p);
@@ -1950,6 +2053,14 @@ private:
         if(sidebarShortcut(key)){cycleSidebar();return true;}
         if (dynamic_cast<TextEditor*>(Component::getCurrentlyFocusedComponent())) return false;
         if(userShortcut(key,true))return true;
+        if(matrixShown && matrix.hasKeyboardFocus(true) && key.getModifiers().isCommandDown()){
+            const auto ch=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
+            const auto range=matrix.range;
+            if(ch=='v' && rangeClipboardLane>=0 && track>=0){loopEdit(4,-1,track);return true;}
+            if((ch=='c' || ch=='x') && range.pattern==pattern && range.lane==track && range.ticks.valid()){
+                loopEdit(ch=='c'?2:3,-1,track,range.ticks);return true;
+            }
+        }
         if(!trackList.hasKeyboardFocus(true) && !(roll.hasKeyboardFocus(true) && roll.parameterHasFocus()) && loopKey(key))return true;
         if(editDomain==1 && trackList.hasKeyboardFocus(true) && key.getModifiers().isCommandDown()){
             const auto c=CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode());
@@ -1965,6 +2076,7 @@ private:
         const auto ch=CharacterFunctions::toLowerCase((juce_wchar)code);
         const bool ctrl=mods.isCommandDown(), shift=mods.isShiftDown();
         if(!ctrl && !mods.isAltDown() && !shift) {
+            if(ch=='b'){masterButton.onClick();return true;}
             if(ch=='m' && !shortcuts.contains(6)) {keyboardBtn.onClick();return true;}
             if(handleTyping(key)) return true;
         }
@@ -2005,7 +2117,8 @@ private:
         if (!ctrl) return false;
         if(ch=='+' || ch=='=' || ch=='-'){
             const float ratio=ch=='-'?.8f:1.25f;
-            if(matrixShown)matrix.zoom(ratio);
+            if(matrixShown && mods.isAltDown())matrix.zoomHeight(ratio);
+            else if(matrixShown)matrix.zoom(ratio);
             else if(mods.isAltDown())roll.zoomHeight(ratio);
             else roll.zoom(ratio);
             return true;
@@ -2090,8 +2203,10 @@ private:
         if(!isPositiveAndBelow(t,project.count) || project.channels[t].locked || patternData().frozenAudio[t]){
             setStatus("Choose an unlocked and unfrozen track.");return false;
         }
+        if(project.channels[t].sound==Sound::plug){
+            setStatus("Choose an empty or sample track. This track has a VST instrument.");return false;
+        }
         selectTrack(t);
-        detachPlug(t);
         auto& lane=project.channels[size_t(t)];
         discardSamplerHistory(t);
         lane.sample=std::move(loaded);lane.sound=Sound::sample;lane.sampleLane=true;
@@ -2159,29 +2274,8 @@ private:
                 FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,
                 [this,t](File f){assignSample(f,t);});
     }
-    void chooseVst(int t,int kind) {
-        const String title=kind==1?"Load VST instrument":kind==2?"Load VST audio effect":"Load VST plug-in";
-        const auto revision=trackRevision;
-        String wildcard="*.vst3";
-       #if JUCE_PLUGINHOST_VST && JUCE_WINDOWS
-        wildcard+=";*.dll";
-       #elif JUCE_PLUGINHOST_VST && JUCE_MAC
-        wildcard+=";*.vst";
-       #elif JUCE_PLUGINHOST_VST
-        wildcard+=";*.so";
-       #endif
-        choose(title,File(),wildcard,FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles|FileBrowserComponent::canSelectDirectories,
-              [this,t,kind,revision](File f){if(revision==trackRevision)loadVst(f,t,kind);},false);
-    }
-    void pluginMenu(int t,Component& anchor) {
-        if(!isPositiveAndBelow(t,project.count))return;
-        PopupMenu menu;
-        menu.addItem(1,"Browse VST instruments");
-        menu.addItem(2,"Open VST file...");
-        popup(menu,anchor,[this,t](int pick){
-            if(pick==1)openFxBrowser(FxPanel::instruments);
-            else if(pick==2)chooseVst(t,1);
-        });
+    void pluginMenu(int t,Component&) {
+        if(isPositiveAndBelow(t,project.count))openFxBrowser(FxPanel::instruments);
     }
     FileSearchPath pluginPaths(AudioPluginFormat& format) {
         auto paths=format.getDefaultLocationsToSearch();
@@ -2339,7 +2433,13 @@ private:
         if(!instance){setStatus("Plug-in is currently unavailable.");return;}
         closeUnpinnedPluginEditors();
         pocketSynth.reset();synthEditorLane=-1;
-        auto editor=std::unique_ptr<AudioProcessorEditor>(instance->createEditorIfNeeded());
+        const auto& lane=project.channels[size_t(t)];
+        const auto module=insert<0?lane.plugin.fileOrIdentifier:lane.externalEffects[size_t(insert)].description.fileOrIdentifier;
+        const auto guard=prefsFile().getSiblingFile("vst-loading.txt");
+        const bool guarded=prefs.blockFailed && module.isNotEmpty() && guard.replaceWithText(module);
+        std::unique_ptr<AudioProcessorEditor> editor;
+        try{editor.reset(instance->createEditorIfNeeded());}
+        catch(...){setStatus("Could not open the plug-in editor. Using the generic controls.");}
         if(!editor)editor=std::make_unique<GenericAudioProcessorEditor>(*instance);
         const auto alias=insert>=0?project.channels[size_t(t)].externalEffects[size_t(insert)].name:String{};
         auto window=std::make_unique<PluginEditorPanel>(alias.isNotEmpty()?alias:instance->getName(),std::move(editor),prefs.pinEditors);
@@ -2382,6 +2482,7 @@ private:
         panel->resetPosition();
         updatePluginPower();
         panel->toFront(false);
+        if(guarded)guard.deleteFile();
     }
    #if JUCE_MAC
     void* macKeyMonitor=nullptr;
@@ -2781,7 +2882,7 @@ private:
         pendingPatternPlugins=0;
         project=std::move(p); projectPath=target;recoveredFrom=File{};sessionOpened=true;
         currentRecoveryId=Uuid().toString();hasNewRecordings=false;
-        matrix.resetZoom();marker=0;
+        matrix.resetZoom();matrix.pickedPatterns=0;matrix.range={};marker=0;
         track=rollLane=chainSelection=0;song=false;
         pattern=project.rackPattern>=0?project.rackPattern:0;
         project.enablePatternRacks(pattern);
@@ -2848,7 +2949,7 @@ private:
 class PocketPatternApp final : public JUCEApplication {
 public:
     const String getApplicationName() override { return "Pocket Pattern"; }
-    const String getApplicationVersion() override { return "0.9.19"; }
+    const String getApplicationVersion() override { return "0.9.20"; }
     void initialise(const String& args) override {
         StringArray tokens;
         tokens.addTokens(args,true);

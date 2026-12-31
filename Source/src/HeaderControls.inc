@@ -216,20 +216,12 @@ void playbackCommands() {
     m.addItem(1,"Play / Pause");m.addItem(2,"Stop");m.addItem(3,"Return to Start");
     m.addItem(4,"Loop",true,engine.loopEnabled.load());
     m.addSeparator();
-    m.addItem(9,"Play Pattern Chain",!project.chain.empty(),song);
     m.addItem(10,"Playhead Settings...");
     popup(m,playbackMenu,[this](int id){
         if(id==1)togglePlay();
         if(id==2)stopButton.onClick();
         if(id==3){if(recLane>=0)finishRecording();seekTransport(0,true);}
         if(id==4)loopBtn.onClick();
-        if(id==9){
-            if(!song && !allowSongRacks())return;
-            if(recLane>=0)finishRecording();
-            engine.stop();song=!song;marker=0;
-            engine.sync(project,pattern,song,true);applyLoop();updatePositionDisplay();
-            if(song)togglePlay();
-        }
         if(id==10)playbackBehaviour();
     });
 }

@@ -9,7 +9,7 @@ class SampleDock final : public Component, public SettableTooltipClient {
     SampleEdit edit;
     TakeDisplay capture;
     TextButton source,play,stop,record,reverse,loop,mode,reset,zero;
-    ComboBox rootNote;
+    ComboBox rootNote,fadePreset;
     struct ResettableSlider final : Slider {
         void mouseDown(const MouseEvent& event) override {
             if(!event.mods.isPopupMenu()){Slider::mouseDown(event);return;}
@@ -50,7 +50,7 @@ class SampleDock final : public Component, public SettableTooltipClient {
         record.setToggleState(busy,dontSendNotification);
         stop.setEnabled(busy || sample!=nullptr);
         record.setButtonText(busy?"Keep take":"Record");
-        for(Component* c:std::array<Component*,7>{&gain,&tune,&fade,&reverse,&loop,&reset,&zero})
+        for(Component* c:std::array<Component*,8>{&gain,&tune,&fade,&fadePreset,&reverse,&loop,&reset,&zero})
             c->setEnabled(!busy && editable && sample!=nullptr);
         mode.setEnabled(!busy && editable && sample && !isTake);
         rootNote.setEnabled(!busy && editable && sample && !isTake);
@@ -61,6 +61,9 @@ class SampleDock final : public Component, public SettableTooltipClient {
         gain.setValue(edit.gain,dontSendNotification);
         tune.setValue(edit.tune,dontSendNotification);
         fade.setValue(edit.fade,dontSendNotification);
+        fadePreset.setSelectedId(int(edit.fadeMode)+1,dontSendNotification);
+        const bool custom=edit.fadeMode==SampleFade::custom;
+        if(fade.isVisible()!=custom){fade.setVisible(custom);resized();}
         repaint();
     }
 public:
@@ -107,6 +110,14 @@ public:
         control(gain,-60,12," dB",&SampleEdit::gain);
         control(tune,-24,24," st",&SampleEdit::tune);
         control(fade,0,500," ms",&SampleEdit::fade);
+        addAndMakeVisible(fadePreset);
+        fadePreset.addItemList({"Custom","Off","No bleeding","Transient","Smooth"},1);
+        fadePreset.onChange=[this]{
+            if(fadePreset.getSelectedId()<1)return;
+            edit.fadeMode=SampleFade(fadePreset.getSelectedId()-1);
+            fade.setVisible(edit.fadeMode==SampleFade::custom);
+            resized();commit();
+        };
         addAndMakeVisible(rootNote);
         for(int note=0;note<128;++note)rootNote.addItem(noteName(note),note+1);
         rootNote.setTooltip("Sample root note: this MIDI note plays at the original pitch");
@@ -135,11 +146,14 @@ public:
         put(mode,76);put(reverse,29);put(loop,29);put(zero,35);put(reset,57);
         auto lower=area.removeFromBottom(30).reduced(1,3);
         int i=0;
-        for(auto* slider:{&gain,&tune,&fade}){
-            labels[size_t(i++)]=lower.removeFromLeft(38);
-            slider->setBounds(lower.removeFromLeft(getWidth()<690?78:94).reduced(1,1));
-            lower.removeFromLeft(5);
+        for(auto* slider:{&gain,&tune}){
+            labels[size_t(i++)]=lower.removeFromLeft(34);
+            slider->setBounds(lower.removeFromLeft(getWidth()<690?72:89).reduced(1,1));
+            lower.removeFromLeft(4);
         }
+        labels[2]=lower.removeFromLeft(34);
+        fadePreset.setBounds(lower.removeFromLeft(std::min(104,lower.getWidth())).reduced(1));
+        if(fade.isVisible())fade.setBounds(lower.removeFromLeft(std::min(75,lower.getWidth())).reduced(1));
         rootNote.setBounds(lower.removeFromLeft(std::min(65,lower.getWidth())).reduced(1));
         rangeLabel=lower;
         wave=area.reduced(2,3);
