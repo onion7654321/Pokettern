@@ -2215,10 +2215,8 @@ private:
         if(!isPositiveAndBelow(t,project.count) || project.channels[t].locked || patternData().frozenAudio[t]){
             setStatus("Choose an unlocked and unfrozen track.");return false;
         }
-        if(project.channels[t].sound==Sound::plug){
-            setStatus("Choose an empty or sample track. This track has a VST instrument.");return false;
-        }
         selectTrack(t);
+        detachPlug(t);
         auto& lane=project.channels[size_t(t)];
         discardSamplerHistory(t);
         lane.sample=std::move(loaded);lane.sound=Sound::sample;lane.sampleLane=true;
