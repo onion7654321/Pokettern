@@ -492,7 +492,7 @@ private:
     void paintPattern(Graphics& g,int id,Rectangle<int> tab,Rectangle<int> clip) const {
         const auto& p=project->patterns[size_t(id)];
         const int x=tab.getX(),w=tab.getWidth(),top=tab.getY();
-        const bool chosen=id==selected || (pickedPatterns&(uint64_t{1}<<id));
+        const bool chosen=pickedPatterns?(pickedPatterns&(uint64_t{1}<<id))!=0:id==selected;
         if(layout)for(const auto& entry:layout->visible()){
             const int lane=entry.lane;
             if(lane<0)continue;

@@ -697,14 +697,19 @@ public:
             selectPattern(p);trackList.pickLane(t,mods);
             if(enter && !mods.isShiftDown() && !mods.isCommandDown())showMatrix(false);
         };
-        matrix.audition=[this](int p){matrix.pickedPatterns=uint64_t{1}<<p;auditionPattern(p);};
+        matrix.audition=[this](int p){matrix.pickedPatterns=uint64_t{1}<<p;patternAnchor=p;auditionPattern(p);};
         matrix.choosePattern=[this](int p,const ModifierKeys& mods){
             const auto bit=uint64_t{1}<<p;
             auto& picked=matrix.pickedPatterns;
             if((mods.isAltDown() || mods.isShiftDown()) && !picked)picked=uint64_t{1}<<pattern;
             if(mods.isAltDown()){
                 if(mods.isShiftDown())picked|=bit;
-                else{picked&=~bit;matrix.repaint();return;}
+                else{
+                    picked&=~bit;
+                    if(picked && p==pattern)selectPattern(int(std::countr_zero(picked)));
+                    matrix.repaint();
+                    return;
+                }
             }else if(mods.isShiftDown()){
                 const auto [first,last]=std::minmax(patternAnchor>=0?patternAnchor:pattern,p);
                 for(int i=first;i<=last;++i)picked|=uint64_t{1}<<i;
