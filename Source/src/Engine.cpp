@@ -1421,6 +1421,7 @@ void Engine::preview(int track, int pitch, int velocity, bool on) {
     const ScopedLock hold(lock);
     if(!isPositiveAndBelow(track,runtime->activeCount) || !isPositiveAndBelow(pitch,128))return;
     auto& slot=runtime->slots[size_t(track)];
+    if(slot.sound==Sound::empty || slot.deactivated)return;
     const bool playing=runtime->isPlaying;
     if(playing)slot.previewDuckFrames=roundToInt(runtime->rate*(on?.9:.12));
     if(playing && slot.sound==Sound::plug){
