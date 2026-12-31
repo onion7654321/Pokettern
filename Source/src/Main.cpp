@@ -581,7 +581,7 @@ private:
         g.setColour(mint);g.fillPath(path);
         auto count=rect.removeFromRight(24);
         g.setFont(font(10));g.setColour(subtle);g.drawText(String(std::popcount(members)),count,Justification::centred);
-        g.setFont(font(11,true));g.setColour(group->mute?dim:text);g.drawText(group->name,rect,Justification::centredLeft,true);
+        g.setFont(font(14,true));g.setColour(group->mute?dim:text);g.drawText(group->name,rect,Justification::centredLeft,true);
     }
 };
 
@@ -1391,10 +1391,13 @@ private:
         resized();roll.repaint();
     }
     void patternControls() {
-        button(*this,pianoViewButton,"Roll",[this]{setRollDisplay(Roll::Display::piano);},"Piano Roll");
-        button(*this,staffViewButton,"Staff",[this]{setRollDisplay(Roll::Display::staff);},"Staff (Shift+F6)");
-        button(*this,stepViewButton,"Step",[this]{setRollDisplay(Roll::Display::steps);},"Drum Step Sequencer");
-        for(auto* b:{&pianoViewButton,&staffViewButton,&stepViewButton})b->getProperties().set("solid",true);
+        button(*this,pianoViewButton,"Roll",[this]{setRollDisplay(Roll::Display::piano);},"Piano Roll (Alt+B)");
+        button(*this,staffViewButton,"Staff",[this]{setRollDisplay(Roll::Display::staff);},"Staff (Alt+B)");
+        button(*this,stepViewButton,"Step",[this]{setRollDisplay(Roll::Display::steps);},"Drum Step Sequencer (Alt+B)");
+        for(auto* b:{&pianoViewButton,&staffViewButton,&stepViewButton}){
+            b->getProperties().set("solid",true);
+            b->getProperties().set("smallIcon",true);
+        }
         pianoViewButton.setToggleState(true,dontSendNotification);
         menu(*this,stepRateBox,{"1/8","1/16","1/32"},[this](int id){
             if(id>0)roll.setStepGrid(std::array{Grid::eighth,Grid::sixteenth,Grid::thirtySecond}[size_t(id-1)]);
@@ -2088,9 +2091,14 @@ private:
            CharacterFunctions::toLowerCase((juce_wchar)key.getKeyCode())=='g'){
             newTrackGroup(trackList.picked);return true;
         }
-        if(key.getKeyCode()==KeyPress::F6Key && keyMods.isShiftDown() && !keyMods.isCommandDown() && !keyMods.isAltDown()){
+        const auto viewCode=key.getKeyCode();
+        if(keyMods.isAltDown() && !keyMods.isCommandDown() && !keyMods.isCtrlDown() && !keyMods.isShiftDown() &&
+           (viewCode=='B' || viewCode=='b' || viewCode==0x222b || key.getTextCharacter()==0x222b)){
             if(matrixShown)showMatrix(false);
-            setRollDisplay(roll.displayMode==Roll::Display::staff?Roll::Display::piano:Roll::Display::staff);
+            const auto mode=roll.displayMode;
+            const bool drums=laneTrack().sound==Sound::drumRack;
+            setRollDisplay(mode==Roll::Display::staff?Roll::Display::piano:
+                mode==Roll::Display::piano && drums?Roll::Display::steps:Roll::Display::staff);
             return true;
         }
         if(userShortcut(key,true))return true;
@@ -2271,6 +2279,17 @@ private:
         return target.sound!=Sound::sample && target.sound!=Sound::empty;
     }
     bool blockedSampleDrop=false;
+    Component::SafePointer<Component> sampleDropCursorTarget;
+    MouseCursor originalSampleDropCursor;
+    void setSampleDropCursor(Component* target){
+        if(target==sampleDropCursorTarget.getComponent())return;
+        if(sampleDropCursorTarget)sampleDropCursorTarget->setMouseCursor(originalSampleDropCursor);
+        sampleDropCursorTarget=target;
+        if(target){
+            originalSampleDropCursor=target->getMouseCursor();
+            target->setMouseCursor(ui::prohibitedCursor());
+        }
+    }
     void updateDrop(int x,int y,bool sample=false) {
         dragAt={x,y};
         dropTrack=currentLane();
@@ -2285,9 +2304,7 @@ private:
         }
         const bool blocked=sample && isPositiveAndBelow(dropTrack,project.count) &&
             rejectsSample(project.rackAt(destinationPattern,dropTrack));
-        if(blocked || blockedSampleDrop!=blocked)
-            Desktop::getInstance().getMainMouseSource().showMouseCursor(
-                blocked?ui::prohibitedCursor():MouseCursor(MouseCursor::NormalCursor));
+        setSampleDropCursor(blocked?getComponentAt(x,y):nullptr);
         blockedSampleDrop=blocked;
         dragging=!blocked;
         trackList.hovered=blocked?-1:dropTrack;trackList.repaint();repaint();
@@ -2305,8 +2322,8 @@ private:
         return -1;
     }
     void clearDrop() {
-        if(std::exchange(blockedSampleDrop,false))
-            Desktop::getInstance().getMainMouseSource().showMouseCursor(MouseCursor(MouseCursor::NormalCursor));
+        setSampleDropCursor(nullptr);
+        blockedSampleDrop=false;
         dragging=false;trackList.hovered=-1;trackList.repaint();repaint();
     }
     void selectSound(int id) {
@@ -3014,7 +3031,7 @@ private:
 class PocketPatternApp final : public JUCEApplication {
 public:
     const String getApplicationName() override { return "Pocket Pattern"; }
-    const String getApplicationVersion() override { return "0.9.21"; }
+    const String getApplicationVersion() override { return "0.9.22"; }
     void initialise(const String& args) override {
         StringArray tokens;
         tokens.addTokens(args,true);

@@ -112,7 +112,16 @@ public:
         control(tune,-24,24," st",&SampleEdit::tune);
         add(fadeView,"Fade","Edit fade handles and loop crossfade on the waveform");
         fadeView.getProperties().set("solid",true);
-        fadeView.onClick=[this]{editingFades=!editingFades;sync();};
+        fadeView.onClick=[this]{
+            editingFades=!editingFades;
+            if(editingFades && editable && !busy && sample && edit.fadeMode==SampleFade::custom &&
+               edit.fade==0 && edit.fadeInMs<0 && edit.fadeOutMs<0 && edit.crossfadeMs==0){
+                edit.fadeInMs=edit.fadeOutMs=10.f;
+                edit.fadeInCurve=edit.fadeOutCurve=.34f;
+                commit();
+            }
+            sync();
+        };
         addAndMakeVisible(rootNote);
         rootNote.setTitle("Sample root note");
         rootNote.setTooltip("Drag to transpose the root note. Double-click to enter a note or its MIDI number.");
@@ -258,9 +267,10 @@ public:
             g.setColour(colour);
             g.strokePath(line,PathStrokeType(2.f));
         };
-        curve(start,points[0].x,edit.fadeInCurve,Colour(0xff8cddbc));
-        curve(end,points[1].x,edit.fadeOutCurve,Colour(0xff8cddbc));
-        const auto cross=Colour(0xffe7ad68);
+        const auto fade=Colour(0xfff5a451);
+        curve(start,points[0].x,edit.fadeInCurve,fade);
+        curve(end,points[1].x,edit.fadeOutCurve,fade);
+        const auto cross=Colour(0xffffb966);
         if(edit.loop && playback.crossfade>0){
             const float x=points[4].x;
             curve(x,end,edit.fadeOutCurve,cross);
@@ -269,7 +279,7 @@ public:
         for(int i=0;i<int(points.size());++i){
             if(i==4 && !edit.loop)continue;
             const auto at=points[size_t(i)];
-            g.setColour(i==4?cross:Colour(0xffd0f3e5));
+            g.setColour(i==4?cross:Colour(0xffffd4a8));
             if(i<2 || i==4)g.fillRoundedRectangle(at.x-4,at.y-4,8,8,2);
             else g.fillEllipse(at.x-3,at.y-3,6,6);
         }

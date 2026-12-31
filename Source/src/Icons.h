@@ -20,6 +20,9 @@ struct Icon { const char* name; const char* shape; bool filled = false; };
 
 inline bool drawIcon(Graphics& g, const String& name, Rectangle<float> target, Colour colour, bool cursorOutline=false) {
     static constexpr Icon icons[] {
+        {"Roll","m 3 5 l 21 5 l 21 19 l 3 19 z m 7 5 l 7 19 m 3 10 l 7 10 m 3 14 l 7 14 m 10 15 l 13 15 m 13 11 l 18 11 m 17 8 l 20 8"},
+        {"Staff","m 2 5 l 22 5 m 2 8.5 l 22 8.5 m 2 12 l 22 12 m 2 15.5 l 22 15.5 m 2 19 l 22 19 m 12 14 q 10 12 7 15 q 6 18 9 18 q 12 18 12 14 l 12 3 m 12 3 q 15 5 17 6"},
+        {"Step","m 3 6 l 21 6 l 21 18 l 3 18 z m 3 12 l 21 12 m 9 6 l 9 18 m 15 6 l 15 18 m 5 8 l 7 8 l 7 10 l 5 10 z m 17 14 l 19 14 l 19 16 l 17 16 z"},
         {"Refresh samples","m 20 10 q 19 4 12 4 q 4 4 4 12 q 4 20 12 20 q 18 20 20 15 m 20 4 l 20 10 l 14 10"},
         {"Keep take","m 5 12 l 10 17 l 19 7"},
         {"More","m 5 12 l 6 12 m 11.5 12 l 12.5 12 m 18 12 l 19 12"},

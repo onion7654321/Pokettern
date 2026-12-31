@@ -137,6 +137,7 @@ public:
         if(layout)for(const auto& entry:layout->visible()){
             const int y=rowTop(entry),height=rowHeight(entry);
             if(y+height<=top+header)continue;
+            g.setFont(ui::font(11));
             if(entry.lane>=0){
                 const auto tint=project->channels[size_t(entry.lane)].tint;
                 if(tint){
@@ -150,6 +151,7 @@ public:
                 if(group!=project->groups.end()){
                     g.setColour(ui::mint);
                     g.drawText(group->collapsed?">":"v",side+5,y+1,14,height-2,Justification::centred);
+                    g.setFont(ui::font(13,true));
                     g.drawText(group->name,side+22,y+1,labelWidth-26,height-2,Justification::centredLeft,true);
                 }
             }

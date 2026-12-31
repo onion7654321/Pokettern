@@ -809,7 +809,7 @@ struct Engine::Runtime : AudioPlayHead {
                 auto& slot=slots[size_t(e.track)];
                 auto message=e.message();
                 if(slot.sound==Sound::plug && slot.previewDuckFrames>0 && message.isNoteOn())
-                    message.setVelocity(std::max(1.f/127.f,message.getFloatVelocity()*.43f));
+                    message.setVelocity(std::max(1.f/127.f,message.getFloatVelocity()*.55f));
                 slot.events.addEvent(message,std::max(0,frame-renderPosition));
                 plannedHeld[size_t(e.track)].apply(e);
                 ++nextEvent;
@@ -842,7 +842,7 @@ struct Engine::Runtime : AudioPlayHead {
             const bool frozen=isFrozen(int(i));
             const auto* curve=frozen?nullptr:envelopes[i];
             const auto localTick=curve?std::max(0.,automationTick-curve->start):0.;
-            const float duck=sequence && s.previewDuckFrames>0?.34f:1.f;
+            const float duck=sequence && s.previewDuckFrames>0?(s.sound==Sound::plug?.64f:.40f):1.f;
             s.duckStart=s.previewDuckGain;
             const float mixStep=std::min(1.f,float(n)/(float(rate)*.008f));
             const float changedGain=s.previewDuckGain+(duck-s.previewDuckGain)*mixStep;
@@ -863,6 +863,8 @@ struct Engine::Runtime : AudioPlayHead {
                 }
             } else s.process(n);
             s.auditionFrames=std::max(0,s.auditionFrames-n);
+            if(s.sound==Sound::plug && (s.duckStart<1.f || s.previewDuckGain<1.f))
+                s.buffer.applyGainRamp(0,n,s.duckStart,s.previewDuckGain);
             if(clip) {
                 const auto& sample=*clip->audio;
                 const auto start=frameAt(clip->start);
@@ -1769,7 +1771,7 @@ void Engine::audioDeviceIOCallbackWithContext(const float* const* inputs, int in
         for(int i=0;previewCursor>=0 && i<count;++i){
             if(repeating && browserRepeatPhase>=1.){
                 browserRepeatPhase-=1.;
-                previewCursor=browserFirst;
+                if(previewCursor>=browserLast)previewCursor=browserFirst;
             }
             if(repeating)browserRepeatPhase+=barStep;
             if(previewCursor>=browserLast){

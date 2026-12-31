@@ -249,7 +249,7 @@ void initPanels() {
     button(sampleOverlay,sampleListen,"Play",[this]{sampleList.grabKeyboardFocus();previewPoolSelection();},"Preview sample or waveform selection");
     button(sampleOverlay,sampleStop,"Stop",[this]{sampleList.grabKeyboardFocus();poolQueued=false;engine.pauseSamplePreview(true);},"Pause sample preview. Ctrl+Space resumes.");
     button(sampleOverlay,poolLoop,"Loop",[this]{sampleList.grabKeyboardFocus();setSamplePreviewMode(1);},"Loop the sample selection.");
-    button(sampleOverlay,poolRepeat,"Repeat",[this]{sampleList.grabKeyboardFocus();setSamplePreviewMode(2);},"Retrigger once per bar at the pattern tempo and time signature.");
+    button(sampleOverlay,poolRepeat,"Repeat",[this]{sampleList.grabKeyboardFocus();setSamplePreviewMode(2);},"Play the whole sample, then retrigger on a bar boundary.");
     slider(sampleOverlay,sampleVolume,-60,0,.1," dB",[this](float db){
         engine.browserLevel=Decibels::decibelsToGain(db,-60.f);updatePoolLevel();
     });
@@ -827,15 +827,34 @@ void refreshParameterTakeSelector() {
     const auto bank=banks.find(target);
     const int count=bank==banks.end()?1:int(bank->second.takes.size());
     const int selected=bank==banks.end()?0:bank->second.selected;
-    if(parameterTakeSelector.getNumItems()!=count+1){
+    const auto label=[&](int i){return bank==banks.end()?String("Take 1"):bank->second.nameAt(i);};
+    bool rebuild=parameterTakeSelector.getNumItems()!=count+4;
+    for(int i=0;!rebuild && i<count;++i)rebuild=parameterTakeSelector.getItemText(i)!=label(i);
+    if(rebuild){
         parameterTakeSelector.clear(dontSendNotification);
-        for(int i=1;i<=count;++i)parameterTakeSelector.addItem("Take "+String(i),i);
+        for(int i=0;i<count;++i)parameterTakeSelector.addItem(label(i),i+1);
         parameterTakeSelector.addSeparator();
-        parameterTakeSelector.addItem("Add take",100);
+        parameterTakeSelector.addItem("Add take…",100);
+        parameterTakeSelector.addItem("Duplicate take…",101);
+        parameterTakeSelector.addItem("Rename take…",102);
+        parameterTakeSelector.addItem("Delete take…",103);
     }
-    parameterTakeSelector.setItemEnabled(100,count<int(maxParameterIdeas));
+    for(int id:{100,101})parameterTakeSelector.setItemEnabled(id,count<int(maxParameterIdeas));
+    parameterTakeSelector.setItemEnabled(103,count>1);
     parameterTakeSelector.setSelectedId(selected+1,dontSendNotification);
     parameterTakeSelector.setEnabled(roll.hasEnvelope() && !roll.readOnly);
+}
+
+void applyParameterTakeChange(int lane) {
+    const auto touchesLane=[&](const Edit& edit){
+        if(edit.pattern!=pattern)return false;
+        if(edit.track==lane)return true;
+        return edit.loopBefore && std::any_of(edit.loopBefore->lanes.begin(),edit.loopBefore->lanes.end(),
+            [lane](const auto& entry){return entry.index==lane;});
+    };
+    std::erase_if(history,touchesLane);std::erase_if(future,touchesLane);
+    updateUndo();roll.clearEnvelopeSelection();changed();showParameterChoices();
+    refreshGhostParameter();
 }
 
 void chooseParameterTake(int id) {
@@ -843,19 +862,41 @@ void chooseParameterTake(int id) {
     const auto target=roll.envelopeTarget();
     if(!roll.hasEnvelope() || roll.readOnly){refreshParameterTakeSelector();return;}
     const int lane=currentLane();
-    auto& idea=patternData();
-    const bool changedTake=id==100?idea.addParameterTake(lane,target):idea.selectParameterTake(lane,target,id-1);
-    if(changedTake){
-        const auto touchesLane=[&](const Edit& edit){
-            if(edit.pattern!=pattern)return false;
-            if(edit.track==lane)return true;
-            return edit.loopBefore && std::any_of(edit.loopBefore->lanes.begin(),edit.loopBefore->lanes.end(),
-                [lane](const auto& entry){return entry.index==lane;});
-        };
-        std::erase_if(history,touchesLane);std::erase_if(future,touchesLane);
-        updateUndo();roll.clearEnvelopeSelection();changed();showParameterChoices();
+    if(id<100){
+        if(patternData().selectParameterTake(lane,target,id-1))applyParameterTakeChange(lane);
+        else refreshParameterTakeSelector();
+        return;
     }
-    refreshGhostParameter();
+
+    refreshParameterTakeSelector();
+    const auto self=Component::SafePointer<Workstation>(this);
+    const auto valid=[self,lane,target,p=pattern,revision=trackRevision,midiTake=patternData().takes[lane].selected]{
+        return self && self->trackRevision==revision && self->pattern==p && self->currentLane()==lane &&
+            self->patternData().takes[lane].selected==midiTake && self->roll.envelopeTarget()==target && !self->roll.readOnly;
+    };
+    const auto& banks=patternData().automation[size_t(lane)].parameterTakes;
+    const auto existing=banks.find(target);
+    const int count=existing==banks.end()?1:int(existing->second.takes.size());
+    const String active=existing==banks.end()?String("Take 1"):existing->second.nameAt(existing->second.selected);
+    if(id==103){
+        if(count<2)return;
+        confirmDelete("Delete take","Delete "+active+" for this parameter?","Delete",[self,valid,lane,target]{
+            if(valid() && self->patternData().deleteParameterTake(lane,target))self->applyParameterTakeChange(lane);
+        });
+        return;
+    }
+    const String initial=id==102?active:id==101?active+" copy":"Take "+String(count+1);
+    editText(id==102?"Rename parameter take":id==101?"Duplicate parameter take":"Name parameter take",initial,
+        [self,valid,lane,target,id](String name){
+            if(!valid())return;
+            auto& pattern=self->patternData();
+            if(id==102){
+                auto& bank=pattern.automation[size_t(lane)].parameterTakes[target];
+                bank.names[size_t(bank.selected)]=std::move(name);
+                self->markDirty();self->refreshParameterTakeSelector();
+            }else if(pattern.addParameterTake(lane,target,std::move(name),id==101))self->applyParameterTakeChange(lane);
+            else self->setStatus("Unable to add a parameter take.");
+        });
 }
 void parameterMenu() {
     PopupMenu menu,ideaMenu;

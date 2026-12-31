@@ -249,6 +249,12 @@ struct ParameterTakeBank {
     int selected=0;
     // The active curve lives in the ordinary playback envelope.
     std::vector<AutomationCurve> takes{1};
+    std::vector<String> names{String{}};
+
+    String nameAt(int index) const {
+        if(isPositiveAndBelow(index,int(names.size())) && names[size_t(index)].isNotEmpty())return names[size_t(index)];
+        return "Take "+String(index+1);
+    }
 };
 
 struct TakeAutomation {
@@ -460,15 +466,29 @@ struct Pattern {
         bank.selected=index;
         return true;
     }
-    bool addParameterTake(int lane,const EnvelopeTarget& target) {
+    bool addParameterTake(int lane,const EnvelopeTarget& target,String name,bool copy) {
         auto& banks=automation[size_t(lane)].parameterTakes;
         if(banks.size()>=maxPluginCurves && !banks.contains(target))return false;
         auto& bank=banks[target];
         if(bank.takes.size()>=maxParameterIdeas)return false;
-        bank.takes.emplace_back();
+        bank.takes.push_back(copy?envelopeSnapshot(lane,target):AutomationCurve{});
+        bank.names.push_back(std::move(name));
         if(selectParameterTake(lane,target,int(bank.takes.size())-1))return true;
-        bank.takes.pop_back();
+        bank.takes.pop_back();bank.names.pop_back();
         return false;
+    }
+    bool deleteParameterTake(int lane,const EnvelopeTarget& target) {
+        auto& banks=automation[size_t(lane)].parameterTakes;
+        const auto found=banks.find(target);
+        if(found==banks.end() || found->second.takes.size()<2)return false;
+        auto& bank=found->second;
+        const int removed=bank.selected;
+        const int next=removed==0?1:removed-1;
+        if(!selectParameterTake(lane,target,next))return false;
+        bank.takes.erase(bank.takes.begin()+removed);
+        bank.names.erase(bank.names.begin()+removed);
+        if(bank.selected>removed)--bank.selected;
+        return true;
     }
     bool switchTake(int lane,int index);
     bool addTake(int lane,bool copy);

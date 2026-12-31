@@ -402,8 +402,11 @@ static void saveAutomation(XmlElement& owner,const TakeAutomation& automation) {
             item.setAttribute("plugin",target.fx.plugin);
             item.setAttribute("param",target.fx.parameter);
         }
-        for(const auto& curve:bank.takes)
-            writeCurve(*item.createNewChildElement("take"),curve);
+        for(size_t index=0;index<bank.takes.size();++index){
+            auto& take=*item.createNewChildElement("take");
+            if(index<bank.names.size() && bank.names[index].isNotEmpty())take.setAttribute("name",bank.names[index]);
+            writeCurve(take,bank.takes[index]);
+        }
     }
 }
 static void readAutomation(const XmlElement& owner,TakeAutomation& automation,int end) {
@@ -445,12 +448,13 @@ static void readAutomation(const XmlElement& owner,TakeAutomation& automation,in
             if(key.plugin.isEmpty() || key.parameter.isEmpty())continue;
         }
         ParameterTakeBank bank;
-        bank.takes.clear();
+        bank.takes.clear();bank.names.clear();
         for(auto* take:item->getChildWithTagNameIterator("take")){
             if(bank.takes.size()>=maxParameterIdeas)break;
             bank.takes.push_back(readCurve(*take,end));
+            bank.names.push_back(take->getStringAttribute("name").trim().substring(0,80));
         }
-        if(bank.takes.size()<2)continue;
+        if(bank.takes.empty())continue;
         bank.selected=jlimit(0,int(bank.takes.size())-1,item->getIntAttribute("selected"));
         bank.takes[size_t(bank.selected)]={};
         automation.parameterTakes[{kind,std::move(key)}]=std::move(bank);

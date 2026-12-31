@@ -16,6 +16,7 @@ public:
         setMouseCursor(MouseCursor::UpDownResizeCursor);
         setTitle(count==1?"Tempo":"Playhead position");
     }
+    ~TransportReadout() override { stopWatchingClicks(); }
     void allowText(const String& characters) {editor.setInputRestrictions(9,characters);}
     std::function<void(int,int,bool)> dragValue;
     std::function<void(int,String)> inputValue;
@@ -91,6 +92,19 @@ private:
     bool needsBaseline=false;
     std::array<String,3> values;
     TextEditor editor;
+    struct OutsideClick final : MouseListener {
+        explicit OutsideClick(TransportReadout& field):owner(field){}
+        void mouseDown(const MouseEvent& event) override {
+            auto* target=event.eventComponent;
+            if(target==&owner.editor || (target && owner.editor.isParentOf(target)))return;
+            owner.endEdit(true);
+        }
+        TransportReadout& owner;
+    } outsideClick{*this};
+    bool watchingClicks=false;
+    void stopWatchingClicks(){
+        if(std::exchange(watchingClicks,false))Desktop::getInstance().removeGlobalMouseListener(&outsideClick);
+    }
     Rectangle<int> field(int index) const {
         const int width=getWidth()-(steppers?16:0);
         const int x=index*width/parts;
@@ -102,10 +116,12 @@ private:
         editor.setText(values[size_t(index)],false);
         editor.setBounds(field(index).reduced(1,1));
         editor.setVisible(true);editor.grabKeyboardFocus();editor.selectAll();
+        if(!std::exchange(watchingClicks,true))Desktop::getInstance().addGlobalMouseListener(&outsideClick);
     }
     void endEdit(bool commit) {
         if(editing<0)return;
         const auto index=std::exchange(editing,-1);
+        stopWatchingClicks();
         const auto value=editor.getText();
         editor.setVisible(false);
         if(commit && value.isNotEmpty() && inputValue)inputValue(index,value);

@@ -464,6 +464,9 @@ void Roll::paintStaff(Graphics& g) {
     const int leftBar=pattern->barAt(tickAt(int(firstX),true));
     const int rightBar=pattern->barAt(tickAt(int(lastX),true));
     const auto meter=pattern->meterForBar(leftBar);
+    g.setColour(line);
+    for(int bar=leftBar;bar<=rightBar;++bar)
+        g.drawVerticalLine(roundToInt(xAt(pattern->barTick(bar))),float(treble-4*gap),float(bass));
     g.setColour(ink);
     g.drawVerticalLine(x0,float(treble-gap*4),float(bass));
     for(int bottom:{treble,bass}){
@@ -493,13 +496,16 @@ void Roll::paintStaff(Graphics& g) {
         const int position=diatonic-(high?37:25);
         const float y=float(bottom)-position*gap*.5f;
         if(y<area.getY()+2 || y>area.getBottom()-2)continue;
-        g.setColour(note.muted?line:selection.contains(i)?(staffLight?Colour(0xff236682):Colour(0xff86caff)):noteColour);
+        const auto symbolInk=note.muted?line:selection.contains(i)?(staffLight?Colour(0xff236682):Colour(0xff86caff)):noteColour;
+        g.setColour(symbolInk);
         if(position<0 || position>8)for(int ledger=position<0?-2:10;position<0?ledger>=position:ledger<=position;ledger+=position<0?-2:2)
             g.drawLine(x-3.f,float(bottom)-ledger*gap*.5f,x+12.f,float(bottom)-ledger*gap*.5f);
         const float h=std::max(4.f,gap*.7f);
         Rectangle<float> headBounds(x,y-h*.5f,h*1.38f,h);
-        if(note.length>=ppq*2)g.drawEllipse(headBounds,1.35f);
-        else g.fillEllipse(headBounds);
+        if(note.length>=ppq*2){
+            g.setColour(paper);g.fillEllipse(headBounds);
+            g.setColour(symbolInk);g.drawEllipse(headBounds,1.35f);
+        }else g.fillEllipse(headBounds);
         if(note.length<ppq*4){
             const bool down=position>=4;
             const float stem=down?x+1.f:headBounds.getRight()-1.f;
@@ -524,7 +530,6 @@ void Roll::paintStaff(Graphics& g) {
     }
     for(int bar=leftBar;bar<=rightBar;++bar){
         const int x=roundToInt(xAt(pattern->barTick(bar)));
-        g.setColour(line);g.drawVerticalLine(x,float(treble-4*gap),float(bass));
         if(!occupiedBars.contains(bar)){
             const float rest=(x+xAt(pattern->barTick(bar+1)))*.5f;
             g.setColour(ink);
@@ -533,7 +538,7 @@ void Roll::paintStaff(Graphics& g) {
     }
     if(staffNames){
         const int y=std::max(area.getY()+2,treble-6*gap-5);
-        g.setFont(ui::font(11,true));g.setColour(ink);
+        g.setFont(ui::font(14,true));g.setColour(ink);
         float previous=-100.f;
         for(const auto& [tick,voicing]:harmony){
             const float x=xAt(tick)+6.f;
@@ -542,7 +547,7 @@ void Roll::paintStaff(Graphics& g) {
             const auto name=std::popcount(mask)==1?noteName(bottom):chordName(mask,bottom);
             if(name=="No matching chord")continue;
             const int width=GlyphArrangement::getStringWidthInt(g.getCurrentFont(),name)+4;
-            g.drawText(name,int(x),y,width,16,Justification::centredLeft);
+            g.drawText(name,int(x),y,width,19,Justification::centredLeft);
             previous=x+width;
         }
     }
