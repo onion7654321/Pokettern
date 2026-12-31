@@ -219,12 +219,12 @@ public:
         if(!e.mods.isLeftButtonDown())return;
         if(atY<titleHeight){
             const int x=e.x-patternX(id);
-            if(x<24){if(audition)audition(id);return;}
-            if(e.getNumberOfClicks()==2 && !e.mods.isShiftDown()){toggleFit(id);return;}
             if(e.mods.isShiftDown() || e.mods.isAltDown()){
                 if(choosePattern)choosePattern(id,e.mods);
                 return;
             }
+            if(x<24){if(audition)audition(id);return;}
+            if(e.getNumberOfClicks()==2){toggleFit(id);return;}
             titleDrag=id;
             lengthDrag=x>=patternWidth(id)-7;
             startBars=nextBars=project->patterns[size_t(id)].bars;
@@ -280,8 +280,11 @@ public:
         if(rangeDragging){
             if(!e.mouseWasDraggedSinceMouseDown() || !valid(originalRange.pattern))return;
             if(cloneRange){
+                const auto target=cloneDestination(e);
+                if(target.pattern==clonePreview.pattern && target.lane==clonePreview.lane &&
+                   target.ticks==clonePreview.ticks)return;
                 const auto previous=rangeBounds(clonePreview);
-                clonePreview=cloneDestination(e);
+                clonePreview=target;
                 repaint(previous.getUnion(rangeBounds(clonePreview)).expanded(3));
                 setMouseCursor(clonePreview.ticks.valid()?MouseCursor(MouseCursor::CopyingCursor):ui::prohibitedCursor());
                 return;

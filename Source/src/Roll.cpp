@@ -1084,6 +1084,7 @@ void Roll::mouseDown(const MouseEvent& e) {
         setMouseCursor(MouseCursor::LeftRightResizeCursor);
         return;
     }
+    if(displayMode==Display::staff && grid().withLeft(0).contains(pos))return;
     if(e.y>=ruler && e.y<grid().getBottom() && e.x<keyboardWidth()){
         if(!hasPitchAt(e.y))return;
         const int pitch=keyAt(e.y);
@@ -1132,7 +1133,6 @@ void Roll::mouseDown(const MouseEvent& e) {
     if(tool==3 && grid().contains(pos) && e.mods.isLeftButtonDown()){
         mode=Mode::audition;auditionAt(index,raw);return;
     }
-    if(grid().contains(pos) && displayMode==Display::staff)return;
     if(grid().contains(pos) && displayMode==Display::steps && e.mods.isLeftButtonDown() &&
        !e.mods.isPopupMenu() && !readOnly && hasPitchAt(e.y)){
         if(editStarted)editStarted();

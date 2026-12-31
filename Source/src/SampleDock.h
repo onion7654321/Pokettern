@@ -120,8 +120,8 @@ public:
         rootNote.dragValue=[this](int,int delta,bool){
             edit.rootNote=jlimit(0,127,edit.rootNote+delta);
             rootNote.display({noteName(edit.rootNote),{}, {}});
-            commit();
         };
+        rootNote.dragFinished=[this]{commit();};
         rootNote.inputValue=[this](int,const String& entry){
             auto input=entry.trim().replaceCharacter(L'♯','#').replaceCharacter(L'♭','b');
             if(input.isNotEmpty() && input.containsOnly("0123456789")){

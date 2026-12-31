@@ -275,8 +275,9 @@ void refreshInterface(){
 
 void exportSettings(bool quick=false) {
     std::vector<ExportTimeline> timelines;
-    const auto add=[&](String name,std::vector<int> patterns,bool useLoop){
+    const auto add=[&](String name,std::vector<int> patterns,bool useLoop,bool preferred=false){
         ExportTimeline timeline;
+        timeline.preferred=preferred;
         timeline.name=name;timeline.patterns=std::move(patterns);
         StringArray names;
         for(const auto id:timeline.patterns){
@@ -307,7 +308,7 @@ void exportSettings(bool quick=false) {
             all.push_back(id);
             if(matrix.pickedPatterns&(uint64_t{1}<<id))selected.push_back(id);
         }
-        if(selected.size()>1)add("Selected patterns ("+String(int(selected.size()))+")",selected,false);
+        if(selected.size()>1)add("Selected patterns ("+String(int(selected.size()))+")",selected,false,true);
         for(const int id:selected)if(id!=pattern)add(project.patterns[size_t(id)].name,{id},false);
         if(all.size()>1 && all!=selected)add("All active patterns",std::move(all),false);
     }

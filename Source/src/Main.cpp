@@ -990,7 +990,10 @@ public:
             &addMarkerButton,&ghost,&freezeBtn,&quickExport,&quickImport,&showRollMenu,
             &notePreview,&parameterOptions,&envelopeSnap,&parameterSelect,&parameterPencil,&parameterErase};
         for(auto* item:rollControls)item->setVisible(!matrixShown);
-        if(roll.displayMode==Roll::Display::staff)notePreview.setVisible(false);
+        if(roll.displayMode==Roll::Display::staff){
+            notePreview.setVisible(false);
+            previewTool.setVisible(false);
+        }
         sampleDockButton.setVisible(!matrixShown);
         quickExport.setVisible(!matrixShown);
         for(auto* item:{&muteTool,&highlightBtn,static_cast<TextButton*>(&foldBtn)})item->setVisible(false);

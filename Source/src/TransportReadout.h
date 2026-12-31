@@ -19,7 +19,7 @@ public:
     void allowText(const String& characters) {editor.setInputRestrictions(9,characters);}
     std::function<void(int,int,bool)> dragValue;
     std::function<void(int,String)> inputValue;
-    std::function<void()> options;
+    std::function<void()> options,dragFinished;
     void display(std::array<String,3> value) {
         if(values!=value){values=std::move(value);repaint();}
     }
@@ -79,7 +79,11 @@ public:
             lastStep=steps;
         }
     }
-    void mouseUp(const MouseEvent&) override {dragPart=-1;}
+    void mouseUp(const MouseEvent&) override {
+        const bool moved=dragPart>=0 && !needsBaseline;
+        dragPart=-1;
+        if(moved && dragFinished)dragFinished();
+    }
 private:
     int parts;
     bool steppers;

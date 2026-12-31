@@ -123,6 +123,7 @@ struct ExportTimeline {
     std::vector<int> patterns;
     std::vector<std::pair<int,Meter>> bars;
     int length=0,start=0,end=0;
+    bool preferred=false;
     std::array<int,3> parts(int tick) const {
         if(tick==length)return {int(bars.size())+1,1,0};
         auto next=std::upper_bound(bars.begin(),bars.end(),tick,[](int t,const auto& bar){return t<bar.first;});
@@ -163,7 +164,8 @@ public:
             addAndMakeVisible(labels[size_t(i)]);
         }
         for(int i=0;i<int(timelines.size());++i)source.addItem(timelines[size_t(i)].name,i+1);
-        source.setSelectedId(1,dontSendNotification);
+        const auto selection=std::find_if(timelines.begin(),timelines.end(),[](const auto& src){return src.preferred;});
+        source.setSelectedId(selection==timelines.end()?1:int(selection-timelines.begin())+1,dontSendNotification);
         source.onChange=[this]{setRange();};
         addAndMakeVisible(sourceSummary);
         sourceSummary.setFont(ui::font(11));
